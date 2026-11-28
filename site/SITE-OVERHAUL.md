@@ -152,6 +152,31 @@ One pull request per theme, each independently reviewable and revertible.
   H-18 refuses, what the guards refuse on the audit logs, and what a sprint logs. They now say
   exactly what the guards check and what SPRINT.md records.
 
+## S5 done-criteria
+
+- A glossary term in prose carries its glossary definition: a mouse hover or keyboard focus shows
+  it beside the term, and a screen reader hears it as the link's description. Touch, print and
+  no-JavaScript readers follow the link to the glossary entry, which is the complete path.
+- Two kinds of term link get the definition: an author's own link to a glossary entry, on any
+  page; and on a teaching page (concepts, guides, getting started, overview, enforcement, FAQ,
+  product tour), the first mention of a term in prose, built by
+  `scripts/glossary/rehype-glossary-terms.ts`.
+- `scripts/glossary/glossary-terms.ts` decides, entry by entry, which spellings name a term. A
+  word that pages also use in other senses links only in a phrase that carries the glossary's
+  meaning, or only where an author links it. A glossary entry without a decision fails the build.
+- Headings, links, code, tables, buttons, summaries and evidence boxes never gain a term link,
+  and the page that explains a term in full does not link it.
+- The card follows WCAG 1.4.13: the pointer can move onto it, Escape closes it without moving
+  focus, and it stays until the pointer or focus leaves.
+- The previews put the glossary in front of every teaching page, so its entries were checked
+  against the plugin source (3.8.9) first. Eleven are corrected (advisory, the arbiter flag,
+  CONFIRM-NN, decision log, gate, hook, lane, marker, orchestrator, override and tribunal), and the
+  page now says how each host spells a command. For example, a gate is a phase exit condition and
+  the hooks' numbered gates are its mechanical kind, while a reminder refuses nothing; hooks run on
+  Claude Code, Codex and Pi, and git runs its own; lanes fall into the six families of
+  `command-routes.json`; and a tribunal convenes thirteen lenses. No entry calls a log permanent
+  or a guard complete.
+
 ## Verification per slice
 
 Site typecheck, the full `npm test` (build, vitest, Academy base, rendered release applicability),

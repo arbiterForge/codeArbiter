@@ -1,0 +1,114 @@
+/* Glossary terms and their preview card (scripts/glossary/ and src/scripts/glossary-preview.ts).
+ *
+ * A term reads as part of its sentence: ink colour with a dotted signal-blue underline, so it is
+ * told apart from an ordinary link by line style as well as colour. Hover and focus make the
+ * underline solid. The card names the term and repeats its glossary definition. */
+
+.sl-markdown-content a.ca-term {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: color-mix(in srgb, var(--ca-info) 80%, transparent);
+  text-decoration-thickness: 0.11em;
+  text-underline-offset: 0.26em;
+  border-radius: 2px;
+}
+
+.sl-markdown-content a.ca-term:hover,
+.sl-markdown-content a.ca-term:focus-visible {
+  text-decoration-style: solid;
+  text-decoration-color: var(--ca-info);
+}
+
+.ca-term-card {
+  position: absolute;
+  z-index: 60;
+  inline-size: min(22rem, calc(100vw - 16px));
+  margin: 0;
+  padding: var(--ca-space-3) var(--ca-space-4) var(--ca-space-4);
+  border: 1px solid color-mix(in srgb, var(--ca-info) 38%, var(--ca-line));
+  border-radius: var(--ca-radius-md);
+  background:
+    linear-gradient(180deg, rgb(122 183 255 / 7%), transparent 3.5rem),
+    var(--ca-bg-panel);
+  box-shadow: var(--ca-shadow-lg), var(--ca-glow-signal);
+  color: var(--ca-ink-soft);
+  font-size: var(--ca-text-sm);
+  line-height: 1.55;
+  pointer-events: auto;
+}
+
+.ca-term-card[hidden] {
+  display: none;
+}
+
+.ca-term-card p {
+  margin: 0;
+}
+
+.ca-term-card__kicker {
+  color: var(--ca-info);
+  font-family: var(--ca-font-mono);
+  font-size: var(--ca-text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ca-term-card__name {
+  margin-block: var(--ca-space-1) var(--ca-space-2) !important;
+  color: var(--ca-ink);
+  font-size: var(--ca-text-md);
+  font-weight: 700;
+}
+
+.ca-term-card code {
+  padding: 0.05em 0.3em;
+  border-radius: var(--ca-radius-sm);
+  background: var(--ca-bg-soft);
+  color: var(--ca-ink);
+  font-family: var(--ca-font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ca-term-card[data-open] {
+    animation: ca-term-card-in var(--ca-dur-fast) var(--ca-ease-out);
+  }
+
+  .ca-term-card[data-open][data-side="above"] {
+    animation-name: ca-term-card-in-above;
+  }
+
+  @keyframes ca-term-card-in {
+    from { opacity: 0; transform: translateY(-4px); }
+  }
+
+  @keyframes ca-term-card-in-above {
+    from { opacity: 0; transform: translateY(4px); }
+  }
+}
+
+@media (forced-colors: active) {
+  .sl-markdown-content a.ca-term {
+    text-decoration-color: LinkText;
+  }
+
+  .ca-term-card {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+    forced-color-adjust: auto;
+  }
+}
+
+@media print {
+  .sl-markdown-content a.ca-term {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .ca-term-card {
+    display: none !important;
+  }
+}

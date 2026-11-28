@@ -30,11 +30,23 @@ describe("astro.config markdown wiring", () => {
     expect(config.markdown?.remarkRehype).toBeUndefined();
   });
 
-  it("wires both local rehype plugins onto an explicit unified processor", () => {
+  it("wires the three local rehype plugins onto an explicit unified processor", () => {
     const processor = config.markdown?.processor;
     expect(processor).toBeDefined();
     expect(isUnifiedProcessor(processor)).toBe(true);
-    expect(processor.options.rehypePlugins).toHaveLength(2);
+    // Glossary terms, then base links (so the terms' links get the base), then table shells.
+    expect(processor.options.rehypePlugins).toHaveLength(3);
+  });
+
+  it("gives a glossary link its definition and the base through the configured processor", async () => {
+    const renderer = await config.markdown.processor.createRenderer({});
+    // A content page's path, as Astro passes it for a docs page.
+    const page = new URL("../src/content/docs/guides/example.md", import.meta.url);
+    const { code } = await renderer.render("Every [lane](/glossary/#lane) has an owner.", { fileURL: page });
+
+    expect(code).toContain(`href="${BASE}/glossary/#lane"`);
+    expect(code).toMatch(/class="ca-term"/);
+    expect(code).toMatch(/data-term-def="[^"]{20,}"/);
   });
 
   it("base-prefixes a root-absolute markdown link through the configured processor", async () => {
