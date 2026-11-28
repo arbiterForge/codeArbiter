@@ -282,6 +282,18 @@ test.describe('Changelog navigator', () => {
     await expect(page.locator('#history-find')).toHaveValue('H-22');
   });
 
+  test('a later jump with no filter on drops the note about cleared filters', async ({ page }) => {
+    await page.goto('/changelog/');
+    const nav = page.locator('ca-changelog-navigator');
+    await page.locator('#history-find').fill('H-22');
+    const dimmed = nav.locator('[data-history-bar][data-dim]').first();
+    await dimmed.dispatchEvent('click');
+    const count = nav.locator('[data-history-count]');
+    await expect(count).toHaveText(/Filters cleared/);
+    await nav.locator('[data-history-bar]').nth(3).dispatchEvent('click');
+    await expect(count).toHaveText('');
+  });
+
   test('a modified click on a release bar keeps its browser meaning', async ({ page }) => {
     await page.goto('/changelog/');
     const prevented = await page.evaluate(() => {

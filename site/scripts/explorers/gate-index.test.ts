@@ -73,7 +73,9 @@ describe("the Hook Gates explorer index", () => {
 describe("gate summaries against the hooks they describe", () => {
   const hooks = join(REPO_ROOT, "plugins", "ca", "hooks");
   const read = (file: string) => readFileSync(join(hooks, file), "utf8");
-  const summary = (tag: string) => loadGateIndex().find((gate) => gate.tag === tag)!.summary;
+  // Building the index extracts every hook, so these tests build it once.
+  let index: ReturnType<typeof loadGateIndex> | undefined;
+  const summary = (tag: string) => (index ??= loadGateIndex()).find((gate) => gate.tag === tag)!.summary;
   const literals = (list: string) => [...list.matchAll(/["']([^"']+)["']/g)].map((match) => match[1]);
 
   it("H-01 names each branch the hook protects, and no branch it does not", () => {
@@ -124,6 +126,6 @@ describe("gate summaries against the hooks they describe", () => {
 
   it("no summary promises that a gate cannot be skipped, bypassed or switched off", () => {
     const promise = /\b(?:cannot|can't|can not) be (?:skipped|bypassed|evaded|fooled|turned off|switched off|disabled|damaged)\b|\bin any spelling\b|\bnever be skipped\b/i;
-    for (const gate of loadGateIndex()) expect(gate.summary, gate.tag).not.toMatch(promise);
+    for (const gate of (index ??= loadGateIndex())) expect(gate.summary, gate.tag).not.toMatch(promise);
   });
 });

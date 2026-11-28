@@ -246,7 +246,9 @@ for (const release of releases) {
         }
         if (location.hash === `#${id}`) target.scrollIntoView({ block: 'start' });
         else location.hash = id;
+        // update() rewrites the count (or clears an earlier note) when no filter was cleared.
         if (note) count.textContent = note;
+        else update();
       };
 
       form.addEventListener('change', (event) => {

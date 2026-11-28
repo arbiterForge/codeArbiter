@@ -34,7 +34,7 @@ const PREFIX = /\b(BLOCKED|REMINDER) ?\[ ?(H-\d+[a-z]?) ?\] ?:? ?/i;
 const PLACEHOLDER = /\{[^{}\n]*\}/g;
 const WORD = /[a-z][a-z0-9._-]{3,}/g;
 export const MAX_INPUT = 4000;
-const MAX_MATCHES = 6;
+export const MAX_MATCHES = 6;
 
 export function normalizeTerminalText(text: string): string {
   return text
@@ -186,14 +186,16 @@ export function decodeHookOutput(input: string, sites: DecoderSite[]): DecodedMa
   }
   scored.sort((a, b) => b.score - a.score);
   const seen = new Set<string>();
-  const best = scored
-    .filter(({ match }) => {
-      const key = `${match.tag}|${match.site?.file}:${match.site?.line}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .slice(0, MAX_MATCHES)
+  const unique = scored.filter(({ match }) => {
+    const key = `${match.tag}|${match.site?.file}:${match.site?.line}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  // Every match as good as the best stays, however many there are; the cap applies after them.
+  const tied = unique.findIndex(({ score }) => score !== unique[0]?.score);
+  const best = unique
+    .slice(0, Math.max(MAX_MATCHES, tied === -1 ? unique.length : tied))
     .map(({ match, score }) => ({ ...match, score }));
   if (best.length === 0 && printedTag) return [{ tag: printedTag, how: 'gate', site: null }];
   return best;

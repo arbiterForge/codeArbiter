@@ -1081,7 +1081,10 @@
       "ca-spike",
       "ca-commit"
     ],
-    "simple": "Side tracks where changes are built and tested before they are allowed near the main line."
+    "simple": "Side tracks where changes are built and tested before they are allowed near the main line.",
+    "hooks": [
+      "H-02"
+    ]
   },
   "main-vault": {
     "zone": "world",

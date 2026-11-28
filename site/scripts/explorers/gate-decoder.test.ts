@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestTier, decodeHookOutput, MAX_INPUT, normalizeTerminalText, overlap, type DecoderSite } from "../../src/scripts/gate-decoder";
+import { bestTier, decodeHookOutput, MAX_INPUT, MAX_MATCHES, normalizeTerminalText, overlap, type DecoderSite } from "../../src/scripts/gate-decoder";
 import { loadGateIndex } from "./gate-index";
 import proof from "../../src/assets/proof/hook-proof.json" with { type: "json" };
 
@@ -102,6 +102,14 @@ describe("decoding what a hook printed", () => {
     for (const match of tier) expect(match.how).toBe("partial");
     expect(new Set(tier.map((match) => match.tag)).size).toBeGreaterThan(1);
     for (const match of tier) expect(holders.has(match.tag)).toBe(true);
+  });
+
+  it("keeps every equally good match, past the usual cap", () => {
+    const piece = "failing closed (ORCHESTRATOR §2)";
+    const holders = sites.filter((site) => site.message.includes(piece));
+    expect(holders.length).toBeGreaterThan(MAX_MATCHES);
+    const tier = bestTier(decodeHookOutput(piece, sites));
+    expect(tier.map((match) => `${match.site?.file}:${match.site?.line}`).sort()).toEqual(holders.map((site) => `${site.file}:${site.line}`).sort());
   });
 
   it("caps the paste again after normalization can lengthen it", () => {
