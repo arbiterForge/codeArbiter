@@ -93,6 +93,25 @@ describe("decoding what a hook printed", () => {
     expect(staging).toMatchObject({ tag: "H-03", how: "partial" });
   });
 
+  it("names every gate whose message holds a pasted piece equally well", () => {
+    const piece = "is prohibited (ORCHESTRATOR §3)";
+    const holders = new Set(sites.filter((site) => site.message.includes(piece)).map((site) => site.tag));
+    expect(holders.size).toBeGreaterThan(1);
+    const tier = bestTier(decodeHookOutput(piece, sites));
+    expect(tier.length).toBeGreaterThan(1);
+    for (const match of tier) expect(match.how).toBe("partial");
+    expect(new Set(tier.map((match) => match.tag)).size).toBeGreaterThan(1);
+    for (const match of tier) expect(holders.has(match.tag)).toBe(true);
+  });
+
+  it("caps the paste again after normalization can lengthen it", () => {
+    const expanding = "\uFDFA".repeat(MAX_INPUT);
+    expect(normalizeTerminalText(expanding).length).toBeGreaterThan(MAX_INPUT);
+    const started = performance.now();
+    decodeHookOutput(expanding, sites);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it("measures overlaps exactly", () => {
     expect(overlap("abcde", "cdefg")).toBe(3);
     expect(overlap("aaaa", "aaab")).toBe(3);

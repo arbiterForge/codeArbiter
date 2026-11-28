@@ -136,6 +136,60 @@ describe("extractHookGates — message fidelity", () => {
   });
 });
 
+describe("extractHookGates — a variable tag resolves only in the call's own function", () => {
+  const dir = mkdtempSync(join(tmpdir(), "hook-gates-scope-"));
+  const source = [
+    "def sibling(flag):",
+    `    tag = "H-04"`,
+    "    def helper():",
+    "        pass",
+    "    if flag:",
+    `        block(tag, "resolved past a sibling helper.")`,
+    "",
+    "def inner_scope():",
+    "    def helper():",
+    `        tag = "H-08"`,
+    `    block(tag, "an inner helper's tag is not this call's.")`,
+    "",
+    "def wrapped(flag):",
+    `    tag = "H-06"`,
+    "    note = (",
+    `"a continuation at column zero"`,
+    "    )",
+    "    if flag:",
+    `        block(tag, "resolved across a wrapped expression.")`,
+    "",
+    "def rebound(items):",
+    `    tag = "H-13"`,
+    "    for _, tag in items:",
+    "        pass",
+    `    block(tag, "a nearer loop rebinds the name.")`,
+    "",
+  ];
+  writeFileSync(join(dir, "scope.py"), source.join("\n"));
+  const { callSites, skipped } = extractHookGates(dir);
+  rmSync(dir, { recursive: true, force: true });
+  const message = (tag: string) => callSites.filter((site) => site.tag === tag).map((site) => site.message);
+  const lineOfText = (needle: string) => source.findIndex((line) => line.includes(needle)) + 1;
+
+  it("passes over a sibling helper's def to the enclosing function", () => {
+    expect(message("H-04")).toEqual(["resolved past a sibling helper."]);
+  });
+
+  it("reads indentation only from logical lines, not from a wrapped expression", () => {
+    expect(message("H-06")).toEqual(["resolved across a wrapped expression."]);
+  });
+
+  it("ignores an assignment inside a nested helper and a name a nearer loop rebinds", () => {
+    expect(message("H-08")).toEqual([]);
+    expect(message("H-13")).toEqual([]);
+    expect(skipped.map((site) => site.line)).toEqual([
+      lineOfText("an inner helper's tag"),
+      lineOfText("a nearer loop rebinds"),
+    ]);
+  });
+});
+
 type StableHookKey = Pick<HookCallSite, "kind" | "tag" | "file" | "message">;
 
 function selectUniqueCallSite(

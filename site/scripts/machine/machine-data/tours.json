@@ -47,7 +47,7 @@
       {
         "at": "repo",
         "title": "Your repository",
-        "text": "To the right is what all of this protects: the working tree, branches, the protected default branch and hosted CI."
+        "text": "To the right is what all of this protects: the working tree, branches, the protected `main` and `master` branches and hosted CI."
       },
       {
         "at": "operator",

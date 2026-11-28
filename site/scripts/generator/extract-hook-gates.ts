@@ -171,14 +171,68 @@ const ANY_CALL_RE = /\b(block|remind)\(/g;
 /** How far back (in lines) a variable-tag call looks for its assignment, at most. */
 const VARIABLE_TAG_LOOKBACK_LINES = 120;
 
+/** Per-line facts the tag resolver needs, computed once per file. */
+interface PyLines {
+  text: string[];
+  /** Where each line starts a logical line of code: not blank, not a comment,
+   * and not a continuation inside brackets, inside a string or after a
+   * trailing backslash. Only these lines carry Python's block structure. */
+  logical: boolean[];
+  indent: number[];
+}
+
+function pyLines(content: string, codeMask: boolean[]): PyLines {
+  const text = content.split("\n");
+  const logical = new Array<boolean>(text.length).fill(false);
+  const indent = new Array<number>(text.length).fill(0);
+  let depth = 0;
+  let continued = false;
+  let offset = 0;
+  for (let ln = 0; ln < text.length; ln++) {
+    const line = text[ln];
+    const lead = /^\s*/.exec(line)![0].length;
+    indent[ln] = lead;
+    // computeCodeMask marks comments and strings false, so a comment line or a
+    // line that opens inside a multi-line string is not logical.
+    logical[ln] = lead < line.length && depth === 0 && !continued && codeMask[offset + lead] === true;
+    let lastCode = "";
+    for (let i = 0; i < line.length; i++) {
+      if (!codeMask[offset + i]) continue;
+      const ch = line[i];
+      if (ch === "(" || ch === "[" || ch === "{") depth++;
+      else if (ch === ")" || ch === "]" || ch === "}") depth = Math.max(0, depth - 1);
+      if (!/\s/.test(ch)) lastCode = ch;
+    }
+    continued = lastCode === "\\";
+    offset += line.length + 1;
+  }
+  return { text, logical, indent };
+}
+
+const DEF_OR_CLASS_RE = /^\s*(?:(?:async\s+)?def|class)\s/;
+
+/** True when one logical line binds `ident` in any way at all. */
+function bindsName(line: string, ident: string): boolean {
+  const name = `\\b${ident}\\b`;
+  return [
+    // tag = …, tag: str = …, tag += …, and tuple targets such as `a, tag = …`
+    new RegExp(`^\\s*\\(?\\s*(?:[\\w.*\\[\\]]+\\s*,\\s*)*\\*?${ident}\\s*(?:,\\s*[\\w.*\\[\\]]+\\s*)*,?\\s*\\)?\\s*(?::[^=]+)?(?:[-+*/%&|^@]|//|\\*\\*|<<|>>)?=(?!=)`),
+    new RegExp(`^\\s*(?:async\\s+)?for\\b[^:]*?${name}[^:]*?\\bin\\b`),
+    new RegExp(`\\bas\\s+${ident}\\b`),
+    new RegExp(`${name}\\s*:=`),
+    new RegExp(`^\\s*(?:global|nonlocal|del|import|from)\\b.*${name}`),
+  ].some((re) => re.test(line));
+}
+
 /**
  * Resolve a bare-identifier tag argument (`block(tag, …)`) to its literal
- * value(s) by scanning BACKWARD for the nearest preceding assignment in the
- * same function.
+ * value(s): the nearest binding of the name above the call, in the call's own
+ * function.
  *
  * BOUNDED PATTERN ONLY — this is deliberately NOT general dataflow. Exactly
- * two single-line assignment shapes are recognized, above the call and below
- * the `def` that encloses it (at most {@link VARIABLE_TAG_LOOKBACK_LINES} lines):
+ * two single-line assignment shapes resolve, when they are the nearest binding
+ * above the call in its own function (at most
+ * {@link VARIABLE_TAG_LOOKBACK_LINES} lines up):
  *
  *     tag = "H-09b" if touches_crypto else "H-10b"   -> both tags
  *     tag = "H-09b"                                   -> the single tag
@@ -188,34 +242,52 @@ const VARIABLE_TAG_LOOKBACK_LINES = 120;
  * otherwise leave H-10b with ZERO entries on the generated page even though
  * users see `BLOCKED [H-10b]` in their terminals. Anything else — a loop
  * unpack (`for cls, tag in _CLASS_TAG:`), a function parameter, a nearer
- * assignment of any other shape — resolves to null and the call site stays in
- * `skipped`, visibly, rather than being guessed at.
+ * binding of any other shape, an assignment inside a nested helper (its own
+ * scope), or an enclosing `def` beyond the lookback — resolves to null and the
+ * call site stays in `skipped`, visibly, rather than being guessed at.
  */
-function resolveVariableTag(
-  content: string,
-  ident: string,
-  callIndex: number,
-): string[] | null {
-  const callLine = lineOf(content, callIndex);
-  const lines = content.split("\n");
-  const firstLine = Math.max(0, callLine - 1 - VARIABLE_TAG_LOOKBACK_LINES);
-  const callIndent = /^\s*/.exec(lines[callLine - 1] ?? "")?.[0].length ?? 0;
-  const assignRe = new RegExp(
-    `^\\s*${ident}\\s*=\\s*"(H-\\d+[a-z]?)"(?:\\s*if\\b.*\\belse\\s*"(H-\\d+[a-z]?)")?\\s*(?:#.*)?$`,
-  );
-  const anyAssignRe = new RegExp(`^\\s*${ident}\\s*=(?!=)`);
-  // Nearest preceding assignment wins: scan upward from the line above the call.
-  for (let ln = callLine - 2; ln >= firstLine; ln--) {
-    const line = lines[ln];
-    const m = assignRe.exec(line);
-    if (m) return m[2] ? [m[1], m[2]] : [m[1]];
-    // Another shape of assignment is nearer: the tag is computed, so do not guess.
-    if (anyAssignRe.test(line)) return null;
-    // The enclosing function starts here; nothing above it assigns this call's tag.
-    const def = /^(\s*)(?:async\s+)?def\s/.exec(line);
-    if (def && def[1].length < callIndent) return null;
+function resolveVariableTag(lines: PyLines, ident: string, callLine: number): string[] | null {
+  const callIdx = callLine - 1;
+  const firstIdx = Math.max(0, callIdx - VARIABLE_TAG_LOOKBACK_LINES);
+  // Walk up to the def whose body holds the call. A logical line indented less
+  // than the block the walk is in opens an enclosing block; a sibling helper's
+  // `def` sits at the block's own indent, so it is passed over.
+  let blockIndent = lines.indent[callIdx];
+  let scopeIdx = -1;
+  for (let ln = callIdx - 1; ln >= firstIdx && blockIndent > 0; ln--) {
+    if (!lines.logical[ln] || lines.indent[ln] >= blockIndent) continue;
+    blockIndent = lines.indent[ln];
+    if (/^\s*(?:async\s+)?def\s/.test(lines.text[ln])) {
+      scopeIdx = ln;
+      break;
+    }
+    if (/^\s*class\s/.test(lines.text[ln])) return null;
   }
-  return null;
+  // Neither a def nor module level within reach: the scope is unknown.
+  if (scopeIdx < 0 && blockIndent > 0) return null;
+  const scopeIndent = scopeIdx < 0 ? -1 : lines.indent[scopeIdx];
+  // Walk down the scope's own lines, skipping the bodies of nested helpers and
+  // classes, and keep the last binding above the call.
+  let nested: number | null = null;
+  let nearest: string | null = null;
+  for (let ln = scopeIdx < 0 ? firstIdx : scopeIdx + 1; ln < callIdx; ln++) {
+    if (!lines.logical[ln]) continue;
+    const ind = lines.indent[ln];
+    if (nested !== null) {
+      if (ind > nested) continue;
+      nested = null;
+    }
+    if (DEF_OR_CLASS_RE.test(lines.text[ln]) && ind > scopeIndent) {
+      nested = ind;
+      continue;
+    }
+    if (bindsName(lines.text[ln], ident)) nearest = lines.text[ln];
+  }
+  if (nearest === null) return null;
+  const m = new RegExp(
+    `^\\s*${ident}\\s*=\\s*"(H-\\d+[a-z]?)"(?:\\s*if\\b.*\\belse\\s*"(H-\\d+[a-z]?)")?\\s*(?:#.*)?$`,
+  ).exec(nearest);
+  return m ? (m[2] ? [m[1], m[2]] : [m[1]]) : null;
 }
 
 /**
@@ -258,6 +330,7 @@ function extractFromFile(file: string, content: string): ExtractResult {
   const callSites: HookCallSite[] = [];
   const claimedSpans: Array<[number, number]> = [];
   const codeMask = computeCodeMask(content);
+  const lines = pyLines(content, codeMask);
 
   LITERAL_TAG_CALL_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
@@ -291,7 +364,7 @@ function extractFromFile(file: string, content: string): ExtractResult {
     const before = content.slice(Math.max(0, matchStart - 4), matchStart);
     if (before === "def ") continue;
     if (claimedSpans.some(([s, e]) => matchStart >= s && matchStart < e)) continue;
-    const tags = resolveVariableTag(content, m[2], matchStart);
+    const tags = resolveVariableTag(lines, m[2], lineOf(content, matchStart));
     if (tags === null) continue; // unresolvable — the skipped pass below reports it
     const kind = m[1] as "block" | "remind";
     const argsStart = VARIABLE_TAG_CALL_RE.lastIndex;

@@ -39,6 +39,24 @@ test.describe('Hook Gates explorer', () => {
     await expect(page.locator('[data-gate-result]')).toContainText('H-42 is not a gate ID');
   });
 
+  test('clearing the box after a miss clears the result', async ({ page }) => {
+    await page.goto('/reference/hooks-gates/');
+    const input = page.locator('#gate-decode-input');
+    const result = page.locator('[data-gate-result]');
+    await input.fill('nothing any hook prints here at all');
+    await expect(result).toContainText('No gate in this version prints that text');
+    await input.fill('');
+    await expect(result).toBeEmpty();
+  });
+
+  test('a piece of text two gates print names both', async ({ page }) => {
+    await page.goto('/reference/hooks-gates/');
+    await page.locator('#gate-decode-input').fill('is prohibited (ORCHESTRATOR §3)');
+    const result = page.locator('[data-gate-result]');
+    await expect(result.locator('.ca-gates__match-note')).toContainText('print messages that contain this text');
+    expect(await result.locator('.ca-gates__match-gate').count()).toBeGreaterThan(1);
+  });
+
   test('filters the gates by what they do and where they fire', async ({ page }) => {
     await page.goto('/reference/hooks-gates/');
     const explorer = page.locator('ca-gate-explorer');
@@ -249,6 +267,40 @@ test.describe('Changelog navigator', () => {
     await expect(heading).toBeInViewport();
   });
 
+  test('a jump the filter already shows keeps the filter and its count', async ({ page }) => {
+    await page.goto('/changelog/');
+    const nav = page.locator('ca-changelog-navigator');
+    await page.locator('#history-find').fill('H-22');
+    const count = nav.locator('[data-history-count]');
+    await expect(count).toHaveText(/^\d+ of \d+ entries/);
+    const before = await count.textContent();
+    const lit = nav.locator('[data-history-bar]:not([data-dim])').first();
+    const id = (await lit.getAttribute('data-history-bar'))!;
+    await lit.dispatchEvent('click');
+    await expect(page).toHaveURL(new RegExp(`#${id}$`));
+    await expect(count).toHaveText(before!);
+    await expect(page.locator('#history-find')).toHaveValue('H-22');
+  });
+
+  test('a modified click on a release bar keeps its browser meaning', async ({ page }) => {
+    await page.goto('/changelog/');
+    const prevented = await page.evaluate(() => {
+      const bar = document.querySelector('[data-history-bar]')!;
+      const seen: boolean[] = [];
+      const record = (event: Event) => {
+        seen.push(event.defaultPrevented);
+        event.preventDefault();
+      };
+      document.addEventListener('click', record);
+      for (const init of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, {}]) {
+        bar.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+      }
+      document.removeEventListener('click', record);
+      return seen;
+    });
+    expect(prevented).toEqual([false, false, false, true]);
+  });
+
   test('print shows every entry even while a filter is on', async ({ page }) => {
     await page.goto('/changelog/');
     await page.locator('#history-find').fill('H-22');
@@ -266,6 +318,34 @@ test.describe('Explorer filters in forced colours', () => {
       const chosen = page.locator('.ca-explorer__filters fieldset label:has(input:checked)').first();
       await expect(chosen).toBeVisible();
       await expect(chosen).toHaveCSS('forced-color-adjust', 'none');
+      // The opt-out is inherited: the count inside the chip and its focus ring must use system
+      // colours too, or they keep author colours that vanish against the system palette.
+      await chosen.locator('input').focus();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowLeft');
+      const colours = await page.evaluate(() => {
+        const label = document.querySelector<HTMLElement>('.ca-explorer__filters fieldset label:has(input:checked)')!;
+        const parse = (value: string) => (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+        const luminance = ([r, g, b]: number[]) => {
+          const [R, G, B] = [r, g, b].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+          return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+        };
+        const contrast = (a: string, b: string) => {
+          const [x, y] = [luminance(parse(a)), luminance(parse(b))].sort((m, n) => n - m);
+          return (x + 0.05) / (y + 0.05);
+        };
+        const style = getComputedStyle(label);
+        const count = label.querySelector('span');
+        return {
+          countContrast: count ? contrast(getComputedStyle(count).color, style.backgroundColor) : 21,
+          focused: label.matches(':has(input:focus-visible)'),
+          ring: style.outlineColor,
+          canvasText: getComputedStyle(document.body).color,
+        };
+      });
+      expect(colours.countContrast).toBeGreaterThanOrEqual(4.5);
+      expect(colours.focused).toBe(true);
+      expect(colours.ring).toBe(colours.canvasText);
     });
   }
 });

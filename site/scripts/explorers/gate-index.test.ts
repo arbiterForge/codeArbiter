@@ -101,6 +101,27 @@ describe("gate summaries against the hooks they describe", () => {
     expect(summary("H-09b")).toMatch(/binary[^.]*override/);
   });
 
+  it("H-09b and H-10b say a commit that adds lines, because the scan reads only added lines", () => {
+    const sensitive = read("_sensitivelib.py");
+    const rows = /def diff_added_rows\(diff_text\):[\s\S]*?\n\n\n/.exec(sensitive);
+    expect(rows?.[0]).toMatch(/startswith\("\+"\)/);
+    expect(sensitive).toMatch(/def sensitive_scan_added_lines\(diff_text\):[\s\S]*?diff_added_lines\(diff_text\)/);
+    for (const tag of ["H-09b", "H-10b"]) {
+      expect(summary(tag), tag).toMatch(/\bcommit that adds\b/);
+      expect(summary(tag), tag).not.toMatch(/\btouch/i);
+    }
+  });
+
+  it("H-02 names the force flags the shell gate refuses, and the backstop's fast-forward rule", () => {
+    const force = /FORCE_RE = re\.compile\(r"([^"]+)"\)/.exec(read("_bashguardlib.py"));
+    expect(force).toBeTruthy();
+    for (const flag of ["--force", "-with-lease", "-if-includes", "|-f)"]) expect(force![1]).toContain(flag);
+    expect(read("_bashguardlib.py")).toMatch(/FORCE_REFSPEC_RE = re\.compile\(r"\\s\\\+/);
+    for (const flag of ["--force", "--force-with-lease", "--force-if-includes", "separate -f", "+ refspecs"]) expect(summary("H-02")).toContain(flag);
+    expect(read("git-enforce.py")).toMatch(/merge-base", "--is-ancestor", rsha, lsha/);
+    expect(summary("H-02")).toMatch(/without a fast-forward/);
+  });
+
   it("no summary promises that a gate cannot be skipped, bypassed or switched off", () => {
     const promise = /\b(?:cannot|can't|can not) be (?:skipped|bypassed|evaded|fooled|turned off|switched off|disabled|damaged)\b|\bin any spelling\b|\bnever be skipped\b/i;
     for (const gate of loadGateIndex()) expect(gate.summary, gate.tag).not.toMatch(promise);

@@ -58,7 +58,7 @@ const shield = framePath('shield');
 
   <section class="ca-explorer__panel ca-gates__moments" aria-labelledby="gate-moments-title">
     <h2 id="gate-moments-title" class="ca-explorer__title">Where each gate fires</h2>
-    <p class="ca-explorer__lead">A tool call takes one of two paths, and each path has two steps, in order. A shell command meets the shell gate before it runs; if it commits or pushes, git runs the backstop inside that commit or push. A file write or edit meets the file gates before it lands, and a Write or Edit meets the reminders after it lands. Solid red gates refuse the call; dashed blue gates let it through and remind you of a later obligation. A gate listed at both steps is enforced at both.</p>
+    <p class="ca-explorer__lead">A tool call that meets a gate takes one of two paths, and each path has two steps, in order. A shell command meets the shell gate before it runs; if it commits or pushes, git runs the backstop inside that commit or push. A file write or edit meets the file gates before it lands, and a Write or Edit meets the reminders after it lands. Solid red gates refuse the call; dashed blue gates let it through and remind you of a later obligation. A gate listed at both steps is enforced at both.</p>
     <div class="ca-gates__paths">
       {PATHS.map((path) => (
         <section class="ca-gates__path" aria-labelledby={`gate-path-${path.id}`}>
@@ -179,7 +179,8 @@ const shield = framePath('shield');
         let last = '';
         const render = () => {
           const matches = decodeHookOutput(input.value, data.sites ?? []);
-          const key = JSON.stringify(matches.map((m) => [m.tag, m.how, m.site?.file, m.site?.line]));
+          // An empty box is its own state, so clearing it after a miss clears the result.
+          const key = input.value.trim() === '' ? '' : JSON.stringify(matches.map((m) => [m.tag, m.how, m.site?.file, m.site?.line]));
           if (key === last) return;
           last = key;
           for (const tile of this.querySelectorAll<HTMLElement>('[data-gate]')) tile.toggleAttribute('data-match', tile.dataset.gate === matches[0]?.tag);
@@ -208,7 +209,7 @@ const shield = framePath('shield');
             })
             .join('');
           const shared = tags.length > 1
-            ? `<p class="ca-gates__match-note">${list(tags.map(escape))} print this text word for word. The gate ID at the start of the line, such as <code>BLOCKED [${escape(tags[0])}]</code>, says which one fired.</p>`
+            ? `<p class="ca-gates__match-note">${list(tags.map(escape))} print ${best.how === 'exact' ? 'this text word for word' : 'messages that contain this text'}. The gate ID at the start of the line, such as <code>BLOCKED [${escape(tags[0])}]</code>, says which one fired.</p>`
             : '';
           const places = [...new Map(tier.filter((m) => m.site).map((m) => [`${m.site!.file}:${m.site!.line}`, m.site!])).values()];
           const source = best.site

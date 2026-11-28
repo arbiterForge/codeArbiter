@@ -2,7 +2,8 @@
  *
  * Pure and bounded: plain substring search over the shipped call sites. No pattern is built
  * from a message, so no paste can make matching backtrack; each message costs time linear in
- * the paste, which is capped at MAX_INPUT characters. Nothing is evaluated, stored or sent.
+ * the paste, which is capped at MAX_INPUT characters before and after normalization. Nothing is
+ * evaluated, stored or sent.
  *
  * A message's `{placeholder}` runs are filled at run time, so they match any text. A paste
  * arrives with curly quotes, other dash spellings and terminal line wraps, and a wrap can fall
@@ -25,6 +26,8 @@ export interface DecodedMatch {
    * known; unknown: the printed tag is not one the hooks print. */
   how: 'exact' | 'partial' | 'words' | 'gate' | 'unknown';
   site: DecoderSite | null;
+  /** How well it matched, comparable only between matches of the same kind. */
+  score?: number;
 }
 
 const PREFIX = /\b(BLOCKED|REMINDER) ?\[ ?(H-\d+[a-z]?) ?\] ?:? ?/i;
@@ -142,7 +145,8 @@ function fragmentCover(text: string, runs: string[]): number {
 
 /** Best matches first, at most MAX_MATCHES. An empty list means no gate prints this text. */
 export function decodeHookOutput(input: string, sites: DecoderSite[]): DecodedMatch[] {
-  const text = normalizeTerminalText(input.slice(0, MAX_INPUT));
+  // NFKC can lengthen text many times over, so the cap applies again after it.
+  const text = normalizeTerminalText(input.slice(0, MAX_INPUT)).slice(0, MAX_INPUT);
   if (text.length === 0) return [];
   const prefix = PREFIX.exec(text);
   const printedTag = prefix ? `H-${prefix[2].slice(2).toLowerCase()}` : null;
@@ -190,17 +194,21 @@ export function decodeHookOutput(input: string, sites: DecoderSite[]): DecodedMa
       return true;
     })
     .slice(0, MAX_MATCHES)
-    .map(({ match }) => match);
+    .map(({ match, score }) => ({ ...match, score }));
   if (best.length === 0 && printedTag) return [{ tag: printedTag, how: 'gate', site: null }];
   return best;
 }
 
-/** The leading matches that are exactly as good as the first: the same kind of match on the
- * same printed text. Two gates or two call sites can print one message word for word, and then
- * only the gate ID at the start of the line tells them apart, so none of them is preferred. */
+/** The leading matches that are exactly as good as the first, none of them preferred. For a
+ * whole message, that is every gate and call site printing the same text word for word: only the
+ * gate ID at the start of the line tells them apart. For a piece of a message, it is every
+ * message the piece fits equally well, since the piece alone cannot tell them apart. */
 export function bestTier(matches: DecodedMatch[]): DecodedMatch[] {
   const [first] = matches;
   if (!first?.site) return first ? [first] : [];
+  if (first.how !== 'exact') {
+    return matches.filter((match) => match.how === first.how && match.site !== null && match.score === first.score);
+  }
   const key = (match: DecodedMatch) => (match.site ? match.site.message.split(PLACEHOLDER).map(compact).join('\u0000') : '');
   const firstKey = key(first);
   return matches.filter((match) => match.how === first.how && match.site !== null && key(match) === firstKey);

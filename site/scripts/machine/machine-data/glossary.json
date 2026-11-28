@@ -358,7 +358,7 @@
       "protected branch",
       "protected default branch"
     ],
-    "definition": "The main line of code everyone relies on, usually called main. codeArbiter never writes to it directly.",
+    "definition": "The main line of code everyone relies on, usually called main. codeArbiter refuses a direct commit or push to a branch named main or master, in any letter case; a default branch with another name is not protected that way.",
     "part": "main-vault"
   },
   {

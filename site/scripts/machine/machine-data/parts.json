@@ -579,7 +579,7 @@
     "kind": "Enforcement",
     "name": "Shell gate (pre-bash)",
     "tagline": "Blocks commands that would break a hard rule.",
-    "what": "Before any shell command runs, `pre-bash.py` inspects the command and blocks those that break a hard rule: committing or pushing to `main` or `master` (H-01), force-pushes including `--force-with-lease` and `+` refspecs (H-02), wildcard staging such as `git add -A` (H-03), rewriting append-only logs (H-05), shell writes to ADRs (H-11), committing crypto or secret changes without a line-bound security pass (H-09b, H-10b), a migration without a migration review (H-14), tampering with activation, markers or protected state (H-18, H-19, H-22) and `--no-verify` or commit’s `-n` (H-20). A block exits with code 2 and a named reason; the command never runs.",
+    "what": "Before any shell command runs, `pre-bash.py` inspects the command and blocks those that break a hard rule: committing or pushing to `main` or `master` (H-01), force-push flags (`--force`, `--force-with-lease`, `--force-if-includes` and a separate `-f`) and `+` refspecs (H-02), wildcard staging such as `git add -A` (H-03), rewriting append-only logs (H-05), shell writes to ADRs (H-11), committing crypto or secret changes without a line-bound security pass (H-09b, H-10b), a migration without a migration review (H-14), tampering with activation, markers or protected state (H-18, H-19, H-22) and `--no-verify` or commit’s `-n` (H-20). A block exits with code 2 and a named reason; the command never runs.",
     "machine": "The main gate in the ring, with a gold barrier arm. When it drops red, the command was stopped before it executed.",
     "hooks": [
       "H-01",
@@ -606,7 +606,7 @@
       "fail-closed",
       "ca-override"
     ],
-    "simple": "The gate for terminal commands. Force-pushing, staging everything at once, committing straight to main: blocked before they run, with the reason shown."
+    "simple": "The gate for terminal commands. The usual ways to force-push, stage everything at once or commit straight to main are blocked before they run, with the reason shown."
   },
   "guard-write": {
     "zone": "guards",
@@ -1074,7 +1074,7 @@
     "kind": "World",
     "name": "Feature branches",
     "tagline": "Every change travels on a branch.",
-    "what": "Work happens on branches and reaches the default branch only through a pull request. Spike branches (`spike/*`) are disposable and can never merge. When asked, codeArbiter isolates parallel units in git worktrees and integrates them back for independent commit-gate checks.",
+    "what": "Work happens on branches and reaches the default branch through a pull request; a direct commit or push to `main` or `master` is refused (H-01). Spike branches (`spike/*`) are disposable and can never merge. When asked, codeArbiter isolates parallel units in git worktrees and integrates them back for independent commit-gate checks.",
     "machine": "The rails leading from the working tree toward the vault.",
     "related": [
       "main-vault",
@@ -1086,9 +1086,9 @@
   "main-vault": {
     "zone": "world",
     "kind": "World",
-    "name": "Protected default branch",
-    "tagline": "No direct writes. No force-push.",
-    "what": "`main` and `master` are protected by name: no direct commit or push to either (H-01). A default branch with any other name does not get H-01. Force-push is refused on every branch (H-02). Changes arrive by pull request and merge only with your confirmation, green hosted CI on the exact head and verified ADR source ancestry.",
+    "name": "Protected main and master",
+    "tagline": "No direct commit or push. No force-push.",
+    "what": "`main` and `master` are protected by name, in any letter case: no direct commit or push to either (H-01). A default branch with any other name does not get H-01. Force-push is refused on every branch (H-02). Changes arrive by pull request and merge only with your confirmation, green hosted CI on the exact head and verified ADR source ancestry.",
     "machine": "The vault at the end of the rails. Its door is trimmed in gold because opening it is a decision.",
     "hooks": [
       "H-01",
@@ -1100,15 +1100,15 @@
       "approval-key",
       "guard-bash"
     ],
-    "simple": "The main line of code that everyone relies on. Nothing is pushed straight into it and its history is never rewritten; changes arrive by reviewed pull request."
+    "simple": "The main line of code that everyone relies on. codeArbiter refuses pushes straight into it and pushes that would rewrite its history, so changes arrive by reviewed pull request."
   },
   "git-hooks": {
     "zone": "world",
     "kind": "World",
     "name": "Git-level backstop",
     "tagline": "pre-commit and pre-push hooks underneath the agent.",
-    "what": "codeArbiter also installs `.git/hooks/pre-commit` and `pre-push`, which run `git-enforce.py` at the git operation itself, outside any AI host. The shell gate sees only the literal command string, so a commit built through shell indirection could slip past it; the git hook runs at the commit or push itself, however the command was spelled. That is why the shell gate also refuses `--no-verify` and commit’s `-n`, which would skip git hooks (H-20). Existing hook managers such as husky are preserved.",
-    "machine": "A lock box under the rails. A command that slips past the shell gate still meets it.",
+    "what": "codeArbiter also installs `.git/hooks/pre-commit` and `pre-push`, which run `git-enforce.py` whenever git runs its hooks for a commit or push, outside any AI host. The shell gate sees only the literal command string, so a commit built through shell indirection could slip past it; the git hook checks the commit or push itself. Git can be told to skip its hooks. The shell gate refuses the usual flags for that, `--no-verify` and commit’s `-n` (H-20), but it cannot see every way git is configured. Existing hook managers such as husky are preserved.",
+    "machine": "A lock box under the rails. A commit or push that slips past the shell gate still meets it, as long as git runs its hooks.",
     "hooks": [
       "H-20"
     ],
@@ -1121,7 +1121,7 @@
       "repo",
       "main-vault"
     ],
-    "simple": "A second lock built into git itself. It runs at the commit or push, so a command that slips past the first check with a trick spelling is checked again here."
+    "simple": "A second lock built into git itself. Whenever git runs its hooks for a commit or push, the same rules are checked again here, so a trick spelling that slipped past the first check is caught."
   },
   "remote-ci": {
     "zone": "world",
@@ -1785,7 +1785,7 @@
       [
         "branch-rails",
         "gate",
-        "Phase 2, branch: never the protected default branch."
+        "Phase 2, branch: never `main` or `master`."
       ],
       [
         "ca-commit",

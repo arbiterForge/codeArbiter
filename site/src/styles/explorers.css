@@ -504,13 +504,22 @@
     background: Field;
   }
 
-  /* Without this, Chromium paints a Canvas backplate behind the label's text, so the selected
-   * chip reads as a blank pill. The colours stay system colours, so the theme still decides. */
+  /* Without forced-color-adjust: none, Chromium paints a Canvas backplate behind the label's text,
+   * so the selected chip reads as a blank pill. The opt-out is inherited, so every colour inside
+   * the chip, and its focus ring, is set here from system colours. */
   .ca-explorer__filters fieldset label:has(input:checked) {
     forced-color-adjust: none;
     border-color: Highlight;
     background: Highlight;
     color: HighlightText;
+  }
+
+  .ca-explorer__filters fieldset label:has(input:checked) span {
+    color: HighlightText;
+  }
+
+  .ca-explorer__filters fieldset label:has(input:focus-visible) {
+    outline-color: CanvasText;
   }
 
   .ca-gate[data-match] {
