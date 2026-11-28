@@ -11,6 +11,7 @@ journey:
 ---
 
 import DecisionEvidence from '../../../components/DecisionEvidence.astro';
+import ConceptScene from '../../../components/ConceptScene.astro';
 
 An Architecture Decision Record (ADR) preserves an important choice future work should understand
 and respect. It records the context, decision, alternatives and consequences with explicit user
@@ -20,6 +21,8 @@ why a boundary exists, why an approach was rejected, or what would justify revis
 Consider a saved-search export. “Keep the export synchronous” is a decision; “implement CSV quoting”
 is a task. The decision can constrain several tasks and later releases. Accepting it does not prove
 the endpoint exists, the test passes, or the application has been deployed.
+
+<ConceptScene scenario="tour-decisions" />
 
 ## Where a decision lives
 

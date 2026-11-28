@@ -53,7 +53,8 @@ const shield = framePath('shield');
       </div>
       <p id="gate-decode-note" class="ca-explorer__note">Matching runs in this page against the messages this version's hooks print. What you paste is not saved or sent.</p>
     </form>
-    <div class="ca-gates__result" role="status" aria-live="polite" aria-atomic="true" data-gate-result></div>
+    <div class="ca-gates__result" data-gate-result></div>
+    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-gate-announce></p>
   </section>
 
   <section class="ca-explorer__panel ca-gates__moments" aria-labelledby="gate-moments-title">
@@ -175,6 +176,11 @@ const shield = framePath('shield');
       const decoder = this.querySelector<HTMLElement>('[data-gate-decoder]');
       const input = this.querySelector<HTMLTextAreaElement>('#gate-decode-input');
       const result = this.querySelector<HTMLElement>('[data-gate-result]');
+      // The result can run long; a screen reader hears a one-line summary and can read the rest.
+      const announce = this.querySelector<HTMLElement>('[data-gate-announce]');
+      const say = (text: string) => {
+        if (announce) announce.textContent = text;
+      };
       if (decoder && input && result) {
         let last = '';
         const render = () => {
@@ -186,16 +192,19 @@ const shield = framePath('shield');
           for (const tile of this.querySelectorAll<HTMLElement>('[data-gate]')) tile.toggleAttribute('data-match', tile.dataset.gate === matches[0]?.tag);
           if (input.value.trim() === '') {
             result.innerHTML = '';
+            say('');
             return;
           }
           if (matches.length === 0) {
             result.innerHTML = '<p class="ca-gates__none">No gate in this version prints that text. Check that the line starts with <code>BLOCKED</code> or <code>REMINDER</code>, or paste more of the message.</p>';
+            say('No gate in this version prints that text.');
             return;
           }
           const [best] = matches;
           const head = `<p class="ca-gates__match-head"><span class="ca-gates__match-how">${HOW[best.how]}</span>`;
           if (best.how === 'unknown' || !data.gates[best.tag]) {
             result.innerHTML = `${head}</p><p><strong>${escape(best.tag)}</strong> is not a gate ID this version's hooks print. It may come from an older or newer release; the <a href="${import.meta.env.BASE_URL.replace(/\/$/, '')}/changelog/">changelog</a> records when gates were added or renamed.</p>`;
+            say(`${best.tag} is not a gate ID this version's hooks print.`);
             return;
           }
           // Every gate and call site that prints the matched text word for word, none preferred.
@@ -212,6 +221,8 @@ const shield = framePath('shield');
             ? `<p class="ca-gates__match-note">${list(tags.map(escape))} print ${best.how === 'exact' ? 'this text word for word' : 'messages that contain this text'}. The gate ID at the start of the line, such as <code>BLOCKED [${escape(tags[0])}]</code>, says which one fired.</p>`
             : '';
           const places = [...new Map(tier.filter((m) => m.site).map((m) => [`${m.site!.file}:${m.site!.line}`, m.site!])).values()];
+          // Two gates can share one line (H-09b and H-10b do), so a line names every gate that prints it.
+          const tagsAt = (site: DecoderSite) => [...new Set(tier.filter((m) => m.site && m.site.file === site.file && m.site.line === site.line).map((m) => m.tag))];
           const link = (site: DecoderSite) => `<a href="https://github.com/arbiterForge/codeArbiter/blob/${escape(ref)}/plugins/ca/hooks/${escape(site.file)}#L${site.line}"><code>${escape(site.file)}:${site.line}</code></a>`;
           // One message printed in several places is quoted once; different messages are each quoted
           // under the call site that prints them.
@@ -220,10 +231,11 @@ const shield = framePath('shield');
             ? '<p class="ca-gates__match-source">No message in this version matches the rest of the line, so only its gate ID is known.</p>'
             : messages.size === 1
               ? `<p class="ca-gates__match-source">Printed by ${list(places.map(link))}</p><blockquote class="ca-hook-message"><p>${messageHtml(best.site.message)}</p></blockquote>`
-              : `<ul class="ca-gates__match-sites">${places.map((site) => `<li><p class="ca-gates__match-source">${escape(tier.find((m) => m.site === site)?.tag ?? '')} at ${link(site)}</p><blockquote class="ca-hook-message"><p>${messageHtml(site.message)}</p></blockquote></li>`).join('')}</ul>`;
+              : `<ul class="ca-gates__match-sites">${places.map((site) => `<li><p class="ca-gates__match-source">${list(tagsAt(site).map(escape))} at ${link(site)}</p><blockquote class="ca-hook-message"><p>${messageHtml(site.message)}</p></blockquote></li>`).join('')}</ul>`;
           const rest = matches.filter((m) => !tier.includes(m));
           const others = (best.how === 'exact' ? [] : rest).filter((m) => m.site).map((m) => `<li><a href="#${m.tag.toLowerCase()}">${escape(m.tag)}</a>: <code>${escape(m.site!.file)}:${m.site!.line}</code></li>`).join('');
           for (const tile of this.querySelectorAll<HTMLElement>('[data-gate]')) tile.toggleAttribute('data-match', tags.includes(tile.dataset.gate ?? ''));
+          say(`${HOW[best.how]}: ${list(tags)}${places.length > 1 ? `, printed in ${places.length} places` : ''}.`);
           result.innerHTML =
             `${head}</p>${gatesHtml}${shared}${source}` +
             `<p class="ca-gates__match-actions">${tags.map((tag) => `<a class="ca-button" href="#${tag.toLowerCase()}">Read the ${escape(tag)} entry</a>`).join(' ')}</p>` +

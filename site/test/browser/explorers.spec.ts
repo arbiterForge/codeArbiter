@@ -57,6 +57,25 @@ test.describe('Hook Gates explorer', () => {
     expect(await result.locator('.ca-gates__match-gate').count()).toBeGreaterThan(1);
   });
 
+  test('a line two gates share names both, and a screen reader hears only a short summary', async ({ page }) => {
+    await page.goto('/reference/hooks-gates/');
+    const input = page.locator('#gate-decode-input');
+    const result = page.locator('[data-gate-result]');
+    await input.fill('the staged candidate');
+    await expect(result.locator('.ca-gates__match-sites li').first()).toBeVisible();
+    const labels = await result.locator('.ca-gates__match-sites .ca-gates__match-source').allTextContents();
+    expect(labels.some((label) => /^H-09b and H-10b at /.test(label))).toBe(true);
+    expect(labels.some((label) => /^H-10b at /.test(label))).toBe(false);
+    await input.fill('failing closed (ORCHESTRATOR §2)');
+    await expect(result.locator('.ca-gates__match-sites li').first()).toBeVisible();
+    const announce = page.locator('[data-gate-announce]');
+    await expect(announce).toHaveText(/^Matches part of this message: .+, printed in \d+ places\.$/);
+    expect((await announce.textContent())!.length).toBeLessThan(200);
+    await expect(result).not.toHaveAttribute('aria-live', /.+/);
+    await input.fill('');
+    await expect(announce).toHaveText('');
+  });
+
   test('filters the gates by what they do and where they fire', async ({ page }) => {
     await page.goto('/reference/hooks-gates/');
     const explorer = page.locator('ca-gate-explorer');

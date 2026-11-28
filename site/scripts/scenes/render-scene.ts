@@ -6,7 +6,7 @@
  * simply drawn, which is the complete picture for print and no-script readers.
  */
 import { escapeHtml, framePath } from "../machine/machine-render";
-import { METRICS, noteHeight, pathLength, revealStep, type Layout, type Scene } from "./scene";
+import { METRICS, labelLines, noteHeight, pathLength, revealStep, type Layout, type Scene } from "./scene";
 
 const num = (value: number) => String(Math.round(value * 100) / 100);
 
@@ -41,16 +41,21 @@ export function renderSceneSvg(scene: Scene, layout: Layout): string {
   for (const node of scene.nodes) {
     const box = node.at[layout];
     const metric = layout === "wide" ? METRICS.label : METRICS.labelTall;
-    const sub = layout === "wide" ? node.sub : undefined;
+    const lines = labelLines(node.label, box.w, layout) ?? [node.label];
+    const sub = layout === "wide" && lines.length === 1 ? node.sub : undefined;
     const cx = box.x + box.w / 2;
     const cy = box.y + box.h / 2;
-    const labelY = sub ? cy - 3 : cy + metric.size * 0.35;
+    const labelY = lines.length > 1 || sub ? cy - 3 : cy + metric.size * 0.35;
     out.push(`<g class="ca-scene__node" data-el="${escapeHtml(node.id)}" data-from-step="${from(node.id)}" data-tone="${node.tone}">`);
     if (layout === "wide") out.push(`<text class="ca-scene__zone" x="${num(box.x + 2)}" y="${num(box.y - 11)}">${escapeHtml(node.zone)}</text>`);
     out.push(`<rect class="ca-scene__ring" x="${num(box.x)}" y="${num(box.y)}" width="${num(box.w)}" height="${num(box.h)}" rx="14"/>`);
     out.push(`<rect class="ca-scene__box" x="${num(box.x)}" y="${num(box.y)}" width="${num(box.w)}" height="${num(box.h)}" rx="14"/>`);
     out.push(`<svg class="ca-scene__glyph" x="${num(box.x + 16)}" y="${num(cy - METRICS.glyph / 2)}" width="${METRICS.glyph}" height="${METRICS.glyph}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">${framePath(node.shape)}</svg>`);
-    out.push(`<text class="ca-scene__label" x="${num(box.x + METRICS.textInset)}" y="${num(labelY)}" font-size="${metric.size}">${escapeHtml(node.label)}</text>`);
+    out.push(
+      `<text class="ca-scene__label" x="${num(box.x + METRICS.textInset)}" y="${num(labelY)}" font-size="${metric.size}">` +
+        lines.map((line, index) => `<tspan x="${num(box.x + METRICS.textInset)}" dy="${index === 0 ? 0 : metric.size + 3}">${escapeHtml(line)}</tspan>`).join("") +
+        "</text>",
+    );
     if (sub) out.push(`<text class="ca-scene__sub" x="${num(box.x + METRICS.textInset)}" y="${num(cy + 15)}">${escapeHtml(sub)}</text>`);
     out.push("</g>");
   }

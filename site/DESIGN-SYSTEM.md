@@ -407,6 +407,16 @@ each step carries its full terminal text, which the phone layout shows in the st
   zone; an outside part keeps steel with a dashed outline, the machine's frame for outside.
 - **Verbatim technical text.** Text a reader may copy (flags, hook messages) never passes through
   smart typography: dash conversion is off, and hook messages render as escaped HTML.
+- **Concept scenes (S4).** A concept page opens with `ConceptScene.astro`: one of the 3D machine's
+  own guided tours or failure scenarios, or a lane's route, drawn as a scene by
+  `scripts/scenes/route-scene.ts`. The words are the machine model's, so the page adds no new
+  claim, and every step is illustrative. A concept scene never plays on its own. It links to the
+  same scenario in the 3D machine, and `test/content/concept-scenes.test.ts` requires it to share
+  a part with the page's machine map.
+- **Compact scenes.** A route scene lays three stops a row (about 830 units wide), so its wide
+  drawing stays legible in a prose column down to a 38rem container; the hero (1280 units) needs
+  60rem. Below that, both use the tall drawing. A failing-first step (`fail`) is red like a
+  refusal: the token, the live handoff and the ring.
 
 Verify each scene's steps in a real browser: autoplay and pause, keyboard stepping, reduced
 motion, no JavaScript, the phone composition, forced colors and axe, plus inspected captures.
