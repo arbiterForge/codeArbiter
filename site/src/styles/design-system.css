@@ -568,44 +568,6 @@ details.ca-source pre {
 }
 
 /* Novice-to-power-user curriculum */
-.ca-learning-map {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--ca-space-3);
-  margin-block: var(--ca-space-7);
-}
-
-.ca-learning-map a {
-  display: flex;
-  min-height: 5.5rem;
-  align-items: center;
-  gap: var(--ca-space-3);
-  padding: var(--ca-space-4);
-  border: 1px solid var(--ca-line);
-  border-radius: var(--ca-radius-md);
-  color: var(--ca-ink);
-  background: var(--ca-bg-panel);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.ca-learning-map a:hover {
-  border-color: var(--ca-brand-deep);
-  transform: translateY(-2px);
-}
-
-.ca-learning-map a span {
-  display: grid;
-  width: 2rem;
-  height: 2rem;
-  place-items: center;
-  border: 1px solid var(--ca-brand-deep);
-  border-radius: 50%;
-  color: var(--ca-brand-bright);
-  font-family: var(--ca-font-mono);
-  font-size: var(--ca-text-xs);
-}
-
 .ca-learning-stage {
   margin-block: var(--ca-space-5);
   padding: clamp(1.25rem, 4vw, 2rem);
@@ -936,10 +898,6 @@ details.ca-source pre {
 }
 
 @media (max-width: 42rem) {
-  .ca-learning-map {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .ca-reference-map {
     grid-template-columns: 1fr;
   }

@@ -504,3 +504,25 @@ does not; no storage or network use; the card's arrival animates only under
 with `scripts/glossary/glossary-terms.test.ts` and `test/browser/glossary-preview.spec.ts`
 (hover, keyboard focus, Escape, moving onto the card, descriptions, touch, no-script, reduced
 motion, forced colours, print, axe and phone width) and inspected captures.
+
+## Learning Path route
+
+`SITE-OVERHAUL.md` S6 opens `/learn/` with the path as a route (`LearningRoute.astro`, styles in
+`src/styles/learning-path.css`). The route and each stage section (`LearningStage.astro`) render
+from `src/data/learning-path.ts`; the page keeps the `## Stage N` headings, so the table of
+contents and anchors do not move.
+
+- **Symbols.** The path is a lane: each stage is a stop in the lane's chevron frame, in steel,
+  with its number, and each proof is the diamond, the frame of a decision that is yours, in gold.
+  The capstone is a larger gold diamond. Gold appears only at those decisions; a short signal-blue
+  bar under a stage shows its time against the longest stage, because time informs.
+- **Layout.** One column at every width, the lane on the left, so the order never changes between
+  phone and desktop. Above 40rem of container the time moves to the right of each stage.
+- **Motion.** None by default. Where `animation-timeline: view()` is supported and motion is
+  allowed, the lane draws and the stops arrive as the route scrolls into view.
+- **State.** None. The map is links to the stage sections: no script, storage or network use. The
+  page says the docs store no completion state; Arbiter Academy is where progress is checked.
+
+Verify with `test/content/learning-path.test.ts`, `test/browser/learning-path.spec.ts` (links and
+anchors, the stages below, no script, phone width and axe, reduced motion, print and forced
+colours) and inspected captures.

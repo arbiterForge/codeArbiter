@@ -53,7 +53,7 @@ One pull request per theme, each independently reviewable and revertible.
 | S3 | Reference explorers | A filterable hook-gate explorer, a command matrix with host spellings and a navigable changelog. Fixes the generator prose that escapes the voice gate. |
 | S4 | Concept explainers | Each core concept opens with its idea as a step-through scene built on the S1 engine. |
 | S5 | Glossary previews | Terms on concept and guide pages show their definition on hover or focus, from the one glossary. |
-| S6 | Learning path map | The four stages as a visual route, with progress kept only in the reader's browser. |
+| S6 | Learning path map | The four stages as a visual route. Progress is not stored: the docs keep no completion state, and Arbiter Academy is where progress is checked. |
 | S7 | Polish | Consistent heading case, readable simple tables on phones, a final cross-site pass. |
 
 ## S1 done-criteria
@@ -178,6 +178,28 @@ One pull request per theme, each independently reviewable and revertible.
   Claude Code, Codex and Pi, and git runs its own; lanes fall into the six families of
   `command-routes.json`; and a tribunal convenes thirteen lenses. No entry calls a log permanent
   or a guard complete.
+
+## S6 done-criteria
+
+- `/learn/` opens with the Learning Path as a route: the four stages in order, each with its
+  target, module count and time, who should start there, and the proof that ends it, then the
+  capstone. Each station links to its stage below.
+- The route is drawn as a lane in the machine's symbols: a stage is a stop in the lane's chevron
+  frame, and a proof is the diamond, the frame of a decision that is yours, in gold, the only gold
+  on the route. A signal-blue bar under each stage shows its time against the longest stage.
+- The map and the stages render from one file, `src/data/learning-path.ts`, so the counts and
+  times cannot drift from the modules. A test checks that every module link resolves, that the
+  times add up to the page's stated total, that the map follows the page's stage headings, and
+  that the capstone's task count matches its list.
+- The plan's first wording kept progress in the reader's browser. The page's own contract says the
+  docs site does not store completion state, and a test holds both this page and the Academy
+  overview to it, so S6 stores nothing. Tracked practice stays in Arbiter Academy.
+- Stage 3 now says what the sprint procedure does: the request authorizes the agreed work with no
+  second approval of the spec and plan, SMARTS is for genuinely hard trade-offs, the sprint log
+  holds material decisions, and an open pull request is the default end.
+- The map is plain links and needs no script. It reads in order on a phone, in print, in forced
+  colours and to a screen reader; where the browser ties motion to scrolling and motion is
+  allowed, the lane draws itself as it comes into view.
 
 ## Verification per slice
 

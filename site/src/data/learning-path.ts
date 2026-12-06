@@ -1,0 +1,152 @@
+/** learning-path.ts - the Learning Path's four stages and capstone, as data.
+ *
+ * `/learn/` renders its route map (LearningRoute.astro) and each stage (LearningStage.astro) from
+ * this file, so the map's module counts and times can never disagree with the stages below it.
+ * `test/content/learning-path.test.ts` checks that every module link resolves, that the times add
+ * up to the page's stated total, and that the map follows the page's headings.
+ *
+ * Text may use `backticks` for code; nothing else is markup.
+ */
+
+export interface LearningModule {
+  /** Site path below the base, without a leading slash, such as `getting-started/install/`. */
+  href: string;
+  label: string;
+  /** Minutes to work through it; a lookup page has none. */
+  minutes?: number;
+}
+
+export interface LearningStage {
+  /** The anchor of the stage's `## Stage N: Name` heading on the page. */
+  id: string;
+  number: number;
+  name: string;
+  /** An ArbiterIcon name. */
+  icon: "start" | "workflow" | "sprint" | "understand";
+  target: string;
+  headline: string;
+  intro: string;
+  /** Who should begin at this stage. */
+  startIf: string;
+  modules: LearningModule[];
+  proof: string;
+}
+
+export const LEARNING_STAGES: LearningStage[] = [
+  {
+    id: "stage-1-foundation",
+    number: 1,
+    name: "Foundation",
+    icon: "start",
+    target: "a verified install",
+    headline: "Know what is enforcing your repository.",
+    intro:
+      "Choose one host, install its adapter, opt a disposable repository in, and prove the blocking hook actually runs. This is the minimum trustworthy starting point.",
+    startIf: "codeArbiter is not installed yet, or you have never seen it refuse something.",
+    modules: [
+      { href: "overview/", label: "Understand the promise and request flow", minutes: 5 },
+      { href: "concepts/machine/", label: "See the model, the harness and the hooks as one machine", minutes: 15 },
+      { href: "getting-started/choose-your-host/", label: "Choose Claude Code, Codex, or Pi", minutes: 5 },
+      { href: "getting-started/install/", label: "Install and trust the adapter", minutes: 10 },
+      { href: "getting-started/quickstart/", label: "Protect a disposable repository", minutes: 15 },
+    ],
+    proof:
+      "Doctor reports a healthy H-03 live-fire probe, and `$ca-status` or its host-native equivalent names your branch, stage, tasks, and questions.",
+  },
+  {
+    id: "stage-2-daily-operation",
+    number: 2,
+    name: "Daily operation",
+    icon: "workflow",
+    target: "choose the right lane",
+    headline: "Turn ordinary development work into repeatable evidence.",
+    intro:
+      "Learn the difference between new behavior, a known defect, investigation, dependency risk, and an architectural decision. The power move is choosing the smallest correct lane before work begins.",
+    startIf: "it is installed and you want everyday work to take the right lane.",
+    modules: [
+      { href: "concepts/gated-lanes/", label: "Learn the gated-lane model", minutes: 8 },
+      { href: "concepts/machine/#zone-lanes", label: "Compare each lane's route and stops", minutes: 10 },
+      { href: "guides/feature-lane/", label: "Build a feature end to end", minutes: 15 },
+      { href: "reference/commands/fix/", label: "Fix a confirmed defect test-first", minutes: 5 },
+      { href: "guides/adding-a-dependency/", label: "Add a dependency safely", minutes: 10 },
+      { href: "guides/recording-adrs/", label: "Record an architecture decision", minutes: 10 },
+      { href: "guides/overriding-a-gate/", label: "Use an override without hiding it", minutes: 5 },
+    ],
+    proof:
+      "Given a feature, a failing behavior with unknown cause, and a known regression, you can explain why they route to `feature`, `debug`, and `fix` respectively.",
+  },
+  {
+    id: "stage-3-governed-autonomy",
+    number: 3,
+    name: "Governed autonomy",
+    icon: "sprint",
+    target: "delegate without losing control",
+    headline: "Approve the destination, then audit the decisions.",
+    intro:
+      "An autonomous sprint is not a longer prompt. Your request authorizes the agreed work, with no second approval of its spec and plan. The sprint keeps those artifacts, its work items and a log of material decisions, and uses SMARTS for genuinely hard trade-offs. It stops for what it may not decide alone, such as your authority, a sandbox denial, or a security, secrets, migration or publication control, and by default it ends with an open pull request.",
+    startIf: "you already work in lanes and want to hand a sprint the routine decisions.",
+    modules: [
+      { href: "guides/autonomous-sprints/", label: "Run a resumable sprint", minutes: 15 },
+      { href: "concepts/smarts/", label: "Read and challenge SMARTS verdicts", minutes: 8 },
+      { href: "concepts/checkpoints/", label: "Use checkpoints for periodic review", minutes: 8 },
+      { href: "concepts/provenance-drift/", label: "Detect context drift", minutes: 8 },
+      { href: "concepts/auditability/", label: "Assemble the audit story", minutes: 8 },
+    ],
+    proof:
+      "You can locate the sprint's spec, plan, work items, logged decisions with their confidence, and exact PR head without relying on chat history.",
+  },
+  {
+    id: "stage-4-power-user",
+    number: 4,
+    name: "Power user",
+    icon: "understand",
+    target: "diagnose and extend",
+    headline: "Operate the system from source-backed evidence.",
+    intro:
+      "Power users do not memorize every hook or environment variable. They know where state lives, how to trace a verdict to source, how to recover a stale install, and which changes require a specialist lane.",
+    startIf: "you maintain, audit or extend codeArbiter for a team.",
+    modules: [
+      { href: "codearbiter-directory/", label: "Read the repository-owned state store", minutes: 10 },
+      { href: "reference/configuration/", label: "Configure scope and runtime behavior" },
+      { href: "hooks/", label: "Trace a hook from event to verdict", minutes: 10 },
+      { href: "enforcement/", label: "Understand blocking and fail-loud behavior", minutes: 10 },
+      { href: "guides/troubleshooting/", label: "Diagnose installation and runtime failures", minutes: 10 },
+      { href: "guides/releasing-a-version/", label: "Cut a target-aware release", minutes: 10 },
+      { href: "feature-forge/using-preview-features/", label: "Evaluate previews without confusing them with stable features", minutes: 5 },
+    ],
+    proof:
+      "Starting from a hook ID, you can find its event, blocking behavior, implementation source, relevant configuration, remediation path, and durable audit record.",
+  },
+];
+
+/** The capstone that ends the route. */
+export const LEARNING_CAPSTONE = {
+  id: "power-user-capstone",
+  name: "Capstone",
+  target: "prove the entire operating loop",
+  tasks: 8,
+};
+
+/** Minutes a stage takes, and whether it also has lookup pages. */
+export function stageTime(stage: LearningStage): { minutes: number; lookups: number } {
+  return {
+    minutes: stage.modules.reduce((sum, module) => sum + (module.minutes ?? 0), 0),
+    lookups: stage.modules.filter((module) => module.minutes === undefined).length,
+  };
+}
+
+/** "50 min", or "55 min + a lookup". */
+export function stageTimeLabel(stage: LearningStage): string {
+  const { minutes, lookups } = stageTime(stage);
+  const lookup = lookups === 0 ? "" : lookups === 1 ? " + a lookup" : ` + ${lookups} lookups`;
+  return `${minutes} min${lookup}`;
+}
+
+/** Text with `backticks` as HTML with code elements, everything else escaped. */
+export function inlineCodeHtml(text: string): string {
+  const escape = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return text
+    .split(/(`[^`]+`)/)
+    .map((piece, index) => (index % 2 === 1 ? `<code>${escape(piece.slice(1, -1))}</code>` : escape(piece)))
+    .join("");
+}
