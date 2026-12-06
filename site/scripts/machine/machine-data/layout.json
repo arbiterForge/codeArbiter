@@ -30,7 +30,7 @@
     },
     "world": {
       "name": "Your repository",
-      "blurb": "The working tree, branches, the protected default branch and hosted CI."
+      "blurb": "The working tree, branches, the protected main and master branches and hosted CI."
     },
     "outside": {
       "name": "Outside the machine",

@@ -74,7 +74,7 @@ escape hatch only for gates that permit bypass; H-18 deliberately does not.
 
 | Gate | Enforces |
 |------|----------|
-| **H-01** | No direct commit or push to the default branch. Covers `main`/`master` case-insensitively, a **detached HEAD sitting on a protected branch's tip** (the commit still lands on that history), and protected **refspecs** (`HEAD:main`, `feature:main`, `:main` deletion, `refs/heads/main`), plus `--all`/`--mirror` bulk pushes that publish every ref. |
+| **H-01** | No direct commit or push to `main` or `master`, matched case-insensitively; a default branch with another name is not covered. Covers a **detached HEAD sitting on a protected branch's tip** (the commit still lands on that history), and protected **refspecs** (`HEAD:main`, `feature:main`, `:main` deletion, `refs/heads/main`), plus `--all`/`--mirror` bulk pushes that publish every ref. |
 | **H-02** | No force-push, in any spelling: `--force`, `--force-with-lease`, `--force-if-includes`, bare `-f`, or a forcing `+refspec`. |
 | **H-03** | No wildcard staging. Blocks the flag forms (`-A`, `--all`, `-u`, `.`) and the argument forms (globs, directories, pathspec magic). Staging must name files. |
 | **H-05** | Append-only audit logs (`overrides.log`, `triage.log`, `sprint-log.md`). Shell truncation/rewrite verbs aimed at a log are blocked; the Write/Edit flank blocks overwrites, an **empty-`old_string` Edit** (not a verifiable append), and MultiEdit on a log. |
