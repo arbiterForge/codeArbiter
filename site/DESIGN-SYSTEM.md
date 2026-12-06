@@ -379,7 +379,9 @@ each step carries its full terminal text, which the phone layout shows in the st
   `annotation`, drawn as plain text outside the terminal box. The evidence line accounts for every
   step by number, computed from those labels.
 - **Reading path.** `SceneStage.astro` renders both drawings aria-hidden and an ordered step list
-  that is the accessible content. Without JavaScript, in print and under reduced motion every part
+  that is the accessible content. Each step names the part it happens at, in the part's own frame
+  and colour, so the list says what the drawing shows. A reader who moves to a step hears its
+  number, title, part and caption. Without JavaScript, in print and under reduced motion every part
   is drawn and every step listed. With the player one step shows at a time; the others stay in the
   reading order and hold nothing focusable, and the track is sized to the tallest step so it
   never jumps.
@@ -407,6 +409,22 @@ each step carries its full terminal text, which the phone layout shows in the st
   zone; an outside part keeps steel with a dashed outline, the machine's frame for outside.
 - **Verbatim technical text.** Text a reader may copy (flags, hook messages) never passes through
   smart typography: dash conversion is off, and hook messages render as escaped HTML.
+- **Concept scenes (S4).** A concept page opens with `ConceptScene.astro`: one of the 3D machine's
+  own guided tours or failure scenarios, or a lane's route, drawn as a scene by
+  `scripts/scenes/route-scene.ts`. The words are the machine model's, so the scene adds no claim
+  of its own, and every step is illustrative. A concept scene never plays on its own. It links to
+  the same scenario in the 3D machine, and `test/content/concept-scenes.test.ts` requires it to
+  share a part with the page's machine map. The concepts index is the one page without a map,
+  because it introduces the whole machine; the test names that exception. Where the model has no
+  scenario of a page's own mechanism, the scene shows the problem the mechanism answers, and a
+  `lead` sentence above it says how the two connect. Only the provenance page does this, and the
+  test pins it. The hint "Press Play, or choose any step" shows only once
+  the player has shown its controls. A route that returns to a part draws it again, so the route
+  still reads in order; only steps in a row at one part share a node.
+- **Compact scenes.** A route scene lays three stops a row (about 830 units wide), so its wide
+  drawing stays legible in a prose column down to a 38rem container; the hero (1280 units) needs
+  60rem. Below that, both use the tall drawing. A failing-first step (`fail`) is red like a
+  refusal: the token, the live handoff and the ring.
 
 Verify each scene's steps in a real browser: autoplay and pause, keyboard stepping, reduced
 motion, no JavaScript, the phone composition, forced colors and axe, plus inspected captures.

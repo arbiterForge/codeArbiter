@@ -2002,9 +2002,8 @@
     "cmd": "checkpoint",
     "family": "review",
     "tier": "advanced",
-    "args": "[focus]",
     "tagline": "A periodic whole-codebase sweep.",
-    "what": "{{checkpoint}} runs the reviewer fleet across the whole codebase, adds the architecture-drift reviewer to compare the code with accepted ADRs, triages the findings and writes a dated, non-overwriting report to `.codearbiter/checkpoints/`. It is informational, not a promotion or merge gate.",
+    "what": "{{checkpoint}} runs the reviewer fleet across the whole codebase, architecture-drift reviewer included to compare the code with accepted ADRs, triages the findings and writes a dated, non-overwriting report to `.codearbiter/checkpoints/`. It is informational, not a promotion or merge gate.",
     "machine": "A radar dish that sweeps the whole floor.",
     "produces": "A dated checkpoint report.",
     "source": [
@@ -2020,7 +2019,7 @@
       [
         "operator",
         "run",
-        "You run {{checkpoint}}, optionally with a focus."
+        "You run {{checkpoint}}."
       ],
       [
         "ca-checkpoint",
@@ -2030,7 +2029,7 @@
       [
         "reviewer-fleet",
         "run",
-        "The fleet runs, plus the architecture-drift reviewer comparing code with accepted ADRs."
+        "The same fleet runs, architecture-drift reviewer included, comparing code with accepted ADRs."
       ],
       [
         "triage",
@@ -2039,7 +2038,7 @@
       ],
       [
         "evidence-shelf",
-        "pass",
+        "run",
         "A dated report is written to `.codearbiter/checkpoints/`. It is informational, not a merge gate."
       ]
     ],

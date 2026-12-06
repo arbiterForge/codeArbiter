@@ -19,7 +19,7 @@
     "concepts/checkpoints": ["ca-checkpoint", "evidence-shelf"],
     "concepts/smarts": ["smarts", "ca-sprint"],
     "concepts/provenance-drift": ["vault", "receipts"],
-    "concepts/jit-context-injection": ["prompt-assembly", "context-window", "persona-injector"],
+    "concepts/jit-context-injection": ["tool-read", "prompt-assembly", "context-window"],
     "concepts/persona-and-context": ["persona-injector", "authors", "reviewer-fleet"],
     "concepts/artifacts": ["specs-plans", "vault"],
     "guides/first-feature": ["ca-feature", "spec-plan", "skill-tdd"],

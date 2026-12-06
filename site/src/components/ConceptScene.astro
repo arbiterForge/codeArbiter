@@ -1,0 +1,50 @@
+---
+/**
+ * ConceptScene.astro - a concept page's idea as a step-through scene, drawn in the machine's
+ * frames from one of the machine's own scenarios (scripts/scenes/route-scene.ts).
+ *
+ * The scene is a guided tour or failure scenario from the 3D machine, or a lane's route. Its
+ * words are the machine model's, reviewed when the model was written; the only text a page adds
+ * is an optional lead. Every step is labelled illustrative. Without JavaScript every step is
+ * listed. The scene never plays on its own: the reader presses Play or picks a step.
+ */
+import SceneStage from './SceneStage.astro';
+import { buildLaneScene, buildScenarioScene, routeSceneInput } from '../../scripts/scenes/route-scene';
+import { validateScene } from '../../scripts/scenes/scene';
+import { inlineCode } from '../../scripts/scenes/render-scene';
+
+interface Props {
+  /** A tour or failure scenario id from the machine model (tours.json, faults.json). */
+  scenario?: string;
+  /** A lane part id from the machine model, such as "ca-checkpoint". */
+  lane?: string;
+  /** A short lead, the page's own words, that ties the scene to the page where the model has no
+   * scenario of the page's mechanism yet and the scene shows the problem that mechanism answers. */
+  lead?: string;
+}
+
+const { scenario, lane, lead } = Astro.props;
+if (!scenario === !lane) throw new Error('ConceptScene: pass exactly one of scenario or lane');
+const input = routeSceneInput();
+const scene = scenario ? buildScenarioScene(scenario, input) : buildLaneScene(lane!, input);
+const findings = validateScene(scene);
+if (findings.length > 0) throw new Error(`ConceptScene ${scene.id}:\n- ${findings.join('\n- ')}`);
+const isFault = Boolean(scenario && input.faults.some((fault) => fault.id === scenario && (fault.steps ?? []).length > 0));
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const href = `${base}/concepts/machine/#${scenario ?? `part-${lane}`}`;
+const headId = `concept-scene-${scene.id}`;
+---
+
+<section class="ca-concept-scene not-content" aria-labelledby={headId}>
+  <header class="ca-concept-scene__head">
+    <p class="ca-concept-scene__kicker">{isFault ? 'What can go wrong, step by step' : lane ? 'The lane, step by step' : 'The idea, step by step'}</p>
+    <h2 id={headId} class="ca-concept-scene__title">{scene.title}</h2>
+    {lead && <p class="ca-concept-scene__lead" set:html={inlineCode(lead)} />}
+    <p class="ca-concept-scene__summary" set:html={inlineCode(scene.summary)} />
+  </header>
+  <SceneStage scene={scene} />
+  <p class="ca-concept-scene__more">
+    <a href={href}>{scenario ? 'Play it in the 3D machine' : 'Find this lane in the 3D machine'}</a>
+    <span class="ca-concept-scene__hint">Press Play, or choose any step.</span>
+  </p>
+</section>

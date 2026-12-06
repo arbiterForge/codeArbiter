@@ -10,6 +10,8 @@ journey:
   proof: "You can select a verification approach, identify what its observations prove, and name the checks and permissions still needed for delivery."
 ---
 
+import ConceptScene from '../../../components/ConceptScene.astro';
+
 **Test-first development (TDD)** establishes a behavioral claim before implementation, then shows
 that the implementation satisfies that same claim. codeArbiter's verification workflow selects
 the approach appropriate to the change: regression-first repair for confirmed defects, preferably
@@ -18,6 +20,8 @@ test-first feature checks, or passing characterization baselines before refactor
 The important observation is the contrast. The test should distinguish the incorrect behavior from
 the required behavior. A test that only repeats an implementation detail, asserts on its own mock,
 or fails because its module cannot load has not yet established that contrast.
+
+<ConceptScene scenario="tour-fix" />
 
 ## Where TDD sits in the full path
 

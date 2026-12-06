@@ -95,7 +95,7 @@
       "context window",
       "context windows"
     ],
-    "definition": "Everything a model can see in one request, measured in tokens. Anything outside it does not exist for the model.",
+    "definition": "Everything a model can see in one request, measured in tokens. Apart from what it learned in training, anything outside it does not exist for the model.",
     "part": "context-window"
   },
   {
@@ -285,7 +285,7 @@
       "hook",
       "hooks"
     ],
-    "definition": "A small program the harness runs at a set moment, such as just before a command. It can let the action through or block it.",
+    "definition": "A small program run at a set moment. Claude Code, Codex and Pi run codeArbiter’s hooks around tool calls, such as just before a command; git runs its own pre-commit and pre-push hooks. A hook can let the action through or block it.",
     "part": "hook-bus"
   },
   {
@@ -441,7 +441,7 @@
       "regression tests",
       "regression"
     ],
-    "definition": "A test that captures a bug, so the bug can never quietly come back.",
+    "definition": "A test that captures a bug, so the test fails if the bug returns.",
     "part": "skill-tdd"
   },
   {
@@ -628,7 +628,7 @@
       "audit trail",
       "append-only"
     ],
-    "definition": "A record you can only add to. Nothing in it can be edited or deleted, so it stays trustworthy.",
+    "definition": "A log that codeArbiter only appends to. The guards refuse the agent’s edits that would change past entries, and the common shell rewrites that spell the log’s path.",
     "part": "audit-ledger"
   },
   {
@@ -655,7 +655,7 @@
       "gate",
       "gates"
     ],
-    "definition": "A phase exit condition that work must meet to move on. A STOP gate waits for you; a BLOCK gate halts until its condition is met.",
+    "definition": "A phase exit condition: a STOP waits for you, and a BLOCK halts until its condition is met. The hooks’ numbered gates, such as H-02, are the mechanical kind: a hook refuses a tool call. A REMINDER line shares the numbers but refuses nothing.",
     "part": "guard-bash"
   },
   {
@@ -690,7 +690,7 @@
     "aliases": [
       "Feature Forge"
     ],
-    "definition": "codeArbiter’s label for preview features: built and shipping, but opt-in until real-world evidence earns them stable status.",
+    "definition": "codeArbiter’s two-axis maturity system: a payload’s version is separate from each feature’s maturity label, such as preview or stable.",
     "part": "farm"
   }
 ]

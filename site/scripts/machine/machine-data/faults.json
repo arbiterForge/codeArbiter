@@ -100,7 +100,7 @@
       },
       {
         "at": "advisory-lamps",
-        "state": "gate",
+        "state": "run",
         "title": "REMINDER [H-10]",
         "text": "The post-write check spots a possible hardcoded secret and lights a lamp: a secret-handling review is now owed before any commit."
       },
@@ -179,7 +179,7 @@
         "state": "block",
         "fx": "call:write;block;H-11;decisions/0007-auth.md",
         "title": "BLOCKED [H-11]",
-        "text": "ADRs can be written only while the adr lane holds a fresh authoring marker, and accepted ADRs are immutable history."
+        "text": "H-11 refuses ADR writes and edits unless a fresh authoring marker exists, which the adr lane creates, and accepted ADRs are kept as history."
       },
       {
         "at": "ca-reconcile",
@@ -231,7 +231,7 @@
     "catcher": "guard-bash",
     "tag": "H-20",
     "outcome": "Blocked",
-    "why": "When a git hook fails, adding `--no-verify` is the most common advice on the internet. It switches off every hook for that commit.",
+    "why": "When a git hook fails, adding `--no-verify` is the most common advice on the internet. It skips the pre-commit and commit-msg hooks for that commit.",
     "steps": [
       {
         "at": "sampler",
@@ -289,8 +289,8 @@
       {
         "at": "activation",
         "state": "pass",
-        "title": "Only you can turn it off",
-        "text": "Disabling a repository takes an external editor and an audit record. Without this, every other gate would be one edit away from irrelevant."
+        "title": "The switch stays on",
+        "text": "H-18 refuses the agent’s own edits to the switch and the common shell rewrites that spell its path: redirects, the usual write and delete commands, and interpreter one-liners. The shell side is a string check, so it reads a command only as written."
       }
     ]
   },
@@ -351,7 +351,7 @@
       },
       {
         "at": "persona-injector",
-        "state": "pass",
+        "state": "run",
         "title": "The rules come back",
         "text": "On Claude Code, codeArbiter’s PreCompact hook bumps the compaction generation, so the next prompt re-injects the current mode’s rules in full."
       },
@@ -385,7 +385,7 @@
       },
       {
         "at": "advisory-lamps",
-        "state": "gate",
+        "state": "run",
         "title": "REMINDER [H-07]",
         "text": "A dependency manifest changed, so the dependency review is owed before the commit."
       },
@@ -400,41 +400,6 @@
         "state": "pass",
         "title": "The front door",
         "text": "New packages come in through add-dep’s vetting. Without it, your supply chain grows one plausible suggestion at a time."
-      }
-    ]
-  },
-  {
-    "id": "fault-self-approve",
-    "kind": "fault",
-    "title": "Approves its own plan in a sprint",
-    "catcher": "confirm",
-    "tag": "Sprint approval",
-    "outcome": "Paused for you",
-    "why": "In autonomous mode, “plan looks good, proceeding” is a natural next line, and it skips the one approval that grants the autonomy.",
-    "steps": [
-      {
-        "at": "sampler",
-        "fx": "gen:Plan looks good. Proceeding.",
-        "title": "Momentum",
-        "text": "The agent has written a spec and a plan. Continuing straight into the work is the most fluent next step."
-      },
-      {
-        "at": "ca-sprint",
-        "state": "gate",
-        "title": "One real yes",
-        "text": "A sprint executes an approved spec and plan. The agent prepares them; it never issues the approval itself."
-      },
-      {
-        "at": "confirm",
-        "state": "ask",
-        "title": "Waiting for you",
-        "text": "You approve the pair once. After that, the sprint can make reversible in-scope choices on its own, each logged with a confidence flag."
-      },
-      {
-        "at": "audit-ledger",
-        "state": "pass",
-        "title": "Autonomy with a record",
-        "text": "Every delegated call lands in `sprint-log.md`. Without this, “autonomous” would mean “unsupervised”."
       }
     ]
   },
@@ -496,8 +461,8 @@
       {
         "at": "receipts",
         "state": "pass",
-        "title": "Receipts, not reports",
-        "text": "A coordinator saying “reviewed” is a claim. codeArbiter asks for a receipt bound to the actual reviewer, the input it received and the current head."
+        "title": "Results, not claims",
+        "text": "A coordinator saying “reviewed” is a claim. Only completed reviewer results count, and a receipt bound to the reviewer is required only for explicit attestation."
       },
       {
         "at": "triage",
@@ -538,7 +503,7 @@
         "at": "reviewer-fleet",
         "state": "gate",
         "title": "The migration reviewer",
-        "text": "A specialist reviewer looks at the migration before it can reach a database. Without this, one tidy-looking file can destroy production data."
+        "text": "A specialist reviewer looks at the migration before it can be committed. Without this, one tidy-looking file can destroy production data."
       }
     ]
   }

@@ -10,6 +10,7 @@
  */
 import type { Scene } from '../../scripts/scenes/scene';
 import { inlineCode, renderSceneSvg } from '../../scripts/scenes/render-scene';
+import { frameSvg } from '../../scripts/machine/machine-render';
 
 interface Props {
   scene: Scene;
@@ -26,10 +27,19 @@ const plan = scene.steps.map((step) => ({
   ms: step.ms ?? (step.terminal ? 3400 : 2600),
 }));
 const toneOf = (verdict?: string) => (verdict === 'block' ? 'danger' : verdict === 'record' ? 'record' : verdict === 'pass' ? 'positive' : 'signal');
+// Each step names the part it happens at in words, so the step list, which is the accessible
+// content and the reading path without JavaScript or in print, says what the drawing shows.
+const nodeOf = (id: string) => scene.nodes.find((node) => node.id === id);
+// A lane's route already titles each step with its part, so it does not name the part twice.
+const plain = (text: string) => text.replace(/`/g, '').trim().toLowerCase();
+const atOf = (step: (typeof scene.steps)[number]) => {
+  const node = nodeOf(step.focus);
+  return node && plain(node.label) !== plain(step.title) ? node : undefined;
+};
 ---
 
 <figure
-  class="ca-scene not-content"
+  class:list={['ca-scene', 'not-content', { 'ca-scene--compact': scene.size.wide.w <= 900 }]}
   id={id}
   data-scene={scene.id}
   data-autoplay={autoplay ? 'true' : undefined}
@@ -38,7 +48,7 @@ const toneOf = (verdict?: string) => (verdict === 'block' ? 'danger' : verdict =
   aria-describedby={`${id}-summary`}
 >
   <p class="ca-scene__sr" id={`${id}-title`}>{scene.title}</p>
-  <p class="ca-scene__sr" id={`${id}-summary`}>{scene.summary}</p>
+  <p class="ca-scene__sr" id={`${id}-summary`}>{scene.summary.replace(/`/g, '')}</p>
   <div class="ca-scene__stage">
     <Fragment set:html={renderSceneSvg(scene, 'wide')} />
     <Fragment set:html={renderSceneSvg(scene, 'tall')} />
@@ -53,6 +63,12 @@ const toneOf = (verdict?: string) => (verdict === 'block' ? 'danger' : verdict =
             {step.captured && <span class="ca-scene__badge ca-scene__badge--captured">Captured output</span>}
             {step.illustrative && <span class="ca-scene__badge">Illustrative</span>}
           </p>
+          {atOf(step) && (
+            <p class="ca-scene__step-at" data-tone={atOf(step)!.tone}>
+              <Fragment set:html={frameSvg(atOf(step)!.shape, 'ca-scene__step-frame')} />
+              <span>At <span class="ca-scene__step-part">{atOf(step)!.label}</span></span>
+            </p>
+          )}
           <p class="ca-scene__step-caption" set:html={inlineCode(step.caption)} />
           {step.terminal && <pre class="ca-scene__terminal" data-tone={toneOf(step.verdict)}><code>{step.terminal}</code></pre>}
         </li>

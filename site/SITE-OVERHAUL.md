@@ -119,6 +119,39 @@ One pull request per theme, each independently reviewable and revertible.
 - Routed to the owner and not fixed here: a hook-level finding from the same review. Changing
   hook behavior is outside this program.
 
+## S4 done-criteria
+
+- Ten concept pages open with their idea as a step-through scene: the concepts index (why a
+  probabilistic engine needs gates), gated lanes (a feature), test-first (a fix, red before
+  green), auditability (trimming the audit log), ADRs (decisions belong to you), SMARTS (autonomy
+  with a record), provenance (memory is the repository), JIT context (forgetting the rules in a
+  long session), persona and context (the review fleet) and checkpoints (the checkpoint lane).
+- Each scene is the machine model's own scenario or lane route, laid out by
+  `scripts/scenes/route-scene.ts`; every tour and failure scenario with steps builds a valid scene
+  (a test), so any of them can open a page later without new prose.
+- Each scene shares a part with its page's machine map and links to the same scenario in 3D.
+- Consecutive steps at the same part share one node, so a scene never shows a part twice in a
+  row.
+- Every step names the part it happens at, in words, so the step list (the accessible content
+  and the reading path without JavaScript or in print) says what the drawing shows.
+- The JIT page plays `tour-read-pointer`: the read hook, its four kinds of record, the pointer
+  budget, what silence means and why advice is not permission, from `pre-read.py` and
+  `_readinjectlib.py`. The provenance page still shows why memory lives in the repository
+  (`tour-memory`), and one sentence above that scene says how it ties to the page. A drift
+  scenario can be built from existing parts (record, working tree, status lane, receipts), but it
+  waits for the records audit: the page follows the Markdown record format, while new projects
+  default to HTML knowledge, whose staleness check and commit behavior differ.
+- The scenes reuse the model's words, so the model was audited against the plugin source (3.8.9)
+  first. The audit of its tours, failure scenarios, glossary and labs found 41 statements that said
+  more than the source or something else. All are corrected here. The scenario where a sprint
+  approves its own plan is retired: a sprint request is the authority, so there is no second
+  approval to skip.
+- Carried from the S3 follow-up's last review: a line that two gates share is labelled with both,
+  and the decoder announces a one-line summary instead of its whole result.
+- The independent review of S4 found three more statements that said more than the source: what
+  H-18 refuses, what the guards refuse on the audit logs, and what a sprint logs. They now say
+  exactly what the guards check and what SPRINT.md records.
+
 ## Verification per slice
 
 Site typecheck, the full `npm test` (build, vitest, Academy base, rendered release applicability),

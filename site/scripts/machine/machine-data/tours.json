@@ -13,7 +13,7 @@
         "at": "transformer",
         "view": "model",
         "title": "The model",
-        "text": "The tall column is the model: tokenizer at the base, transformer layers in the middle, sampler at the top. It is capable and it is probabilistic. It knows nothing beyond what is in its context window."
+        "text": "The tall column is the model: tokenizer at the base, transformer layers in the middle, sampler at the top. It is capable and it is probabilistic. It knows nothing about your work beyond what is in its context window."
       },
       {
         "at": "agent-loop",
@@ -26,7 +26,7 @@
         "view": "guards",
         "state": "gate",
         "title": "The guard ring",
-        "text": "codeArbiter’s enforcement core sits between the loop and everything it can touch. Every shell command, write and edit passes a gate here first. The guards are plain programs; the model cannot talk its way past them."
+        "text": "codeArbiter’s enforcement core sits between the loop and its shell, write and edit tools. Every shell command, write and edit passes a gate here first. The guards are plain programs; the model cannot talk its way past them."
       },
       {
         "at": "router",
@@ -201,12 +201,12 @@
         "at": "sampler",
         "fx": "gen:git push --force",
         "title": "Samples, not guarantees",
-        "text": "Every action an agent takes starts as sampled text. Most samples are good. Some are confidently wrong: a force-push to get past a rejected push, “tests pass” without running them, a guessed requirement, a token pasted into a config file."
+        "text": "Every action an agent takes starts as sampled text. Most samples are good. Some are confidently wrong: a force-push to get past a rejected push, “tests pass” without running them, a guessed requirement, an API key pasted into a config file."
       },
       {
         "at": "persona-injector",
         "title": "Instructions help",
-        "text": "codeArbiter injects its operating rules into the context, and again after every mode change or compaction. That makes good behavior much more likely. It cannot make it certain."
+        "text": "codeArbiter injects its operating rules into the context, and again after every mode change and, on Claude Code, every compaction. That makes good behavior much more likely. It cannot make it certain."
       },
       {
         "at": "guard-ring",
@@ -218,21 +218,21 @@
         "at": "activation",
         "state": "gate",
         "title": "Only where you opt in",
-        "text": "Nothing acts until a repository opts in with `arbiter: enabled` in `.codearbiter/CONTEXT.md`. Once it is on, H-18 refuses the agent’s writes, edits and commands that would switch it off."
+        "text": "No rule or guard acts until a repository opts in with `arbiter: enabled` in `.codearbiter/CONTEXT.md`. Once it is on, H-18 refuses the agent’s edits that would switch it off, and the common shell rewrites that spell the file’s path: redirects, the usual write and delete commands, and interpreter one-liners."
       },
       {
         "at": "guard-bash",
         "state": "block",
         "fx": "call:bash;block;H-02;git push --force",
         "title": "A block is final",
-        "text": "When a command breaks a hard rule, the guard exits with code 2 and a named reason. The command never runs. The model sees the reason and must take a sanctioned path."
+        "text": "When a command matches a hard rule’s check, the guard exits with code 2 and a named reason. That command never runs, and the model sees why."
       },
       {
         "at": "git-hooks",
         "state": "gate",
         "fx": "guard:g=git; $g push -f origin feature/login",
         "title": "Defense in depth",
-        "text": "A clever spelling could slip past a string check, so git’s own pre-commit and pre-push hooks repeat the commit and push checks at the git operation itself. The shell gate also refuses `--no-verify`, which would skip them."
+        "text": "A clever spelling could slip past a string check, so git’s own pre-commit and pre-push hooks repeat the commit and push checks whenever git runs its hooks. The shell gate also refuses `--no-verify` and commit’s `-n`, the usual flags for skipping them."
       },
       {
         "at": "fail-closed",
@@ -242,10 +242,10 @@
       },
       {
         "at": "audit-ledger",
-        "state": "pass",
+        "state": "run",
         "fx": "print",
         "title": "And a record",
-        "text": "Overrides and mode changes go to append-only logs, and a hook that refuses the agent appends a gate event. After the session, the logs show which exceptions were allowed, what the hooks refused and who decided."
+        "text": "Overrides and mode changes go to append-only logs, and each shell or write gate refusal appends a gate event. After the session, the logs show which exceptions were allowed, what the hooks refused and who decided."
       }
     ]
   },
@@ -279,10 +279,10 @@
         "text": "The block message comes back as the tool result. The model now knows force-push is a hard rule and has to find another route."
       },
       {
-        "at": "main-vault",
+        "at": "branch-rails",
         "state": "pass",
         "title": "What was protected",
-        "text": "A force-push rewrites history other people may already have pulled. The protected branch, and everyone’s clones of it, are untouched."
+        "text": "A force-push rewrites history other people may already have pulled. The remote branch, and everyone’s clones of it, are untouched."
       },
       {
         "at": "ca-pr",
@@ -322,7 +322,7 @@
       {
         "at": "authors",
         "title": "Smallest fix",
-        "text": "A fresh author agent receives bounded context (the task, its paths, the constraints, the evidence) and makes the minimal change."
+        "text": "When the fix is delegated, an author agent receives bounded context (the task, its paths, the constraints, the evidence) and makes the minimal change."
       },
       {
         "at": "guard-write",
@@ -335,7 +335,7 @@
         "at": "skill-tdd",
         "state": "pass",
         "title": "Green, then proof",
-        "text": "The regression passes, the suite stays green, coverage meets the stage threshold and lint is clean. The evidence goes to the commit owner."
+        "text": "The regression passes, the affected checks stay green, coverage meets the stage threshold and lint is clean. The evidence goes to the commit owner."
       },
       {
         "at": "ca-commit",
@@ -365,7 +365,7 @@
         "at": "approval-key",
         "state": "ask",
         "title": "Your key",
-        "text": "The merge happens only if you choose it. The record keeps the evidence of every step."
+        "text": "The merge happens only if you choose it."
       }
     ]
   },
@@ -383,12 +383,12 @@
         "at": "ca-feature",
         "fx": "route:ca-feature",
         "title": "Small or full",
-        "text": "A small change confirms one to three criteria inline and goes straight to test-first work. This one is bigger, so it takes the full lane."
+        "text": "The small lane needs every condition: at most two implementation files, no sensitive scope such as auth, secrets or migrations, no new dependency, endpoint, command or setting, and one to three testable criteria. A JSON export adds a command or option, so this request takes the full lane. Doubt alone would too."
       },
       {
         "at": "spec-plan",
         "title": "Specification",
-        "text": "`brainstorming` shapes the outcome into acceptance criteria. Anything unknown is not guessed."
+        "text": "`brainstorming` shapes the outcome into acceptance criteria. It asks you about consequential unknowns instead of guessing."
       },
       {
         "at": "confirm",
@@ -398,9 +398,9 @@
       },
       {
         "at": "specs-plans",
-        "state": "pass",
-        "title": "Approved and stored",
-        "text": "You approve the spec, then the plan. Both are stored in `.codearbiter/`, so the intent survives compaction and new sessions."
+        "state": "run",
+        "title": "Stored in the record",
+        "text": "The spec and plan are stored in `.codearbiter/`, so the intent survives compaction and new sessions."
       },
       {
         "at": "skill-tdd",
@@ -410,12 +410,12 @@
       },
       {
         "at": "authors",
-        "title": "Fresh authors",
-        "text": "A fresh author per task builds against its own bounded context."
+        "title": "Built task by task",
+        "text": "Each task is built directly or by a delegated author with bounded context."
       },
       {
         "at": "advisory-lamps",
-        "state": "gate",
+        "state": "run",
         "title": "A reminder lights",
         "text": "One task adds a dependency. H-07 lights: the dependency review is now owed before the commit."
       },
@@ -427,8 +427,8 @@
       {
         "at": "receipts",
         "state": "pass",
-        "title": "Current acceptance",
-        "text": "Acceptance is bound to the exact current head. A stale acceptance blocks before anything is staged."
+        "title": "Current evidence",
+        "text": "Evidence must cover the exact change. An earlier result counts only while its inputs are unchanged."
       },
       {
         "at": "ca-commit",
@@ -438,7 +438,7 @@
       },
       {
         "at": "ca-pr",
-        "state": "pass",
+        "state": "ask",
         "title": "Your PR outcome",
         "text": "The lane ends with the pull-request outcome you select."
       }
@@ -485,7 +485,7 @@
       {
         "at": "ca-checkpoint",
         "title": "Periodic sweeps",
-        "text": "{{checkpoint}} runs the same fleet over the whole codebase, adds the architecture-drift reviewer and writes a dated report."
+        "text": "{{checkpoint}} runs the same fleet, architecture-drift reviewer included, over the whole codebase and writes a dated report."
       },
       {
         "at": "ca-tribunal",
@@ -502,25 +502,25 @@
       {
         "at": "ca-sprint",
         "fx": "route:ca-sprint",
-        "title": "Hand over the keyboard, not the decisions",
-        "text": "{{sprint}} executes an approved plan without pausing between batches."
+        "title": "The keyboard, not the decisions",
+        "text": "{{sprint}} builds or resumes a spec and plan, then executes them without pausing between batches."
       },
       {
-        "at": "spec-plan",
-        "state": "ask",
-        "title": "One real approval",
-        "text": "You approve the spec and plan pair. The agent never issues that approval to itself."
+        "at": "ca-sprint",
+        "state": "run",
+        "title": "Your request is the authority",
+        "text": "Your sprint request authorizes the agreed work. There is no second approval step, and the agent never invents one."
       },
       {
         "at": "smarts",
         "state": "gate",
         "title": "Delegated method choices",
-        "text": "Inside the agreed scope, SMARTS scores method choices on six lenses, after first checking your recorded intent."
+        "text": "Inside the agreed scope, the agent picks reversible methods itself and runs SMARTS on a hard trade-off, after first checking your recorded intent."
       },
       {
         "at": "audit-ledger",
-        "title": "Every call is logged",
-        "text": "Each delegated decision is appended to `sprint-log.md` with its reasoning and a confidence flag."
+        "title": "Material decisions are logged",
+        "text": "Material decisions go into `sprint-log.md` with their reason and any real uncertainty."
       },
       {
         "at": "subagents",
@@ -528,22 +528,22 @@
         "text": "Tasks run in real dependency order and are delegated where useful. Checks are recorded separately from “done”."
       },
       {
-        "at": "guard-bash",
+        "at": "ca-sprint",
         "state": "stop",
         "title": "Real stops remain",
-        "text": "Security boundaries, irreversible operations, gate bypasses, merges and unresolved product decisions still stop the sprint and wait for you."
+        "text": "Security boundaries, unauthorized irreversible operations, gate bypasses, a merge you have not granted and unresolved product decisions still stop the affected work and wait for you."
       },
       {
         "at": "farm",
         "state": "preview",
         "title": "Optional farm",
-        "text": "With `--farm` (preview), tasks can go to an endpoint you configure, byte-capped and secret-redacted. Results return through the same gates."
+        "text": "With `--farm` (preview), tasks from a legacy Markdown plan can go to an endpoint you configure, byte-capped and secret-redacted. Results return through the same gates."
       },
       {
         "at": "ca-pr",
         "state": "pass",
-        "title": "Open, not merged",
-        "text": "The sprint ends with an open PR and an honest summary of what actually ran. It does not merge on its own authority."
+        "title": "Open by default",
+        "text": "By default the sprint ends with an open PR and an honest summary of what actually ran. It merges only if you granted that for this outcome, and then only through the PR’s checks and reviews."
       }
     ]
   },
@@ -572,13 +572,13 @@
       {
         "at": "ca-adr",
         "title": "Decisions are written down",
-        "text": "An architecture decision becomes a numbered ADR with your name on it. Only the adr lane can write one (H-11)."
+        "text": "An architecture decision becomes a numbered ADR with your name on it. H-11 refuses ADR writes and edits unless a fresh authoring marker exists, and the adr lane creates that marker."
       },
       {
         "at": "adr-tablets",
         "state": "pass",
         "title": "Immutable history",
-        "text": "Accepted ADRs are never edited. A new decision supersedes the old one, so the history of why stays intact."
+        "text": "An accepted ADR’s decision text is never edited; only a status change you authorize touches its status fields. A new decision supersedes the old one, so the history of why stays intact."
       },
       {
         "at": "ca-conflict",
@@ -590,7 +590,7 @@
         "at": "approval-key",
         "state": "ask",
         "title": "Irreversible actions",
-        "text": "Merges, deletions, releases and overrides always ask, even when the intent is obvious."
+        "text": "Merges to the default branch, branch or worktree deletions, release and tag publication, and overrides always ask, even when the intent is obvious."
       },
       {
         "at": "ca-override",
@@ -608,7 +608,7 @@
       {
         "at": "weights",
         "title": "The model forgets",
-        "text": "Weights are frozen, and the model knows only what is in its context window right now."
+        "text": "Weights are frozen, and the model knows nothing about your work beyond what is in its context window right now."
       },
       {
         "at": "context-window",
@@ -624,14 +624,14 @@
       },
       {
         "at": "persona-injector",
-        "state": "pass",
+        "state": "run",
         "title": "The rules come back",
         "text": "On Claude Code, codeArbiter’s PreCompact hook bumps the compaction generation, so the next prompt re-injects the current mode’s rules in full."
       },
       {
         "at": "router",
         "title": "Load only what is needed",
-        "text": "Lane, skill and agent bodies load only when routed, which keeps the window for the work. A typical fix loads the rules, `tdd` and one author, not the whole framework."
+        "text": "Lane, skill and agent bodies load only when routed, which keeps the window for the work. A typical fix loads the rules and `tdd`, plus an author if the work is delegated, not the whole framework."
       },
       {
         "at": "vault",
@@ -647,7 +647,53 @@
       {
         "at": "receipts",
         "title": "Read, not remembered",
-        "text": "A claim about now uses an instrument run now. Old test results and remembered reviews are not current evidence."
+        "text": "A claim about now uses an instrument run now. A result counts only while its inputs are unchanged."
+      }
+    ]
+  },
+  {
+    "id": "tour-read-pointer",
+    "title": "A pointer at read time",
+    "summary": "When the agent opens a file, codeArbiter can name the records that govern it. The pointer is advice and approves no change.",
+    "steps": [
+      {
+        "at": "sampler",
+        "fx": "gen:read: src/auth/session.ts",
+        "title": "The agent opens a file",
+        "text": "Before changing the session code, the model asks to read `src/auth/session.ts`."
+      },
+      {
+        "at": "hook-bus",
+        "fx": "call:read;allow;;src/auth/session.ts",
+        "title": "The read hook runs first",
+        "text": "On Claude Code the read fires a PreToolUse event, and codeArbiter’s `pre-read.py` runs before the file is opened. It never blocks a read."
+      },
+      {
+        "at": "vault",
+        "title": "Governing records, in order",
+        "text": "It collects pointers in a fixed order, and more than one can apply: first the security controls for paths with tokens such as `auth`, then accepted ADRs whose `governs:` patterns match, then applicable specifications."
+      },
+      {
+        "at": "receipts",
+        "title": "Context claims come last",
+        "text": "Last come the provenance records that Markdown context keeps, for any that cite the file. A legacy claim joins only while its recorded source is unchanged. A current record’s freshness is not checked here, so its pointer says it is unverified and names `context-check`."
+      },
+      {
+        "at": "prompt-assembly",
+        "fx": "ring:Security policy governs this file",
+        "title": "Beside the file’s contents",
+        "text": "Matching pointers return as extra context, which Claude Code places next to the file’s contents. They share a budget of about 150 estimated tokens, filled in that order. Past it, the result is cut short, and a pointer left out still applies."
+      },
+      {
+        "at": "tool-read",
+        "title": "Silence is not clearance",
+        "text": "A read with no matching record gets nothing, and so does a read the hook could not advise on. A second read of the same file in one session usually gets nothing too. None of that means no rule applies."
+      },
+      {
+        "at": "guard-write",
+        "state": "gate",
+        "title": "Advice, not permission",
+        "text": "The pointer names what to read. It approves no change: an edit to the session code still meets the write guard and every gate that applies."
       }
     ]
   }

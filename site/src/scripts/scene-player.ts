@@ -103,10 +103,18 @@ class ScenePlayer {
     this.announce();
   }
 
-  /** Name the step a reader moved to. Never during play, which would talk over the page. */
+  /** Name the step a reader moved to, where it happens and what it says. Never during play,
+   * which would talk over the page. */
   private announce(): void {
     const step = this.steps[this.index];
-    if (this.live && step) this.live.textContent = step.querySelector('.ca-scene__step-head')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    if (!this.live || !step) return;
+    const text = (selector: string) => step.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const sentence = (value: string) => (value && !/[.!?:]$/.test(value) ? `${value}.` : value);
+    this.live.textContent = [
+      `Step ${this.index + 1} of ${this.plan.length}: ${sentence(text('.ca-scene__step-title'))}`,
+      sentence(text('.ca-scene__step-at')),
+      text('.ca-scene__step-caption'),
+    ].filter(Boolean).join(' ');
   }
 
   private onKey(event: KeyboardEvent): void {
