@@ -650,5 +650,46 @@
         "text": "A claim about now uses an instrument run now. A result counts only while its inputs are unchanged."
       }
     ]
+  },
+  {
+    "id": "tour-read-pointer",
+    "title": "A pointer at read time",
+    "summary": "When the agent opens a file, codeArbiter can name the records that govern it. The pointer is advice and approves nothing.",
+    "steps": [
+      {
+        "at": "sampler",
+        "fx": "gen:read: src/auth/session.ts",
+        "title": "The agent opens a file",
+        "text": "Before changing the session code, the model asks to read `src/auth/session.ts`."
+      },
+      {
+        "at": "hook-bus",
+        "fx": "call:read;allow;;src/auth/session.ts",
+        "title": "The read hook runs first",
+        "text": "On Claude Code the read fires a PreToolUse event, and codeArbiter’s `pre-read.py` runs before the file is opened. It never blocks a read."
+      },
+      {
+        "at": "vault",
+        "title": "Four kinds of record, in order",
+        "text": "It collects pointers in a fixed order, and more than one kind can apply: security controls for paths with tokens such as `auth`, accepted ADRs whose `governs:` patterns match, applicable specifications, then recorded claims whose source is unchanged."
+      },
+      {
+        "at": "prompt-assembly",
+        "fx": "ring:Security policy governs this file",
+        "title": "Beside the file’s contents",
+        "text": "Matching pointers return as extra context, which Claude Code places next to the file’s contents. They share a budget of about 150 estimated tokens, filled in that order. Past it, the result is cut short, and a pointer left out still applies."
+      },
+      {
+        "at": "tool-read",
+        "title": "Silence is not clearance",
+        "text": "A read with no matching record gets nothing, and so does a read the hook could not advise on. A second read of the same file in one session usually gets nothing too. None of that means no rule applies."
+      },
+      {
+        "at": "guard-write",
+        "state": "gate",
+        "title": "Advice, not permission",
+        "text": "The pointer names what to read. It approves nothing: an edit to the session code still meets the write guard and every gate that applies."
+      }
+    ]
   }
 ]

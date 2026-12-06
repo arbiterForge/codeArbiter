@@ -19,15 +19,16 @@ const PAGES: Record<string, string> = {
   "concepts/adrs": "tour-decisions",
   "concepts/smarts": "tour-sprint",
   "concepts/provenance-drift": "tour-memory",
-  "concepts/jit-context-injection": "fault-forget",
+  "concepts/jit-context-injection": "tour-read-pointer",
   "concepts/persona-and-context": "tour-review",
   "concepts/checkpoints": "lane:ca-checkpoint",
 };
 
 const sceneTag = /<ConceptScene\s+(scenario|lane)="([^"]+)"(?:\s+lead="([^"]+)")?\s*\/>/g;
-// The model has no scenario of these pages' own mechanisms yet, so each shows the problem the
-// mechanism answers, and a lead sentence above the scene says how the two connect.
-const LEAD_PAGES = ["concepts/jit-context-injection", "concepts/provenance-drift"];
+// The provenance page shows why memory lives in the repository rather than a drift check, and a
+// lead sentence above its scene says how the two connect. Its own scenario waits for the records
+// audit, because the page follows the Markdown record format while new projects default to HTML.
+const LEAD_PAGES = ["concepts/provenance-drift"];
 
 describe("concept scenes", () => {
   it("open each listed concept page, once, before its first section", () => {

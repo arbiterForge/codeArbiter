@@ -41,12 +41,20 @@ test('a malformed fragment on the machine page raises no error', async ({ page }
 });
 
 test('a scene that shows the problem says how it ties to the page', async ({ page }) => {
-  for (const path of ['/concepts/provenance-drift/', '/concepts/jit-context-injection/']) {
+  await page.goto('/concepts/provenance-drift/');
+  await expect(page.locator(`${scene} .ca-concept-scene__lead`)).toBeVisible();
+  for (const path of ['/concepts/jit-context-injection/', '/concepts/test-first/']) {
     await page.goto(path);
-    await expect(page.locator(`${scene} .ca-concept-scene__lead`)).toBeVisible();
+    await expect(page.locator(`${scene} .ca-concept-scene__lead`)).toHaveCount(0);
   }
-  await page.goto('/concepts/test-first/');
-  await expect(page.locator(`${scene} .ca-concept-scene__lead`)).toHaveCount(0);
+});
+
+test('the JIT page plays the read hook it explains', async ({ page }) => {
+  await page.goto('/concepts/jit-context-injection/');
+  const steps = page.locator(`${scene} .ca-scene__step`);
+  await expect(steps).toHaveCount(6);
+  await expect(steps.filter({ hasText: 'pre-read.py' })).toHaveCount(1);
+  await expect(steps.last()).toContainText('approves nothing');
 });
 
 test('a lane scene titles each step with its part and does not name it twice', async ({ page }) => {

@@ -134,10 +134,13 @@ One pull request per theme, each independently reviewable and revertible.
   row.
 - Every step names the part it happens at, in words, so the step list (the accessible content
   and the reading path without JavaScript or in print) says what the drawing shows.
-- The model has no scenario of read-time pointers or of provenance records yet. The JIT and
-  provenance pages therefore show the problem their mechanism answers (forgetting in a long
-  session, memory kept in the repository), and one sentence above each scene says so. Scenarios
-  of those mechanisms need new parts in the model, which is a later change.
+- The JIT page plays `tour-read-pointer`: the read hook, its four kinds of record, the pointer
+  budget, what silence means and why advice is not permission, from `pre-read.py` and
+  `_readinjectlib.py`. The provenance page still shows why memory lives in the repository
+  (`tour-memory`), and one sentence above that scene says how it ties to the page. A drift
+  scenario can be built from existing parts (record, working tree, status lane, receipts), but it
+  waits for the records audit: the page follows the Markdown record format, while new projects
+  default to HTML knowledge, whose staleness check and commit behavior differ.
 - The scenes reuse the model's words, so the model was audited against the plugin source (3.8.9)
   first. The audit of its tours, failure scenarios, glossary and labs found 41 statements that said
   more than the source or something else. All are corrected here. The scenario where a sprint
