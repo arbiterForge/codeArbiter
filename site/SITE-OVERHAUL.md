@@ -132,6 +132,8 @@ One pull request per theme, each independently reviewable and revertible.
 - Each scene shares a part with its page's machine map and links to the same scenario in 3D.
 - Consecutive steps at the same part share one node, so a scene never shows a part twice in a
   row.
+- Every step names the part it happens at, in words, so the step list (the accessible content
+  and the reading path without JavaScript or in print) says what the drawing shows.
 - The scenes reuse the model's words, so the model was audited against the plugin source (3.8.9)
   first. The audit of its tours, failure scenarios, glossary and labs found 41 statements that said
   more than the source or something else. All are corrected here. The scenario where a sprint
@@ -139,6 +141,9 @@ One pull request per theme, each independently reviewable and revertible.
   approval to skip.
 - Carried from the S3 follow-up's last review: a line that two gates share is labelled with both,
   and the decoder announces a one-line summary instead of its whole result.
+- The independent review of S4 found three more statements that said more than the source: what
+  H-18 refuses, what the guards refuse on the audit logs, and what a sprint logs. They now say
+  exactly what the guards check and what SPRINT.md records.
 
 ## Verification per slice
 

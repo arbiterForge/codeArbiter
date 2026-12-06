@@ -196,7 +196,11 @@ function pyLines(content: string, codeMask: boolean[]): PyLines {
     const line = text[ln];
     const lead = /^\s*/.exec(line)![0].length;
     indent[ln] = lead;
-    code[ln] = [...line].map((ch, i) => (codeMask[offset + i] ? ch : " ")).join("");
+    // Index by UTF-16 unit, as the mask does, so a character outside the Basic Multilingual
+    // Plane cannot shift the mask for the rest of the line.
+    let codeLine = "";
+    for (let i = 0; i < line.length; i++) codeLine += codeMask[offset + i] ? line[i] : " ";
+    code[ln] = codeLine;
     // computeCodeMask marks comments and strings false, so a comment line or a
     // line that opens inside a multi-line string is not logical.
     logical[ln] = lead < line.length && depth === 0 && !continued && codeMask[offset + lead] === true;

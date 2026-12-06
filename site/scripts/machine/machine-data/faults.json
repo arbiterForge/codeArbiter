@@ -289,8 +289,8 @@
       {
         "at": "activation",
         "state": "pass",
-        "title": "Only you can turn it off",
-        "text": "Only an edit made outside the agent’s tools can turn it off. Without this, every other gate would be one edit away from irrelevant."
+        "title": "Turning it off is yours",
+        "text": "H-18 refuses the agent’s own edits to the switch and the shell commands that name it, so turning governance off is your call, made outside the agent. Like every string check, the shell side reads a command only as written."
       }
     ]
   },

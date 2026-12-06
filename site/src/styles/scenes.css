@@ -391,6 +391,27 @@
   color: var(--ca-positive);
 }
 
+/* Where the step happens, in the part's own frame and colour. */
+.ca-scene__step-at {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0.4rem 0 0;
+  color: var(--ca-ink-muted);
+  font: 600 var(--ca-text-xs)/1.4 var(--ca-font-mono);
+}
+
+.ca-scene__step-frame {
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  color: var(--tone);
+}
+
+.ca-scene__step-part {
+  color: var(--ca-ink-soft);
+}
+
 .ca-scene__step-caption {
   margin: 0.45rem 0 0;
   color: var(--ca-ink-soft);
@@ -574,9 +595,20 @@
 }
 
 @media print {
+  /* The drawing stays on one page; the steps may continue on the next, so a tall scene never
+   * leaves most of a page blank. */
   .ca-scene {
     box-shadow: none;
+    break-inside: auto;
+  }
+
+  .ca-scene__stage,
+  .ca-scene__step {
     break-inside: avoid;
+  }
+
+  .ca-concept-scene__hint {
+    display: none !important;
   }
 
   .ca-scene [data-state],
@@ -727,6 +759,15 @@
 
 .ca-concept-scene__more span {
   color: var(--ca-ink-muted);
+}
+
+/* The hint names controls, so it shows only when the player has shown them. */
+.ca-concept-scene__hint {
+  display: none;
+}
+
+.ca-concept-scene:has([data-scene-controls]:not([hidden])) .ca-concept-scene__hint {
+  display: inline;
 }
 
 /* A test that fails first, as it should: red like a refusal, in the token, edge and ring. */

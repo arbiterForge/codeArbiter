@@ -26,12 +26,27 @@ test('links to the same scenario in the 3D machine', async ({ page }) => {
   await expect(link).toHaveAttribute('href', /\/concepts\/machine\/#fault-trim-log$/);
   await link.click();
   await expect(page.locator('#fault-trim-log')).toBeVisible();
+  // The link lands on the scenario's disclosure open, steps showing.
+  await expect(page.locator('#fault-trim-log')).toHaveAttribute('open', '');
+  await expect(page.locator('#fault-trim-log ol li').first()).toBeVisible();
 });
 
-test('without JavaScript every step is listed', async ({ browser }) => {
+test('each step names its part, and moving to a step announces it in words', async ({ page }) => {
+  await page.goto('/concepts/smarts/');
+  const steps = page.locator(`${scene} .ca-scene__step`);
+  await expect(steps.first().locator('.ca-scene__step-at')).toContainText('At /ca:sprint lane');
+  expect(await steps.locator('.ca-scene__step-at').count()).toBe(await steps.count());
+  await page.locator(`${scene} [data-scene-go="3"]`).click();
+  await expect(page.locator(`${scene} [data-scene-live]`)).toHaveText(/^Step 4 of 8: [^.]+\. At [^.]+\. \S/);
+  await expect(page.locator(`${scene} .ca-concept-scene__hint`)).toBeVisible();
+});
+
+test('without JavaScript every step is listed, with its part and no instructions for missing controls', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('/concepts/test-first/');
+  await expect(page.locator(`${scene} .ca-concept-scene__hint`)).toBeHidden();
+  await expect(page.locator(`${scene} .ca-scene__step-at`).first()).toBeVisible();
   const steps = page.locator(`${scene} .ca-scene__step`);
   await expect(steps).toHaveCount(12);
   for (const step of await steps.all()) await expect(step).toBeVisible();

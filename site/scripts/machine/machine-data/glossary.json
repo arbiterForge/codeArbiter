@@ -628,7 +628,7 @@
       "audit trail",
       "append-only"
     ],
-    "definition": "A record you can only add to. The guards refuse the agent’s edits and deletions, so it stays trustworthy.",
+    "definition": "A log that codeArbiter only appends to. The guards refuse the agent’s edits that would change past entries, and shell commands that name the log to rewrite it.",
     "part": "audit-ledger"
   },
   {
@@ -655,7 +655,7 @@
       "gate",
       "gates"
     ],
-    "definition": "A condition work must meet to move on: a skill phase’s exit, where a STOP waits for you and a BLOCK halts until its condition is met, or a numbered hook gate, such as H-02, that refuses a tool call or reminds you.",
+    "definition": "A phase exit condition: a STOP waits for you, and a BLOCK halts until its condition is met. The hooks’ numbered gates, such as H-02, are the mechanical kind: a hook refuses a tool call. A REMINDER line shares the numbers but refuses nothing.",
     "part": "guard-bash"
   },
   {

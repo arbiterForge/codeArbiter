@@ -11,6 +11,7 @@
 import SceneStage from './SceneStage.astro';
 import { buildLaneScene, buildScenarioScene, routeSceneInput } from '../../scripts/scenes/route-scene';
 import { validateScene } from '../../scripts/scenes/scene';
+import { inlineCode } from '../../scripts/scenes/render-scene';
 
 interface Props {
   /** A tour or failure scenario id from the machine model (tours.json, faults.json). */
@@ -35,11 +36,11 @@ const headId = `concept-scene-${scene.id}`;
   <header class="ca-concept-scene__head">
     <p class="ca-concept-scene__kicker">{isFault ? 'What can go wrong, step by step' : lane ? 'The lane, step by step' : 'The idea, step by step'}</p>
     <h2 id={headId} class="ca-concept-scene__title">{scene.title}</h2>
-    <p class="ca-concept-scene__summary">{scene.summary}</p>
+    <p class="ca-concept-scene__summary" set:html={inlineCode(scene.summary)} />
   </header>
   <SceneStage scene={scene} />
   <p class="ca-concept-scene__more">
     <a href={href}>{scenario ? 'Play it in the 3D machine' : 'Find this lane in the 3D machine'}</a>
-    <span>Press Play, or choose any step.</span>
+    <span class="ca-concept-scene__hint">Press Play, or choose any step.</span>
   </p>
 </section>

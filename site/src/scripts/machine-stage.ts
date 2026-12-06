@@ -62,12 +62,31 @@ function stop(): void {
   stage.querySelector<HTMLButtonElement>('[data-machine-start]')?.focus({ preventScroll: true });
 }
 
+let pageListeners: AbortController | undefined;
+
+/** A link to a tour or failure scenario, such as a concept scene's "Play it in the 3D machine",
+ * lands on its closed disclosure. Open it, so the reader finds the steps the link promised. */
+function openTarget(): void {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const target = id ? document.getElementById(id) : null;
+  if (target instanceof HTMLDetailsElement && target.closest('[data-machine]')) target.open = true;
+}
+
 function wire(): void {
+  pageListeners?.abort();
+  pageListeners = new AbortController();
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-machine-start]')) {
     button.hidden = false;
-    button.addEventListener('click', () => void start(button.dataset.machineRoute ?? '', button.dataset.machineSession === 'true'));
+    button.addEventListener('click', () => void start(button.dataset.machineRoute ?? '', button.dataset.machineSession === 'true'), { signal: pageListeners.signal });
+  }
+  if (document.querySelector('[data-machine]')) {
+    openTarget();
+    window.addEventListener('hashchange', openTarget, { signal: pageListeners.signal });
   }
 }
 
 document.addEventListener('astro:page-load', wire);
-document.addEventListener('astro:before-swap', stop);
+document.addEventListener('astro:before-swap', () => {
+  pageListeners?.abort();
+  stop();
+});

@@ -170,6 +170,11 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
     `    print("as tag")  # as tag`,
     `    block(tag, "a quoted word is not a binding.")`,
     "",
+    "def wide():",
+    `    tag = "H-16"`,
+    `    x = "${"\u{1F512}".repeat(10)}"; y = 1; print("as tag")`,
+    `    block(tag, "a wide character keeps the mask aligned.")`,
+    "",
   ];
   writeFileSync(join(dir, "scope.py"), source.join("\n"));
   const { callSites, skipped } = extractHookGates(dir);
@@ -187,6 +192,7 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
 
   it("reads bindings from code, not from strings or comments", () => {
     expect(message("H-15")).toEqual(["a quoted word is not a binding."]);
+    expect(message("H-16")).toEqual(["a wide character keeps the mask aligned."]);
   });
 
   it("ignores an assignment inside a nested helper and a name a nearer loop rebinds", () => {

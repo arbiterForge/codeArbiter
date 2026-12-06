@@ -39,7 +39,24 @@ describe("concept scenes", () => {
     }
   });
 
+  it("name the part each step happens at, in the reading path a screen reader and print get", () => {
+    for (const expected of Object.values(PAGES)) {
+      const scene = expected.startsWith("lane:") ? buildLaneScene(expected.slice(5), input) : buildScenarioScene(expected, input);
+      for (const step of scene.steps) {
+        const node = scene.nodes.find((candidate) => candidate.id === step.focus);
+        expect(node?.label, `${expected} ${step.id}`).toBeTruthy();
+      }
+    }
+    const stage = readFileSync(join(siteRoot, "src", "components", "SceneStage.astro"), "utf8");
+    expect(stage).toContain("ca-scene__step-at");
+  });
+
   it("are about the parts each page explains", () => {
+    // The concepts index maps every zone rather than parts, so it has no entry; its scene is the
+    // machine's overview tour, checked against the whole model instead.
+    const unmapped = Object.keys(PAGES).filter((id) => !map.pages[id]);
+    expect(unmapped).toEqual(["concepts"]);
+    expect(buildScenarioScene(PAGES.concepts, input).nodes.length).toBeGreaterThan(3);
     for (const [id, expected] of Object.entries(PAGES)) {
       const mapped = map.pages[id];
       if (!mapped) continue;

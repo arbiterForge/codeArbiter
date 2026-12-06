@@ -218,14 +218,14 @@
         "at": "activation",
         "state": "gate",
         "title": "Only where you opt in",
-        "text": "No rule or guard acts until a repository opts in with `arbiter: enabled` in `.codearbiter/CONTEXT.md`. Once it is on, H-18 refuses the agent’s writes, edits and commands that would switch it off."
+        "text": "No rule or guard acts until a repository opts in with `arbiter: enabled` in `.codearbiter/CONTEXT.md`. Once it is on, H-18 refuses the agent’s edits that would switch it off, and shell commands that name the file to do so."
       },
       {
         "at": "guard-bash",
         "state": "block",
         "fx": "call:bash;block;H-02;git push --force",
         "title": "A block is final",
-        "text": "When a command breaks a hard rule, the guard exits with code 2 and a named reason. The command never runs. The model sees the reason and must take a sanctioned path."
+        "text": "When a command matches a hard rule’s check, the guard exits with code 2 and a named reason. That command never runs, and the model sees why."
       },
       {
         "at": "git-hooks",
@@ -519,8 +519,8 @@
       },
       {
         "at": "audit-ledger",
-        "title": "Every call is logged",
-        "text": "Each delegated decision is appended to `sprint-log.md` with its reasoning and a confidence flag."
+        "title": "Material decisions are logged",
+        "text": "Material decisions and meaningful deviations go into `sprint-log.md` with their reason and any real uncertainty."
       },
       {
         "at": "subagents",
@@ -531,7 +531,7 @@
         "at": "ca-sprint",
         "state": "stop",
         "title": "Real stops remain",
-        "text": "Security boundaries, irreversible operations, gate bypasses, merges and unresolved product decisions still stop the affected work and wait for you."
+        "text": "Security boundaries, irreversible operations, gate bypasses, a merge you have not granted and unresolved product decisions still stop the affected work and wait for you."
       },
       {
         "at": "farm",
@@ -542,8 +542,8 @@
       {
         "at": "ca-pr",
         "state": "pass",
-        "title": "Open, not merged",
-        "text": "The sprint ends with an open PR and an honest summary of what actually ran. It does not merge on its own authority."
+        "title": "Open by default",
+        "text": "By default the sprint ends with an open PR and an honest summary of what actually ran. It merges only if you granted that for this outcome, and then only through the PR’s checks and reviews."
       }
     ]
   },
