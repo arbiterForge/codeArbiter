@@ -383,7 +383,7 @@
         "at": "ca-feature",
         "fx": "route:ca-feature",
         "title": "Small or full",
-        "text": "A small change states one to three criteria inline and goes straight to test-first work. This one is bigger, so it takes the full lane."
+        "text": "The small lane needs every condition: at most two implementation files, no sensitive scope such as auth, secrets or migrations, no new dependency, endpoint, command or setting, and one to three testable criteria. A JSON export adds a command or option, so this request takes the full lane. Doubt alone would too."
       },
       {
         "at": "spec-plan",
@@ -531,7 +531,7 @@
         "at": "ca-sprint",
         "state": "stop",
         "title": "Real stops remain",
-        "text": "Security boundaries, irreversible operations, gate bypasses, a merge you have not granted and unresolved product decisions still stop the affected work and wait for you."
+        "text": "Security boundaries, unauthorized irreversible operations, gate bypasses, a merge you have not granted and unresolved product decisions still stop the affected work and wait for you."
       },
       {
         "at": "farm",

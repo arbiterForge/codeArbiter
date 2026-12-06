@@ -766,6 +766,13 @@
   color: var(--ca-ink-muted);
 }
 
+/* A sentence that ties a scene showing the problem to the page that explains its answer. */
+.ca-concept-scene__lead {
+  max-width: 44rem;
+  margin: 0.35rem 0 0;
+  color: var(--ca-ink);
+}
+
 /* The hint names controls, so it shows only when the player has shown them. */
 .ca-concept-scene__hint {
   display: none;

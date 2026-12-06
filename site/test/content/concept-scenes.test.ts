@@ -24,7 +24,10 @@ const PAGES: Record<string, string> = {
   "concepts/checkpoints": "lane:ca-checkpoint",
 };
 
-const sceneTag = /<ConceptScene\s+(scenario|lane)="([^"]+)"\s*\/>/g;
+const sceneTag = /<ConceptScene\s+(scenario|lane)="([^"]+)"(?:\s+lead="([^"]+)")?\s*\/>/g;
+// The model has no scenario of these pages' own mechanisms yet, so each shows the problem the
+// mechanism answers, and a lead sentence above the scene says how the two connect.
+const LEAD_PAGES = ["concepts/jit-context-injection", "concepts/provenance-drift"];
 
 describe("concept scenes", () => {
   it("open each listed concept page, once, before its first section", () => {
@@ -32,8 +35,9 @@ describe("concept scenes", () => {
       const source = readFileSync(join(docs, `${id}.mdx`), "utf8");
       const tags = [...source.matchAll(sceneTag)];
       expect(tags, id).toHaveLength(1);
-      const [, kind, value] = tags[0];
+      const [, kind, value, lead] = tags[0];
       expect(kind === "lane" ? `lane:${value}` : value, id).toBe(expected);
+      expect(Boolean(lead), `${id} lead`).toBe(LEAD_PAGES.includes(id));
       const body = source.slice(source.indexOf("\n---\n", 4) + 5);
       expect(body.indexOf("<ConceptScene"), id).toBeLessThan(body.search(/^## /m));
     }

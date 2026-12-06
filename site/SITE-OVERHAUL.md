@@ -134,6 +134,10 @@ One pull request per theme, each independently reviewable and revertible.
   row.
 - Every step names the part it happens at, in words, so the step list (the accessible content
   and the reading path without JavaScript or in print) says what the drawing shows.
+- The model has no scenario of read-time pointers or of provenance records yet. The JIT and
+  provenance pages therefore show the problem their mechanism answers (forgetting in a long
+  session, memory kept in the repository), and one sentence above each scene says so. Scenarios
+  of those mechanisms need new parts in the model, which is a later change.
 - The scenes reuse the model's words, so the model was audited against the plugin source (3.8.9)
   first. The audit of its tours, failure scenarios, glossary and labs found 41 statements that said
   more than the source or something else. All are corrected here. The scenario where a sprint

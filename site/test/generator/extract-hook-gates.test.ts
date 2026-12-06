@@ -170,6 +170,11 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
     `    print("as tag")  # as tag`,
     `    block(tag, "a quoted word is not a binding.")`,
     "",
+    "def walrus():",
+    `    tag = "H-17"`,
+    `    print(f"{(tag := 'H-18')}")`,
+    `    block(tag, "a walrus in an f-string rebinds the name.")`,
+    "",
     "def wide():",
     `    tag = "H-16"`,
     `    x = "${"\u{1F512}".repeat(10)}"; y = 1; print("as tag")`,
@@ -201,6 +206,7 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
     expect(skipped.map((site) => site.line)).toEqual([
       lineOfText("an inner helper's tag"),
       lineOfText("a nearer loop rebinds"),
+      lineOfText("a walrus in an f-string"),
     ]);
   });
 });

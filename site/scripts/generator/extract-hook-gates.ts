@@ -290,8 +290,10 @@ function resolveVariableTag(lines: PyLines, ident: string, callLine: number): st
       nested = ind;
       continue;
     }
-    // Bindings are read from code only; the literal value is read from the line as written.
-    if (bindsName(lines.code[ln], ident)) nearest = lines.text[ln];
+    // Bindings are read from code only; the literal value is read from the line as written. A
+    // walrus anywhere on the line, even inside an f-string's braces, which the mask blanks, counts
+    // as a binding, so the call stays unresolved rather than taking an older literal.
+    if (bindsName(lines.code[ln], ident) || new RegExp(`\\b${ident}\\s*:=`).test(lines.text[ln])) nearest = lines.text[ln];
   }
   if (nearest === null) return null;
   const m = new RegExp(

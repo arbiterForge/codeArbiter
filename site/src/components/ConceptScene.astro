@@ -18,9 +18,12 @@ interface Props {
   scenario?: string;
   /** A lane part id from the machine model, such as "ca-checkpoint". */
   lane?: string;
+  /** One sentence that ties the scene to the page, where the model has no scenario of the page's
+   * own mechanism yet and the scene shows the problem that mechanism answers. */
+  lead?: string;
 }
 
-const { scenario, lane } = Astro.props;
+const { scenario, lane, lead } = Astro.props;
 if (!scenario === !lane) throw new Error('ConceptScene: pass exactly one of scenario or lane');
 const input = routeSceneInput();
 const scene = scenario ? buildScenarioScene(scenario, input) : buildLaneScene(lane!, input);
@@ -36,6 +39,7 @@ const headId = `concept-scene-${scene.id}`;
   <header class="ca-concept-scene__head">
     <p class="ca-concept-scene__kicker">{isFault ? 'What can go wrong, step by step' : lane ? 'The lane, step by step' : 'The idea, step by step'}</p>
     <h2 id={headId} class="ca-concept-scene__title">{scene.title}</h2>
+    {lead && <p class="ca-concept-scene__lead" set:html={inlineCode(lead)} />}
     <p class="ca-concept-scene__summary" set:html={inlineCode(scene.summary)} />
   </header>
   <SceneStage scene={scene} />
