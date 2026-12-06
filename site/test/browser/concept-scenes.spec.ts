@@ -52,9 +52,10 @@ test('a scene that shows the problem says how it ties to the page', async ({ pag
 test('the JIT page plays the read hook it explains', async ({ page }) => {
   await page.goto('/concepts/jit-context-injection/');
   const steps = page.locator(`${scene} .ca-scene__step`);
-  await expect(steps).toHaveCount(6);
+  await expect(steps).toHaveCount(7);
   await expect(steps.filter({ hasText: 'pre-read.py' })).toHaveCount(1);
-  await expect(steps.last()).toContainText('approves nothing');
+  await expect(steps.filter({ hasText: 'unverified' })).toHaveCount(1);
+  await expect(steps.last()).toContainText('approves no change');
 });
 
 test('a lane scene titles each step with its part and does not name it twice', async ({ page }) => {

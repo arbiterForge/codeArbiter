@@ -289,8 +289,20 @@ function resolveVariableTag(lines: PyLines, ident: string, callLine: number): st
   // classes, and keep the last binding above the call.
   let nested: number | null = null;
   let nearest: string | null = null;
+  // Bindings are read from code only; the literal value is read from the line as written. A
+  // walrus in an f-string's replacement field is code as well, so it rebinds the name and the
+  // call stays unresolved rather than taking an older literal. Walrus text in a plain string or
+  // a comment binds nothing.
+  const walrus = new RegExp(`\\b${ident}\\s*:=`);
+  let ownerSkipped = false;
   for (let ln = scopeIdx < 0 ? firstIdx : scopeIdx + 1; ln < callIdx; ln++) {
-    if (!lines.logical[ln]) continue;
+    if (!lines.logical[ln]) {
+      // A continuation line belongs to the logical line above it, and inside an expression only
+      // a walrus can bind, so that is all it is read for.
+      if (!ownerSkipped && (walrus.test(lines.code[ln]) || walrus.test(lines.fields[ln]))) nearest = lines.text[ln];
+      continue;
+    }
+    ownerSkipped = true;
     const ind = lines.indent[ln];
     if (nested !== null) {
       if (ind > nested) continue;
@@ -300,11 +312,8 @@ function resolveVariableTag(lines: PyLines, ident: string, callLine: number): st
       nested = ind;
       continue;
     }
-    // Bindings are read from code only; the literal value is read from the line as written. A
-    // walrus in an f-string's replacement field is code as well, so it rebinds the name and the
-    // call stays unresolved rather than taking an older literal. Walrus text in a plain string
-    // or a comment binds nothing.
-    if (bindsName(lines.code[ln], ident) || new RegExp(`\\b${ident}\\s*:=`).test(lines.fields[ln])) nearest = lines.text[ln];
+    ownerSkipped = false;
+    if (bindsName(lines.code[ln], ident) || walrus.test(lines.fields[ln])) nearest = lines.text[ln];
   }
   if (nearest === null) return null;
   const m = new RegExp(
@@ -358,9 +367,8 @@ function stringStartsAt(content: string, idx: number): boolean {
 
 /**
  * Mark the code of the string literal at `idx`, if it is an f-string: each replacement field's
- * expression between `{` and its matching `}`, less any string nested in it, whose own fields are
- * marked in turn. `{{` is a literal brace. In a raw f-string a backslash escapes nothing, so a
- * field after one is still found. Returns the literal's end.
+ * expression (see {@link markField}). `{{` is a literal brace. In a raw f-string a backslash
+ * escapes nothing, so a field after one is still found. Returns the literal's end.
  */
 function markFStringFields(content: string, idx: number, mask: boolean[]): number {
   const start = matchStringStart(content, idx)!;
@@ -384,26 +392,47 @@ function markFStringFields(content: string, idx: number, mask: boolean[]): numbe
       i += 2;
       continue;
     }
-    let depth = 0;
-    i++;
-    while (i < bodyEnd) {
-      const c = content[i];
-      if (stringStartsAt(content, i)) {
-        i = markFStringFields(content, i, mask);
-        continue;
-      }
-      if (c === "(" || c === "[" || c === "{") depth++;
-      else if (c === ")" || c === "]") depth = Math.max(0, depth - 1);
-      else if (c === "}") {
-        if (depth === 0) break;
-        depth--;
-      }
-      mask[i] = true;
-      i++;
-    }
-    i++;
+    i = markField(content, i + 1, bodyEnd, mask) + 1;
   }
   return endIdx;
+}
+
+/**
+ * Mark one replacement field's expression, from just after its `{`, and return the index of its
+ * closing `}`. A string nested in the expression is not code, though its own fields are. A `:`
+ * or a `!` conversion at the field's own bracket depth ends the expression: what follows is a
+ * conversion or format spec, text apart from any field nested in the spec. So `f"{tag:=^10}"`
+ * binds nothing, and a walrus counts only in parentheses, as Python requires in a field.
+ */
+function markField(content: string, from: number, bodyEnd: number, mask: boolean[]): number {
+  let i = from;
+  let depth = 0;
+  let expression = true;
+  while (i < bodyEnd) {
+    const c = content[i];
+    if (!expression) {
+      if (c === "}") return i;
+      i = c === "{" ? markField(content, i + 1, bodyEnd, mask) + 1 : i + 1;
+      continue;
+    }
+    if (stringStartsAt(content, i)) {
+      i = markFStringFields(content, i, mask);
+      continue;
+    }
+    if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]") depth = Math.max(0, depth - 1);
+    else if (c === "}") {
+      if (depth === 0) return i;
+      depth--;
+    } else if (depth === 0 && (c === ":" || (c === "!" && content[i + 1] !== "="))) {
+      expression = false;
+      i++;
+      continue;
+    }
+    mask[i] = true;
+    i++;
+  }
+  return bodyEnd;
 }
 
 /** Mark where f-string replacement fields hold code; everything else is false. */

@@ -50,16 +50,22 @@ Implemented or Verified lifecycle state.
 index. Applicable draft, ready and approved specs supply advisory pointers labelled with their
 state; rejected and withdrawn specs do not. Matching a file creates no approval or execution authority.
 
-**Fresh provenance claims come last.** A recorded source path contributes its claim pointer only
-when a non-null stored hash matches the current hash. Stale or unverifiable claims are suppressed.
-The helper hashes a provenance path lazily when that path is actually present in the index; an
-ordinary unmatched legacy read does not make that hash call.
+**Context records come last.** This tier reads the provenance records under
+`.codearbiter/.provenance/`, which Markdown-format context keeps; HTML knowledge records do not
+feed it. A record that cites the file contributes in one of two ways. A legacy v1 entry
+contributes its claim only when a non-null stored hash matches the current hash, and a stale or
+unverifiable legacy claim is suppressed. The helper hashes a legacy path lazily, only when that
+path is present in the index, so an ordinary unmatched read makes no hash call. A managed v2
+record is not checked for freshness here: its pointer names the document, says that its identity
+and semantic review are unverified, and points to context-check.
 
 <ContextExplorer id="read-pointer-observations" />
 
 This recorded example deliberately matches all four tiers. It contradicts the old first-match
 explanation: the security pointer does not erase the decision, specification and fresh claim when
 there is room for them. It does not establish that every real read will fit all of its candidates.
+Its fourth pointer comes from a legacy v1 record; a managed v2 record would contribute the
+unverified pointer instead.
 
 <details>
   <summary>Inspect the static relationship map</summary>

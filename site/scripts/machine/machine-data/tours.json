@@ -654,7 +654,7 @@
   {
     "id": "tour-read-pointer",
     "title": "A pointer at read time",
-    "summary": "When the agent opens a file, codeArbiter can name the records that govern it. The pointer is advice and approves nothing.",
+    "summary": "When the agent opens a file, codeArbiter can name the records that govern it. The pointer is advice and approves no change.",
     "steps": [
       {
         "at": "sampler",
@@ -670,8 +670,13 @@
       },
       {
         "at": "vault",
-        "title": "Four kinds of record, in order",
-        "text": "It collects pointers in a fixed order, and more than one kind can apply: security controls for paths with tokens such as `auth`, accepted ADRs whose `governs:` patterns match, applicable specifications, then recorded claims whose source is unchanged."
+        "title": "Governing records, in order",
+        "text": "It collects pointers in a fixed order, and more than one can apply: first the security controls for paths with tokens such as `auth`, then accepted ADRs whose `governs:` patterns match, then applicable specifications."
+      },
+      {
+        "at": "receipts",
+        "title": "Context claims come last",
+        "text": "Last come the provenance records that Markdown context keeps, for any that cite the file. A legacy claim joins only while its recorded source is unchanged. A current record’s freshness is not checked here, so its pointer says it is unverified and names `context-check`."
       },
       {
         "at": "prompt-assembly",
@@ -688,7 +693,7 @@
         "at": "guard-write",
         "state": "gate",
         "title": "Advice, not permission",
-        "text": "The pointer names what to read. It approves nothing: an edit to the session code still meets the write guard and every gate that applies."
+        "text": "The pointer names what to read. It approves no change: an edit to the session code still meets the write guard and every gate that applies."
       }
     ]
   }

@@ -50,9 +50,11 @@ describe("concept scenes", () => {
       for (const step of scene.steps) {
         const node = scene.nodes.find((candidate) => candidate.id === step.focus);
         expect(node?.label, `${expected} ${step.id}`).toBeTruthy();
-        // A step either names its part in an "At" line or is titled with it.
       }
     }
+    // SceneStage prints that label in an "At" line unless the step is titled with it. The browser
+    // spec checks both cases in built pages: a scenario in which every step has an "At" line, and
+    // a lane whose steps, titled with their parts, have none.
     const stage = readFileSync(join(siteRoot, "src", "components", "SceneStage.astro"), "utf8");
     expect(stage).toContain("ca-scene__step-at");
   });

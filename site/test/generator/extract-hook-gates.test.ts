@@ -181,6 +181,30 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
     `    print(f"{label['tag := example']}")`,
     `    block(tag, "walrus text in a string, a comment or a field's nested string binds nothing.")`,
     "",
+    "def spec_and_escapes():",
+    `    tag = "H-01"`,
+    `    print(f"{tag:=^10} {{tag := x}}")`,
+    `    block(tag, "a format spec and escaped braces bind nothing.")`,
+    "",
+    "def raw_walrus():",
+    `    tag = "H-02"`,
+    `    print(rf"\\{(tag := 'H-03')}")`,
+    `    block(tag, "a walrus in a raw f-string's field rebinds the name.")`,
+    "",
+    "def wrapped_walrus(items):",
+    `    tag = "H-05"`,
+    "    total = sum(",
+    "        (tag := item) for item in items",
+    "    )",
+    `    block(tag, "a walrus on a continuation line rebinds the name.")`,
+    "",
+    "def wrapped_field():",
+    `    tag = "H-07"`,
+    "    note = (",
+    `        f"{(tag := 'H-09')}"`,
+    "    )",
+    `    block(tag, "a walrus in a field on a continuation line rebinds the name.")`,
+    "",
     "def wide():",
     `    tag = "H-16"`,
     `    x = "${"\u{1F512}".repeat(10)}"; y = 1; print("as tag")`,
@@ -204,6 +228,7 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
   it("reads bindings from code, not from strings or comments", () => {
     expect(message("H-15")).toEqual(["a quoted word is not a binding."]);
     expect(message("H-12")).toEqual(["walrus text in a string, a comment or a field's nested string binds nothing."]);
+    expect(message("H-01")).toEqual(["a format spec and escaped braces bind nothing."]);
     expect(message("H-16")).toEqual(["a wide character keeps the mask aligned."]);
   });
 
@@ -214,6 +239,9 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
       lineOfText("an inner helper's tag"),
       lineOfText("a nearer loop rebinds"),
       lineOfText("a walrus in an f-string"),
+      lineOfText("a walrus in a raw f-string's field"),
+      lineOfText("a walrus on a continuation line rebinds"),
+      lineOfText("a walrus in a field on a continuation line"),
     ]);
   });
 });

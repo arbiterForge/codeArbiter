@@ -4,9 +4,9 @@
  * frames from one of the machine's own scenarios (scripts/scenes/route-scene.ts).
  *
  * The scene is a guided tour or failure scenario from the 3D machine, or a lane's route. Its
- * words are the machine model's, reviewed when the model was written, so the page adds no new
- * claims; every step is labelled illustrative. Without JavaScript every step is listed. The
- * scene never plays on its own: the reader presses Play or picks a step.
+ * words are the machine model's, reviewed when the model was written; the only text a page adds
+ * is an optional lead. Every step is labelled illustrative. Without JavaScript every step is
+ * listed. The scene never plays on its own: the reader presses Play or picks a step.
  */
 import SceneStage from './SceneStage.astro';
 import { buildLaneScene, buildScenarioScene, routeSceneInput } from '../../scripts/scenes/route-scene';
@@ -18,8 +18,8 @@ interface Props {
   scenario?: string;
   /** A lane part id from the machine model, such as "ca-checkpoint". */
   lane?: string;
-  /** One sentence that ties the scene to the page, where the model has no scenario of the page's
-   * own mechanism yet and the scene shows the problem that mechanism answers. */
+  /** A short lead, the page's own words, that ties the scene to the page where the model has no
+   * scenario of the page's mechanism yet and the scene shows the problem that mechanism answers. */
   lead?: string;
 }
 
