@@ -84,9 +84,10 @@ export function glossarySlug(heading: string): string {
 }
 
 /** Markdown inline syntax to plain text: link text kept, emphasis marks dropped, code kept in
- * backticks and left exactly as written. */
+ * backticks and left exactly as written. In link text a backtick always opens a code span, so the
+ * two ways to read the text never overlap and the match stays linear on any input. */
 export function plainInline(markdown: string): string {
-  const text = markdown.replace(/\[((?:`[^`]*`|[^\]])+)\]\([^)]*\)/g, "$1");
+  const text = markdown.replace(/\[((?:`[^`]*`|[^\]`])+)\]\([^)]*\)/g, "$1");
   return text
     .split(/(`[^`]*`)/)
     .map((piece, index) =>

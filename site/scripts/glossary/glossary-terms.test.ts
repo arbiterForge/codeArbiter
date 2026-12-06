@@ -69,6 +69,14 @@ describe("the glossary as data", () => {
     expect(glossarySlug("Arbiter (enabled flag)")).toBe("arbiter-enabled-flag");
     expect(glossarySlug("CONFIRM-NN")).toBe("confirm-nn");
     expect(plainInline("Run [the `adr` command](/x/) on **this** *one*; `keep_*this*`")).toBe("Run the `adr` command on this one; `keep_*this*`");
+    expect(plainInline("See [`a]b` here](/x/).")).toBe("See `a]b` here.");
+  });
+
+  it("reads link text in linear time, even when it never closes", () => {
+    const hostile = `[${"``".repeat(5000)}`;
+    const started = performance.now();
+    expect(plainInline(hostile)).toBe(hostile);
+    expect(performance.now() - started).toBeLessThan(250);
   });
 
   it("maps content files to the ids pages are known by", () => {
