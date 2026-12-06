@@ -57,6 +57,14 @@ test.describe('Hook Gates explorer', () => {
     expect(await result.locator('.ca-gates__match-gate').count()).toBeGreaterThan(1);
   });
 
+  test('gates matched on shared words are not said to contain the pasted text', async ({ page }) => {
+    await page.goto('/reference/hooks-gates/');
+    await page.locator('#gate-decode-input').fill('candidate staged recorded security-gate');
+    const note = page.locator('[data-gate-result] .ca-gates__match-note');
+    await expect(note).toContainText('print messages that share most of these words');
+    await expect(note).not.toContainText('contain this text');
+  });
+
   test('a line two gates share names both, and a screen reader hears only a short summary', async ({ page }) => {
     await page.goto('/reference/hooks-gates/');
     const input = page.locator('#gate-decode-input');

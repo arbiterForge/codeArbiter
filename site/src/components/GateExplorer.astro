@@ -143,7 +143,7 @@ const shield = framePath('shield');
 </ca-gate-explorer>
 
 <script>
-  import { bestTier, decodeHookOutput, type DecodedMatch, type DecoderSite } from '../scripts/gate-decoder';
+  import { bestTier, decodeHookOutput, resultKey, type DecodedMatch, type DecoderSite } from '../scripts/gate-decoder';
 
   type GateInfo = { kind: 'block' | 'remind'; summary: string; surfaces: string[] };
   const HOW: Record<DecodedMatch['how'], string> = {
@@ -186,7 +186,7 @@ const shield = framePath('shield');
         const render = () => {
           const matches = decodeHookOutput(input.value, data.sites ?? []);
           // An empty box is its own state, so clearing it after a miss clears the result.
-          const key = input.value.trim() === '' ? '' : JSON.stringify(matches.map((m) => [m.tag, m.how, m.site?.file, m.site?.line]));
+          const key = input.value.trim() === '' ? '' : resultKey(matches);
           if (key === last) return;
           last = key;
           for (const tile of this.querySelectorAll<HTMLElement>('[data-gate]')) tile.toggleAttribute('data-match', tile.dataset.gate === matches[0]?.tag);
@@ -218,7 +218,7 @@ const shield = framePath('shield');
             })
             .join('');
           const shared = tags.length > 1
-            ? `<p class="ca-gates__match-note">${list(tags.map(escape))} print ${best.how === 'exact' ? 'this text word for word' : 'messages that contain this text'}. The gate ID at the start of the line, such as <code>BLOCKED [${escape(tags[0])}]</code>, says which one fired.</p>`
+            ? `<p class="ca-gates__match-note">${list(tags.map(escape))} print ${best.how === 'exact' ? 'this text word for word' : best.how === 'partial' ? 'messages that contain this text' : 'messages that share most of these words'}. The gate ID at the start of the line, such as <code>BLOCKED [${escape(tags[0])}]</code>, says which one fired.</p>`
             : '';
           const places = [...new Map(tier.filter((m) => m.site).map((m) => [`${m.site!.file}:${m.site!.line}`, m.site!])).values()];
           // Two gates can share one line (H-09b and H-10b do), so a line names every gate that prints it.

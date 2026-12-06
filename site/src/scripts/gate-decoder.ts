@@ -201,6 +201,13 @@ export function decodeHookOutput(input: string, sites: DecoderSite[]): DecodedMa
   return best;
 }
 
+/** What a rendered result depends on: each match's gate, kind, call site and score. Two
+ * results with the same key render the same, so a caller can skip an unchanged render. The
+ * score is part of it because the best tier groups matches by equal score. */
+export function resultKey(matches: DecodedMatch[]): string {
+  return JSON.stringify(matches.map((m) => [m.tag, m.how, m.site?.file, m.site?.line, m.score]));
+}
+
 /** The leading matches that are exactly as good as the first, none of them preferred. For a
  * whole message, that is every gate and call site printing the same text word for word: only the
  * gate ID at the start of the line tells them apart. For a piece of a message, it is every

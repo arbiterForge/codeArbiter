@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestTier, decodeHookOutput, MAX_INPUT, MAX_MATCHES, normalizeTerminalText, overlap, type DecoderSite } from "../../src/scripts/gate-decoder";
+import { bestTier, decodeHookOutput, MAX_INPUT, MAX_MATCHES, normalizeTerminalText, overlap, resultKey, type DecoderSite } from "../../src/scripts/gate-decoder";
 import { loadGateIndex } from "./gate-index";
 import proof from "../../src/assets/proof/hook-proof.json" with { type: "json" };
 
@@ -110,6 +110,13 @@ describe("decoding what a hook printed", () => {
     expect(holders.length).toBeGreaterThan(MAX_MATCHES);
     const tier = bestTier(decodeHookOutput(piece, sites));
     expect(tier.map((match) => `${match.site?.file}:${match.site?.line}`).sort()).toEqual(holders.map((site) => `${site.file}:${site.line}`).sort());
+  });
+
+  it("keys a result by every match's score as well as its gate and call site", () => {
+    const matches = decodeHookOutput("is prohibited (ORCHESTRATOR §3)", sites);
+    expect(resultKey(matches)).toBe(resultKey(matches.map((match) => ({ ...match }))));
+    const rescored = matches.map((match, index) => (index === 0 ? { ...match, score: (match.score ?? 0) + 0.01 } : match));
+    expect(resultKey(rescored)).not.toBe(resultKey(matches));
   });
 
   it("caps the paste again after normalization can lengthen it", () => {
