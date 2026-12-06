@@ -177,6 +177,10 @@ interface PyLines {
   /** Each line with its strings and comments blanked, so a word inside a string, such as
    * `print("as tag")`, is never read as code. */
   code: string[];
+  /** Each line with only its f-string replacement fields kept. A field is code that `code`
+   * blanks with the rest of its string, so a walrus in one, such as `f"{(tag := x)}"`, is read
+   * here. */
+  fields: string[];
   /** Where each line starts a logical line of code: not blank, not a comment,
    * and not a continuation inside brackets, inside a string or after a
    * trailing backslash. Only these lines carry Python's block structure. */
@@ -184,11 +188,12 @@ interface PyLines {
   indent: number[];
 }
 
-function pyLines(content: string, codeMask: boolean[]): PyLines {
+function pyLines(content: string, codeMask: boolean[], fieldMask: boolean[]): PyLines {
   const text = content.split("\n");
   const logical = new Array<boolean>(text.length).fill(false);
   const indent = new Array<number>(text.length).fill(0);
   const code = new Array<string>(text.length).fill("");
+  const fields = new Array<string>(text.length).fill("");
   let depth = 0;
   let continued = false;
   let offset = 0;
@@ -199,8 +204,13 @@ function pyLines(content: string, codeMask: boolean[]): PyLines {
     // Index by UTF-16 unit, as the mask does, so a character outside the Basic Multilingual
     // Plane cannot shift the mask for the rest of the line.
     let codeLine = "";
-    for (let i = 0; i < line.length; i++) codeLine += codeMask[offset + i] ? line[i] : " ";
+    let fieldLine = "";
+    for (let i = 0; i < line.length; i++) {
+      codeLine += codeMask[offset + i] ? line[i] : " ";
+      fieldLine += fieldMask[offset + i] ? line[i] : " ";
+    }
     code[ln] = codeLine;
+    fields[ln] = fieldLine;
     // computeCodeMask marks comments and strings false, so a comment line or a
     // line that opens inside a multi-line string is not logical.
     logical[ln] = lead < line.length && depth === 0 && !continued && codeMask[offset + lead] === true;
@@ -215,7 +225,7 @@ function pyLines(content: string, codeMask: boolean[]): PyLines {
     continued = lastCode === "\\";
     offset += line.length + 1;
   }
-  return { text, code, logical, indent };
+  return { text, code, fields, logical, indent };
 }
 
 const DEF_OR_CLASS_RE = /^\s*(?:(?:async\s+)?def|class)\s/;
@@ -291,9 +301,10 @@ function resolveVariableTag(lines: PyLines, ident: string, callLine: number): st
       continue;
     }
     // Bindings are read from code only; the literal value is read from the line as written. A
-    // walrus anywhere on the line, even inside an f-string's braces, which the mask blanks, counts
-    // as a binding, so the call stays unresolved rather than taking an older literal.
-    if (bindsName(lines.code[ln], ident) || new RegExp(`\\b${ident}\\s*:=`).test(lines.text[ln])) nearest = lines.text[ln];
+    // walrus in an f-string's replacement field is code as well, so it rebinds the name and the
+    // call stays unresolved rather than taking an older literal. Walrus text in a plain string
+    // or a comment binds nothing.
+    if (bindsName(lines.code[ln], ident) || new RegExp(`\\b${ident}\\s*:=`).test(lines.fields[ln])) nearest = lines.text[ln];
   }
   if (nearest === null) return null;
   const m = new RegExp(
@@ -337,12 +348,88 @@ function computeCodeMask(content: string): boolean[] {
   return mask;
 }
 
+/** Whether a string literal can start at `idx`: at a quote, or at a prefix letter that does not
+ * continue an identifier. */
+function stringStartsAt(content: string, idx: number): boolean {
+  const ch = content[idx];
+  if (ch !== '"' && ch !== "'" && !(/[fFrRbBuU]/.test(ch) && !/\w/.test(content[idx - 1] ?? ""))) return false;
+  return matchStringStart(content, idx) !== null;
+}
+
+/**
+ * Mark the code of the string literal at `idx`, if it is an f-string: each replacement field's
+ * expression between `{` and its matching `}`, less any string nested in it, whose own fields are
+ * marked in turn. `{{` is a literal brace. In a raw f-string a backslash escapes nothing, so a
+ * field after one is still found. Returns the literal's end.
+ */
+function markFStringFields(content: string, idx: number, mask: boolean[]): number {
+  const start = matchStringStart(content, idx)!;
+  const { endIdx } = consumeString(content, idx);
+  const prefix = content.slice(idx, start.contentStart - start.quoteLen);
+  if (!/[fF]/.test(prefix)) return endIdx;
+  const raw = /[rR]/.test(prefix);
+  const bodyEnd = Math.max(start.contentStart, endIdx - start.quoteLen);
+  let i = start.contentStart;
+  while (i < bodyEnd) {
+    const ch = content[i];
+    if (ch === "\\" && !raw) {
+      i += 2;
+      continue;
+    }
+    if (ch !== "{") {
+      i++;
+      continue;
+    }
+    if (content[i + 1] === "{") {
+      i += 2;
+      continue;
+    }
+    let depth = 0;
+    i++;
+    while (i < bodyEnd) {
+      const c = content[i];
+      if (stringStartsAt(content, i)) {
+        i = markFStringFields(content, i, mask);
+        continue;
+      }
+      if (c === "(" || c === "[" || c === "{") depth++;
+      else if (c === ")" || c === "]") depth = Math.max(0, depth - 1);
+      else if (c === "}") {
+        if (depth === 0) break;
+        depth--;
+      }
+      mask[i] = true;
+      i++;
+    }
+    i++;
+  }
+  return endIdx;
+}
+
+/** Mark where f-string replacement fields hold code; everything else is false. */
+function computeFStringFieldMask(content: string): boolean[] {
+  const mask = new Array<boolean>(content.length).fill(false);
+  let i = 0;
+  while (i < content.length) {
+    if (content[i] === "#") {
+      while (i < content.length && content[i] !== "\n") i++;
+      continue;
+    }
+    if (stringStartsAt(content, i)) {
+      i = markFStringFields(content, i, mask);
+      continue;
+    }
+    i++;
+  }
+  return mask;
+}
+
 /** Extract every `block(`/`remind(` call site from one file's raw content. */
 function extractFromFile(file: string, content: string): ExtractResult {
   const callSites: HookCallSite[] = [];
   const claimedSpans: Array<[number, number]> = [];
   const codeMask = computeCodeMask(content);
-  const lines = pyLines(content, codeMask);
+  const lines = pyLines(content, codeMask, computeFStringFieldMask(content));
 
   LITERAL_TAG_CALL_RE.lastIndex = 0;
   let m: RegExpExecArray | null;

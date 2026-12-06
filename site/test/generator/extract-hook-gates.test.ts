@@ -175,6 +175,12 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
     `    print(f"{(tag := 'H-18')}")`,
     `    block(tag, "a walrus in an f-string rebinds the name.")`,
     "",
+    "def quoted_walrus(label):",
+    `    tag = "H-12"`,
+    `    print("tag := example")  # tag := example`,
+    `    print(f"{label['tag := example']}")`,
+    `    block(tag, "walrus text in a string, a comment or a field's nested string binds nothing.")`,
+    "",
     "def wide():",
     `    tag = "H-16"`,
     `    x = "${"\u{1F512}".repeat(10)}"; y = 1; print("as tag")`,
@@ -197,6 +203,7 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
 
   it("reads bindings from code, not from strings or comments", () => {
     expect(message("H-15")).toEqual(["a quoted word is not a binding."]);
+    expect(message("H-12")).toEqual(["walrus text in a string, a comment or a field's nested string binds nothing."]);
     expect(message("H-16")).toEqual(["a wide character keeps the mask aligned."]);
   });
 
