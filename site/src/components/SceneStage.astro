@@ -30,6 +30,12 @@ const toneOf = (verdict?: string) => (verdict === 'block' ? 'danger' : verdict =
 // Each step names the part it happens at in words, so the step list, which is the accessible
 // content and the reading path without JavaScript or in print, says what the drawing shows.
 const nodeOf = (id: string) => scene.nodes.find((node) => node.id === id);
+// A lane's route already titles each step with its part, so it does not name the part twice.
+const plain = (text: string) => text.replace(/`/g, '').trim().toLowerCase();
+const atOf = (step: (typeof scene.steps)[number]) => {
+  const node = nodeOf(step.focus);
+  return node && plain(node.label) !== plain(step.title) ? node : undefined;
+};
 ---
 
 <figure
@@ -57,10 +63,10 @@ const nodeOf = (id: string) => scene.nodes.find((node) => node.id === id);
             {step.captured && <span class="ca-scene__badge ca-scene__badge--captured">Captured output</span>}
             {step.illustrative && <span class="ca-scene__badge">Illustrative</span>}
           </p>
-          {nodeOf(step.focus) && (
-            <p class="ca-scene__step-at" data-tone={nodeOf(step.focus)!.tone}>
-              <Fragment set:html={frameSvg(nodeOf(step.focus)!.shape, 'ca-scene__step-frame')} />
-              <span>At <span class="ca-scene__step-part">{nodeOf(step.focus)!.label}</span></span>
+          {atOf(step) && (
+            <p class="ca-scene__step-at" data-tone={atOf(step)!.tone}>
+              <Fragment set:html={frameSvg(atOf(step)!.shape, 'ca-scene__step-frame')} />
+              <span>At <span class="ca-scene__step-part">{atOf(step)!.label}</span></span>
             </p>
           )}
           <p class="ca-scene__step-caption" set:html={inlineCode(step.caption)} />

@@ -67,7 +67,12 @@ let pageListeners: AbortController | undefined;
 /** A link to a tour or failure scenario, such as a concept scene's "Play it in the 3D machine",
  * lands on its closed disclosure. Open it, so the reader finds the steps the link promised. */
 function openTarget(): void {
-  const id = decodeURIComponent(location.hash.slice(1));
+  let id = '';
+  try {
+    id = decodeURIComponent(location.hash.slice(1));
+  } catch {
+    return; // A malformed fragment names no disclosure.
+  }
   const target = id ? document.getElementById(id) : null;
   if (target instanceof HTMLDetailsElement && target.closest('[data-machine]')) target.open = true;
 }

@@ -628,7 +628,7 @@
       "audit trail",
       "append-only"
     ],
-    "definition": "A log that codeArbiter only appends to. The guards refuse the agent’s edits that would change past entries, and shell commands that name the log to rewrite it.",
+    "definition": "A log that codeArbiter only appends to. The guards refuse the agent’s edits that would change past entries, and the common shell rewrites that spell the log’s path.",
     "part": "audit-ledger"
   },
   {

@@ -31,6 +31,21 @@ test('links to the same scenario in the 3D machine', async ({ page }) => {
   await expect(page.locator('#fault-trim-log ol li').first()).toBeVisible();
 });
 
+test('a malformed fragment on the machine page raises no error', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/concepts/machine/#%E0%A4%A');
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(300);
+  expect(errors).toEqual([]);
+});
+
+test('a lane scene titles each step with its part and does not name it twice', async ({ page }) => {
+  await page.goto('/concepts/checkpoints/');
+  await expect(page.locator(`${scene} .ca-scene__step`).first()).toBeVisible();
+  await expect(page.locator(`${scene} .ca-scene__step-at`)).toHaveCount(0);
+});
+
 test('each step names its part, and moving to a step announces it in words', async ({ page }) => {
   await page.goto('/concepts/smarts/');
   const steps = page.locator(`${scene} .ca-scene__step`);

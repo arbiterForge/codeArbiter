@@ -218,7 +218,7 @@
         "at": "activation",
         "state": "gate",
         "title": "Only where you opt in",
-        "text": "No rule or guard acts until a repository opts in with `arbiter: enabled` in `.codearbiter/CONTEXT.md`. Once it is on, H-18 refuses the agent’s edits that would switch it off, and shell commands that name the file to do so."
+        "text": "No rule or guard acts until a repository opts in with `arbiter: enabled` in `.codearbiter/CONTEXT.md`. Once it is on, H-18 refuses the agent’s edits that would switch it off, and the common shell rewrites that spell the file’s path: redirects, the usual write and delete commands, and interpreter one-liners."
       },
       {
         "at": "guard-bash",
@@ -520,7 +520,7 @@
       {
         "at": "audit-ledger",
         "title": "Material decisions are logged",
-        "text": "Material decisions and meaningful deviations go into `sprint-log.md` with their reason and any real uncertainty."
+        "text": "Material decisions go into `sprint-log.md` with their reason and any real uncertainty."
       },
       {
         "at": "subagents",

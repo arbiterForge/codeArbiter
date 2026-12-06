@@ -289,8 +289,8 @@
       {
         "at": "activation",
         "state": "pass",
-        "title": "Turning it off is yours",
-        "text": "H-18 refuses the agent’s own edits to the switch and the shell commands that name it, so turning governance off is your call, made outside the agent. Like every string check, the shell side reads a command only as written."
+        "title": "The switch stays on",
+        "text": "H-18 refuses the agent’s own edits to the switch and the common shell rewrites that spell its path: redirects, the usual write and delete commands, and interpreter one-liners. The shell side is a string check, so it reads a command only as written."
       }
     ]
   },

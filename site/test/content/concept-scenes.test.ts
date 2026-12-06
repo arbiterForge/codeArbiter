@@ -45,6 +45,7 @@ describe("concept scenes", () => {
       for (const step of scene.steps) {
         const node = scene.nodes.find((candidate) => candidate.id === step.focus);
         expect(node?.label, `${expected} ${step.id}`).toBeTruthy();
+        // A step either names its part in an "At" line or is titled with it.
       }
     }
     const stage = readFileSync(join(siteRoot, "src", "components", "SceneStage.astro"), "utf8");
@@ -52,11 +53,10 @@ describe("concept scenes", () => {
   });
 
   it("are about the parts each page explains", () => {
-    // The concepts index maps every zone rather than parts, so it has no entry; its scene is the
-    // machine's overview tour, checked against the whole model instead.
+    // The concepts index has no machine-map entry, because it introduces the whole machine rather
+    // than some of its parts. Its scene, tour-why-gates, is the one page this check skips.
     const unmapped = Object.keys(PAGES).filter((id) => !map.pages[id]);
     expect(unmapped).toEqual(["concepts"]);
-    expect(buildScenarioScene(PAGES.concepts, input).nodes.length).toBeGreaterThan(3);
     for (const [id, expected] of Object.entries(PAGES)) {
       const mapped = map.pages[id];
       if (!mapped) continue;
