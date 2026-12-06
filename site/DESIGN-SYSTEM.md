@@ -411,10 +411,14 @@ each step carries its full terminal text, which the phone layout shows in the st
   smart typography: dash conversion is off, and hook messages render as escaped HTML.
 - **Concept scenes (S4).** A concept page opens with `ConceptScene.astro`: one of the 3D machine's
   own guided tours or failure scenarios, or a lane's route, drawn as a scene by
-  `scripts/scenes/route-scene.ts`. The words are the machine model's, so the page adds no new
-  claim, and every step is illustrative. A concept scene never plays on its own. It links to the
-  same scenario in the 3D machine, and `test/content/concept-scenes.test.ts` requires it to share
-  a part with the page's machine map. The hint "Press Play, or choose any step" shows only once
+  `scripts/scenes/route-scene.ts`. The words are the machine model's, so the scene adds no claim
+  of its own, and every step is illustrative. A concept scene never plays on its own. It links to
+  the same scenario in the 3D machine, and `test/content/concept-scenes.test.ts` requires it to
+  share a part with the page's machine map. The concepts index is the one page without a map,
+  because it introduces the whole machine; the test names that exception. Where the model has no
+  scenario of a page's own mechanism, the scene shows the problem the mechanism answers, and a
+  `lead` sentence above it says how the two connect. Only the provenance page does this, and the
+  test pins it. The hint "Press Play, or choose any step" shows only once
   the player has shown its controls. A route that returns to a part draws it again, so the route
   still reads in order; only steps in a row at one part share a node.
 - **Compact scenes.** A route scene lays three stops a row (about 830 units wide), so its wide
