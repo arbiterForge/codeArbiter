@@ -11,6 +11,7 @@ journey:
 ---
 
 import DecisionEvidence from '../../../components/DecisionEvidence.astro';
+import ConceptScene from '../../../components/ConceptScene.astro';
 
 Auditability is the ability to explain a claim by following the records that support it. For AI
 coding agent work, that means a traceable audit trail for decisions, reviews, overrides, and proof.
@@ -22,6 +23,8 @@ For the saved-search example, an ADR explains the synchronous response decision.
 can explain an in-scope implementation choice. A regression result describes a tested behavior.
 A checkpoint describes a later review. Combining those documents cannot make a missing release
 or approval event appear.
+
+<ConceptScene scenario="fault-trim-log" />
 
 ## When to use it
 

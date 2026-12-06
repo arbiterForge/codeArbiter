@@ -7,7 +7,7 @@
   "guard": {
     "tab": "Guard",
     "title": "Get past the guard",
-    "blurb": "Type a command an agent might run, and see what the shell gate does with it."
+    "blurb": "Type a command an agent might run, and see how a simplified copy of the shell gate’s rules judges it."
   },
   "sampler": {
     "tab": "Sampler",
@@ -17,7 +17,7 @@
   "tokens": {
     "tab": "Tokens",
     "title": "See the tokens",
-    "blurb": "Type anything and watch it cut into the pieces a model actually reads."
+    "blurb": "Type anything and watch an illustrative tokenizer cut it into pieces."
   },
   "context": {
     "tab": "Context",

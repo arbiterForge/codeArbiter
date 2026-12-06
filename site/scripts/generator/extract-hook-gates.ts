@@ -174,6 +174,9 @@ const VARIABLE_TAG_LOOKBACK_LINES = 120;
 /** Per-line facts the tag resolver needs, computed once per file. */
 interface PyLines {
   text: string[];
+  /** Each line with its strings and comments blanked, so a word inside a string, such as
+   * `print("as tag")`, is never read as code. */
+  code: string[];
   /** Where each line starts a logical line of code: not blank, not a comment,
    * and not a continuation inside brackets, inside a string or after a
    * trailing backslash. Only these lines carry Python's block structure. */
@@ -185,6 +188,7 @@ function pyLines(content: string, codeMask: boolean[]): PyLines {
   const text = content.split("\n");
   const logical = new Array<boolean>(text.length).fill(false);
   const indent = new Array<number>(text.length).fill(0);
+  const code = new Array<string>(text.length).fill("");
   let depth = 0;
   let continued = false;
   let offset = 0;
@@ -192,6 +196,7 @@ function pyLines(content: string, codeMask: boolean[]): PyLines {
     const line = text[ln];
     const lead = /^\s*/.exec(line)![0].length;
     indent[ln] = lead;
+    code[ln] = [...line].map((ch, i) => (codeMask[offset + i] ? ch : " ")).join("");
     // computeCodeMask marks comments and strings false, so a comment line or a
     // line that opens inside a multi-line string is not logical.
     logical[ln] = lead < line.length && depth === 0 && !continued && codeMask[offset + lead] === true;
@@ -206,7 +211,7 @@ function pyLines(content: string, codeMask: boolean[]): PyLines {
     continued = lastCode === "\\";
     offset += line.length + 1;
   }
-  return { text, logical, indent };
+  return { text, code, logical, indent };
 }
 
 const DEF_OR_CLASS_RE = /^\s*(?:(?:async\s+)?def|class)\s/;
@@ -281,7 +286,8 @@ function resolveVariableTag(lines: PyLines, ident: string, callLine: number): st
       nested = ind;
       continue;
     }
-    if (bindsName(lines.text[ln], ident)) nearest = lines.text[ln];
+    // Bindings are read from code only; the literal value is read from the line as written.
+    if (bindsName(lines.code[ln], ident)) nearest = lines.text[ln];
   }
   if (nearest === null) return null;
   const m = new RegExp(

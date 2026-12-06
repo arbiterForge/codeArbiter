@@ -68,6 +68,18 @@
   }
 }
 
+/* A compact scene (a route of a few stops a row, ~830 units wide) keeps its wide drawing down
+ * to a prose column; its labels stay above 11px until the tall drawing takes over. */
+@container ca-scene (38rem <= width < 60rem) {
+  .ca-scene--compact .ca-scene__svg--wide {
+    display: block;
+  }
+
+  .ca-scene--compact .ca-scene__svg--tall {
+    display: none;
+  }
+}
+
 /* Drawing */
 .ca-scene__gridline {
   stroke: rgb(122 183 255 / 7%);
@@ -678,3 +690,46 @@
     background: Highlight;
   }
 }
+
+/* A concept page's opening scene (ConceptScene.astro): a short header above the stage. */
+.ca-concept-scene {
+  margin-block: var(--ca-space-6) var(--ca-space-7);
+}
+
+.ca-concept-scene__kicker {
+  margin: 0;
+  color: var(--ca-info);
+  font: 700 var(--ca-text-xs) var(--ca-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ca-concept-scene__title {
+  margin-block: var(--ca-space-2) var(--ca-space-2);
+  font-size: var(--ca-text-xl);
+  line-height: 1.3;
+}
+
+.ca-concept-scene__summary {
+  margin-block: 0 var(--ca-space-4);
+  color: var(--ca-ink-soft);
+  max-width: 60rem;
+}
+
+.ca-concept-scene__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ca-space-2) var(--ca-space-4);
+  align-items: baseline;
+  margin-block-start: var(--ca-space-3);
+  font-size: var(--ca-text-sm);
+}
+
+.ca-concept-scene__more span {
+  color: var(--ca-ink-muted);
+}
+
+/* A test that fails first, as it should: red like a refusal, in the token, edge and ring. */
+.ca-scene__token[data-verdict="fail"] { --token: var(--scene-danger); }
+.ca-scene[data-verdict="fail"] { --edge: var(--scene-danger); }
+.ca-scene__node[data-verdict="fail"] { --ring: var(--scene-danger); --tone: var(--scene-danger); }

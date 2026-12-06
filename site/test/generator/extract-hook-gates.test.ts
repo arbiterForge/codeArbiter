@@ -165,6 +165,11 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
     "        pass",
     `    block(tag, "a nearer loop rebinds the name.")`,
     "",
+    "def quoted():",
+    `    tag = "H-15"`,
+    `    print("as tag")  # as tag`,
+    `    block(tag, "a quoted word is not a binding.")`,
+    "",
   ];
   writeFileSync(join(dir, "scope.py"), source.join("\n"));
   const { callSites, skipped } = extractHookGates(dir);
@@ -178,6 +183,10 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
 
   it("reads indentation only from logical lines, not from a wrapped expression", () => {
     expect(message("H-06")).toEqual(["resolved across a wrapped expression."]);
+  });
+
+  it("reads bindings from code, not from strings or comments", () => {
+    expect(message("H-15")).toEqual(["a quoted word is not a binding."]);
   });
 
   it("ignores an assignment inside a nested helper and a name a nearer loop rebinds", () => {

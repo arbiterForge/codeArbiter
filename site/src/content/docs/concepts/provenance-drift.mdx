@@ -11,6 +11,7 @@ journey:
 ---
 
 import ContextExplorer from '../../../components/ContextExplorer.astro';
+import ConceptScene from '../../../components/ConceptScene.astro';
 
 export const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -30,6 +31,8 @@ blocks a commit. The rest of this page describes the Markdown-format provenance 
 This is not a promise that every sentence has a provenance record. The mechanism covers the
 entries actually recorded under `.codearbiter/.provenance/`, and routine drift alarms consider
 only entries whose `drift_trigger` is explicitly `true`.
+
+<ConceptScene scenario="tour-memory" />
 
 ## Follow one claim back to its source
 

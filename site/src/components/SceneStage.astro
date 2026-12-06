@@ -29,7 +29,7 @@ const toneOf = (verdict?: string) => (verdict === 'block' ? 'danger' : verdict =
 ---
 
 <figure
-  class="ca-scene not-content"
+  class:list={['ca-scene', 'not-content', { 'ca-scene--compact': scene.size.wide.w <= 900 }]}
   id={id}
   data-scene={scene.id}
   data-autoplay={autoplay ? 'true' : undefined}

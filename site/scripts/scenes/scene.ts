@@ -12,8 +12,9 @@
 export type FrameShape = "circle" | "square" | "shield" | "hex" | "chevron" | "doc" | "rect" | "diamond" | "dashed";
 /** Colour meanings from the machine key: gold decides, blue predicts, red refuses, green passes. */
 export type Tone = "brand" | "signal" | "danger" | "positive" | "record" | "steel";
-/** What happens at a step's focus: work moves, a gate refuses, a gate allows, a person decides, a record is written. */
-export type Verdict = "run" | "block" | "pass" | "decide" | "record";
+/** What happens at a step's focus: work moves, a gate refuses, a test fails as it should first,
+ * a gate allows, a person decides, a record is written. */
+export type Verdict = "run" | "block" | "fail" | "pass" | "decide" | "record";
 export type Layout = "wide" | "tall";
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -108,6 +109,19 @@ export function noteColumns(width: number): number {
 
 export function noteHeight(lines: number, kind: SceneNote["kind"] = "terminal"): number {
   return kind === "annotation" ? lines * METRICS.annotation.line + 4 : lines * METRICS.note.line + METRICS.note.padY * 2;
+}
+
+/** A node label wrapped on words into at most two lines that fit its box, or null if it cannot. */
+export function labelLines(label: string, width: number, layout: Layout): string[] | null {
+  const metric = layout === "wide" ? METRICS.label : METRICS.labelTall;
+  const budget = Math.floor((width - METRICS.textInset - 8) / metric.char);
+  const lines: string[] = [];
+  for (const word of label.split(" ")) {
+    const last = lines.at(-1);
+    if (last !== undefined && `${last} ${word}`.length <= budget) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  return lines.length <= 2 && lines.every((line) => line.length <= budget) ? lines : null;
 }
 
 /**
@@ -231,8 +245,9 @@ export function validateScene(scene: Scene): string[] {
     for (const layout of LAYOUTS) {
       const box = node.at[layout];
       if (!inside(box, scene.size[layout])) findings.push(`node ${node.id} leaves the ${layout} composition`);
-      const metric = layout === "wide" ? METRICS.label : METRICS.labelTall;
-      if (node.label.length * metric.char > box.w - METRICS.textInset - 8) findings.push(`node ${node.id} label does not fit its ${layout} box`);
+      const lines = labelLines(node.label, box.w, layout);
+      if (!lines) findings.push(`node ${node.id} label does not fit its ${layout} box`);
+      else if (layout === "wide" && lines.length > 1 && node.sub) findings.push(`node ${node.id} label wraps, leaving no room for its sub-label`);
     }
     if (node.sub && node.sub.length * METRICS.sub.char > node.at.wide.w - METRICS.textInset - 8) findings.push(`node ${node.id} sub-label does not fit its wide box`);
   }
