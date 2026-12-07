@@ -226,19 +226,34 @@ client-navigation reattachment, no JavaScript, keyboard, print and non-root path
 output. Card labels and estimates are guidance, not release or compatibility claims.
 
 
-## Readable tables in guides
+## Readable tables
 
-Simple Markdown/MDX guide tables are enhanced at build time by `rehype-table-shell.ts`.
-Their presentation lives in `src/styles/guide-tables.css`, registered with the site styles.
-On content columns up to 40rem, each row stacks its labelled fields so the complete instruction
-and every host entry are visible without lateral scrolling. The original cell nodes exist once.
-Column headers retain native associations and explicit table roles; additional visible labels are
-hidden from assistive technology and search indexing. No JavaScript or saved preference is needed.
+Simple Markdown/MDX tables on docs pages are enhanced at build time by `rehype-table-shell.ts`.
+Their presentation lives in `src/styles/readable-tables.css`, registered with the site styles.
+A table is simple when it has one header row with a name for every column, and no spans, nested
+tables or authored header associations. Only the corner may be blank: in a two-way table the
+first column names each row, so its cells stand alone without a repeated label.
 
-Keep the existing scroll presentation for Academy, reference, complex headers, spans, nested tables
-and authored header associations. Do not flatten those relationships by guessing at labels.
-Desktop guide tables retain columns when space permits. Code/path values in stacked rows wrap
-without changing their copied text. Do not shrink fonts, clip values or omit a host to make them fit.
+Each simple table stacks below its own width, the width at which its columns stop fitting. The
+build estimates it from the text a cell cannot break and gives a column of sentences room for a
+few words a line. Every simple table stacks at 30rem and below, so a phone in portrait reads rows. The
+estimate reaches the stylesheet as `--ca-stack-below`, in rem, and the shell's font size turns
+the container query's 40em into that width. So a table of short names keeps its columns on a
+laptop, and a table of long identifiers stacks before it would scroll. A long identifier, path or
+URL in a cell may wrap after a separator (`_`, `/`, `|`, `=` or `-`) through `<wbr>`, which adds
+no character: copied text, search and screen readers are unchanged.
+
+A stacked row puts each label above its value on a phone, and beside it from 30rem, where the
+row reads as a definition list. The original cell nodes exist once. Column headers retain native
+associations and explicit table roles; the repeated labels are hidden from assistive technology
+and search indexing. Column headers and the repeated labels are signal blue, because they label
+and gold does not. No JavaScript or saved preference is needed.
+
+Keep the scroll presentation for complex headers, spans, nested tables and authored header
+associations; do not flatten those relationships by guessing at labels. Academy pages keep it
+too, because they render from the Academy's own source. Code/path values in stacked rows wrap
+without changing their copied text. Do not shrink fonts, clip values or omit a host to make them
+fit.
 
 Page-level overflow checks cannot establish cell readability. Test each rendered text range against
 its cell and viewport, compare desktop/mobile content, and inspect all table rows. Verify retained

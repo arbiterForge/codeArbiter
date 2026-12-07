@@ -281,8 +281,9 @@ header.header {
   vertical-align: top;
 }
 
+/* A column header is a label: signal blue informs, and gold stays for decisions and gates. */
 .sl-markdown-content th {
-  color: var(--ca-brand-bright);
+  color: var(--ca-info);
   background: rgb(17 24 33 / 94%);
   font: 700 0.68rem/1.35 var(--ca-font-mono);
   letter-spacing: 0.09em;
@@ -298,7 +299,7 @@ header.header {
 }
 
 .sl-markdown-content tbody tr:hover {
-  background: rgb(240 185 47 / 4.5%);
+  background: color-mix(in srgb, var(--ca-info) 5%, transparent);
 }
 
 .sl-markdown-content tr:last-child > :is(th, td) {

@@ -1,7 +1,18 @@
-/* Simple authored-guide tables read top-to-bottom on narrow content columns.
- * Column headers remain in the accessibility tree; generated mobile labels are
- * aria-hidden. Original cell content exists only once and is never truncated. */
-.ca-table-shell--stackable { container-type: inline-size; }
+/* Simple docs tables read top-to-bottom where their columns would not fit. Column headers
+ * remain in the accessibility tree; generated labels are aria-hidden. Original cell content
+ * exists only once and is never truncated.
+ *
+ * Each simple table stacks at and below its own width, which the build estimates and passes in
+ * as --ca-stack-below, in rem (scripts/rehype-table-shell.ts). A container query measures em
+ * against the container's own font size, so this font size moves the 40em query to that width.
+ * Nothing in the shell sizes with em: the table sets its own type. A browser that resolved the em
+ * against the root instead would stack every simple table at 40rem, the earlier behavior. */
+.ca-table-shell--stackable {
+  container-type: inline-size;
+  font-size: calc(var(--ca-stack-below, 40) * 1rem / 40);
+}
+/* Above its width a simple table fills the column, with no fixed minimum to scroll past. */
+.sl-markdown-content .ca-table-shell--stackable table { min-width: 0; }
 .ca-table-cell-label { display: none; }
 .ca-table-cell-value { margin: 0; }
 
@@ -13,7 +24,7 @@
   overflow-wrap: anywhere;
 }
 
-@container (max-width: 40rem) {
+@container (max-width: 40em) {
   .ca-table-shell--stackable table {
     display: block;
     min-inline-size: 0;
@@ -44,10 +55,11 @@
   }
   .ca-table-shell--stackable td:first-child { padding-block-start: var(--ca-space-5); }
   .ca-table-shell--stackable td:last-child { padding-block-end: var(--ca-space-5); }
+  /* A column label informs, so it takes signal blue like the column header it repeats. */
   .ca-table-shell--stackable .ca-table-cell-label {
     display: block;
     margin: 0 0 var(--ca-space-1);
-    color: var(--ca-brand-bright);
+    color: var(--ca-info);
     font: 700 var(--ca-text-xs)/1.5 var(--ca-font-mono);
     letter-spacing: .06em;
   }
@@ -61,6 +73,25 @@
     overflow-wrap: anywhere;
   }
 }
+/* On a column wide enough for both, a stacked row reads as a definition list: each label beside
+ * its value, so a long table stays scannable on a tablet or a desktop. A phone keeps the label
+ * above the value. A row's name with no label spans the row. */
+@container (max-width: 40em) and (min-width: 30rem) {
+  /* Outranks the stacked rule's :is(tbody, tbody tr, td), whose specificity is that of tbody tr. */
+  .ca-table-shell--stackable tbody tr td {
+    display: grid;
+    grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+    column-gap: var(--ca-space-4);
+    align-items: baseline;
+    /* The content flow's 1rem between siblings would double the gap between pairs. */
+    margin-block-start: 0;
+    padding-block: var(--ca-space-2);
+  }
+  .ca-table-shell--stackable tbody tr td:first-child { padding-block-start: var(--ca-space-4); }
+  .ca-table-shell--stackable tbody tr td:last-child { padding-block-end: var(--ca-space-4); }
+  .ca-table-shell--stackable .ca-table-cell-label { margin: 0; }
+  .ca-table-shell--stackable .ca-table-cell-value:only-child { grid-column: 1 / -1; }
+}
 @media (forced-colors: active) {
   .ca-table-shell--stackable {
     /* The base table rules color first-column cells through --ca-ink. Pair
@@ -72,6 +103,7 @@
     --ca-ink-soft: CanvasText;
     --ca-ink-muted: CanvasText;
     --ca-brand-bright: CanvasText;
+    --ca-info: CanvasText;
     --ca-line: CanvasText;
     --ca-line-strong: CanvasText;
     border-color: CanvasText;

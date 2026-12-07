@@ -223,7 +223,7 @@ export default defineConfig({
         "./src/styles/glossary-terms.css",
         "./src/styles/learning-path.css",
         "./src/styles/theme.css",
-        "./src/styles/guide-tables.css",
+        "./src/styles/readable-tables.css",
         "./src/styles/callouts.css",
         "./src/styles/landing.css",
         "./src/styles/academy.css",
