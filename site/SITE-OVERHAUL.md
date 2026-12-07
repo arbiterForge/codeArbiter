@@ -169,13 +169,15 @@ One pull request per theme, each independently reviewable and revertible.
 - Headings, links, code, tables, buttons, summaries and evidence boxes never gain a term link,
   and the page that explains a term in full does not link it.
 - The card follows WCAG 1.4.13: the pointer can move onto it, Escape closes it without moving
-  focus, and it stays until the pointer or focus leaves.
+  focus, and it stays while either trigger holds it, the pointer on the term or the card, or
+  keyboard focus on the term.
 - The previews put the glossary in front of every teaching page, so its entries were checked
   against the plugin source (3.8.9) first. Eleven are corrected (advisory, the arbiter flag,
   CONFIRM-NN, decision log, gate, hook, lane, marker, orchestrator, override and tribunal), and the
   page now says how each host spells a command. For example, a gate is a phase exit condition and
   the hooks' numbered gates are its mechanical kind, while a reminder refuses nothing; hooks run on
-  Claude Code, Codex and Pi, and git runs its own; lanes fall into the six families of
+  Claude Code, Codex and Pi, and codeArbiter's pre-commit and pre-push backstop runs in git;
+  lanes fall into the six families of
   `command-routes.json`; and a tribunal convenes thirteen lenses. No entry calls a log permanent
   or a guard complete.
 

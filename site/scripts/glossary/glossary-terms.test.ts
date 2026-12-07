@@ -180,6 +180,11 @@ describe("linking first mentions", () => {
     linkGlossaryTerms(root(emphasis), "guides/x", terms);
     expect(termLinks(emphasis).map(textOf)).toEqual(["hook"]);
     expect(termLinks(emphasis.children![2])).toHaveLength(0);
+    // An inline code span that MDX keeps as JSX carries its words too.
+    const jsxCode: Node = { type: "mdxJsxTextElement", name: "code", attributes: [], children: [text("git")] };
+    const mdx = el("p", {}, jsxCode, " hooks run first, then any hook.");
+    linkGlossaryTerms(root(mdx), "guides/x", terms);
+    expect(termLinks(mdx).map(textOf)).toEqual(["hook"]);
     const blocks = root(el("p", {}, "Set up git"), el("p", {}, "Hooks run first."));
     linkGlossaryTerms(blocks, "guides/x", terms);
     expect(termLinks(blocks).map(textOf)).toEqual(["Hooks"]);

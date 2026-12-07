@@ -177,7 +177,9 @@ export function linkGlossaryTerms(tree: HastNode, page: string, terms: GlossaryT
           continue;
         }
       } else {
-        const inline = child.type === "element" && INLINE_TAGS.has(child.tagName ?? "");
+        // HTML that MDX keeps as JSX counts the same as the element it names.
+        const name = child.type === "element" ? child.tagName : child.type === "mdxJsxTextElement" ? child.name : undefined;
+        const inline = INLINE_TAGS.has(name ?? "");
         if (!skipped(child)) walk(child, inline ? before : "");
         before = inline ? keep(before + textOf(child)) : "";
       }

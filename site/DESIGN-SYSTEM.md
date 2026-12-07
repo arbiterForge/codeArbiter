@@ -493,7 +493,8 @@ term a link to its glossary entry (`scripts/glossary/rehype-glossary-terms.ts`),
   with `code` kept as code. It opens 280 ms after a mouse rests on the term, or at once on keyboard
   focus, below the term or above it when there is no room.
 - **Content on hover or focus (WCAG 1.4.13).** The pointer can move onto the card, Escape closes
-  it without moving focus, and it stays until the pointer or focus leaves. The card is
+  it without moving focus, and it stays while either trigger holds it: the pointer on the term
+  or the card, or keyboard focus on the term. The card is
   `aria-hidden`; a screen reader hears the definition as the link's description instead, whether
   or not the card is shown. Touch, print and no-JavaScript readers get the link to the glossary
   entry, which is the complete path.
