@@ -59,7 +59,7 @@ pi install git:github.com/arbiterForge/codeArbiter@ca-pi-v<version>
 Replace `<version>` with only the numeric suffix from the chosen tag. For example, the tag
 `ca-pi-v%%fact=release.ca-pi%%` maps to `@ca-pi-v%%fact=release.ca-pi%%`; keep the full tag in the source. `pi list` and
 `pi config` let you verify the installed source before trusting it. See
-[Trust and Security](#trust-and-security) below.
+[Trust and security](#trust-and-security) below.
 
 ## 2. Grant project trust
 

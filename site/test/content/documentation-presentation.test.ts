@@ -207,11 +207,11 @@ describe("documentation presentation regressions", () => {
     expect(uninstall).toContain("deliberately leaves the shared shims");
     expect(uninstall).toContain("git rev-parse --git-common-dir");
     expect(uninstall).toContain("git config --get core.hooksPath");
-    expect(uninstall.indexOf("### 1. Remove the Claude Code Statusline")).toBeLessThan(
-      uninstall.indexOf("### 3. Uninstall the Host Packages"),
+    expect(uninstall.indexOf("### 1. Remove the Claude Code statusline")).toBeLessThan(
+      uninstall.indexOf("### 3. Uninstall the host packages"),
     );
-    expect(uninstall.indexOf("### 2. Remove Each Host's Git-Backstop Registration")).toBeLessThan(
-      uninstall.indexOf("### 3. Uninstall the Host Packages"),
+    expect(uninstall.indexOf("### 2. Remove each host's Git-backstop registration")).toBeLessThan(
+      uninstall.indexOf("### 3. Uninstall the host packages"),
     );
     expect(sandbox).toContain("/plugin marketplace add arbiterForge/codeArbiter");
   });
@@ -254,13 +254,13 @@ describe("documentation presentation regressions", () => {
     const hooks = readFileSync(join(docsRoot, "hooks.md"), "utf8");
     const smarts = readFileSync(join(docsRoot, "concepts", "smarts.mdx"), "utf8");
 
-    expect(enforcement).toContain("## Diagnose a Block End to End");
+    expect(enforcement).toContain("## Diagnose a block end to end");
     expect(enforcement).toContain("BLOCKED [H-03]");
     expect(enforcement).toContain("explicit file paths");
-    expect(hooks).toContain("## Trace One Live Decision");
+    expect(hooks).toContain("## Trace one live decision");
     expect(hooks).toContain("generated [Hook Gates reference]");
     expect(hooks).toContain("registration surface");
-    expect(smarts).toContain("## Audit a Verdict");
+    expect(smarts).toContain("## Audit a verdict");
     expect(smarts).toContain("non-SMARTS considerations");
     expect(smarts).toContain("confidence");
     expect(smarts).toContain("recorded-intent check");
@@ -268,9 +268,9 @@ describe("documentation presentation regressions", () => {
 
   it("OBL-CONTENT-11 teaches ownership and request flow before host mechanics", () => {
     const overview = readFileSync(join(docsRoot, "overview.md"), "utf8");
-    const ownership = overview.indexOf("## codeArbiter Holds the Gates; You Hold the Decisions");
-    const requestFlow = overview.indexOf("## How a Request Flows");
-    const hostMechanics = overview.indexOf("## One Core, Three Host Adapters");
+    const ownership = overview.indexOf("## codeArbiter holds the gates; you hold the decisions");
+    const requestFlow = overview.indexOf("## How a request flows");
+    const hostMechanics = overview.indexOf("## One core, three host adapters");
 
     expect(ownership).toBeGreaterThan(-1);
     expect(requestFlow).toBeGreaterThan(ownership);
@@ -293,7 +293,7 @@ describe("documentation presentation regressions", () => {
         ],
       ],
       [
-        "Trust and Data",
+        "Trust and data",
         ["Can a determined session bypass a hook?", "What data leaves my machine?"],
       ],
       [
@@ -304,7 +304,7 @@ describe("documentation presentation regressions", () => {
         ],
       ],
       [
-        "Gates and Lifecycle",
+        "Gates and lifecycle",
         [
           "What happens if I uninstall mid-feature?",
           "What if the gates are wrong for my project?",

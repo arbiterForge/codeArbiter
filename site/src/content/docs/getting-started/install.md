@@ -136,4 +136,4 @@ claude plugin uninstall ca
 Codex.) `.codearbiter/` in every repository is untouched by either uninstall or reinstall: only the
 plugin payload moves. `/ca:doctor` reports the currently cached version so you can confirm the update
 actually landed; see its [remediation ladder](/reference/commands/doctor/) if it still looks stale.
-Pi updates differently. See [Uninstall, Upgrade, and Version Pinning](/getting-started/pi/#uninstall-upgrade-and-version-pinning).
+Pi updates differently. See [Uninstall, upgrade, and version pinning](/getting-started/pi/#uninstall-upgrade-and-version-pinning).

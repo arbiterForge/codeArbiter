@@ -65,7 +65,7 @@ describe("human-operable product window", () => {
 
   it("introduces setup before statusline customization", () => {
     const guide = read("src/content/docs/guides/the-statusline.md");
-    expect(guide.indexOf("## Wire It In")).toBeLessThan(guide.indexOf("## Choose a Color Theme"));
+    expect(guide.indexOf("## Wire it in")).toBeLessThan(guide.indexOf("## Choose a color theme"));
   });
 
   it("covers the real typed diagnostic codes without binary or authority bypasses", () => {

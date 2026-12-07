@@ -59,7 +59,7 @@ describe('dependency adoption and one-time inspection guidance', () => {
   it('connects investigation, return, reference and delivery without losing existing anchors', () => {
     expect(read('src/content/docs/guides/investigate-and-fix.mdx')).toContain('/guides/adding-a-dependency/#one-time-inspection-nothing-adopted');
     expect(read('src/content/docs/guides/return-to-a-project.md')).toContain('/guides/adding-a-dependency/');
-    for (const heading of ['Run the Command', 'What the Reviewer Checks', "The Repository's License Policy", 'The CVE Gate', 'After Clearance', 'When the Review Fails', 'When Not to Use This Command', 'Related']) expect(guide).toContain(`## ${heading}`);
+    for (const heading of ['Run the command', 'What the reviewer checks', "The repository's license policy", 'The CVE gate', 'After clearance', 'When the review fails', 'When not to use this command', 'Related']) expect(guide).toContain(`## ${heading}`);
     expect(guide).toContain('/guides/review-and-ship/');
     expect(curated).toContain('/guides/adding-a-dependency/');
   });
