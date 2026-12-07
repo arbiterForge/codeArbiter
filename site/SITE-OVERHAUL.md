@@ -188,11 +188,18 @@ One pull request per theme, each independently reviewable and revertible.
   capstone. Each station links to its stage below.
 - The route is drawn as a lane in the machine's symbols: a stage is a stop in the lane's chevron
   frame, and a proof is the diamond, the frame of a decision that is yours, in gold, the only gold
-  on the route. A signal-blue bar under each stage shows its time against the longest stage.
-- The map and the stages render from one file, `src/data/learning-path.ts`, so the counts and
-  times cannot drift from the modules. A test checks that every module link resolves, that the
-  times add up to the page's stated total, that the map follows the page's stage headings, and
-  that the capstone's task count matches its list.
+  on the route. A signal-blue bar under each stage shows its time against the longest stage,
+  solid to its least time and fainter to its most where its pages give a range. Labels on the
+  page, such as the route's title and the stage targets, are blue, not gold.
+- The map and the stages render from one file, `src/data/learning-path.ts`, and each module's
+  time is the one its own page states in `journey.time`, a range where the page gives one. A
+  lookup (a reference page, a section of a page read earlier, or a symptom-driven page) has no
+  time. A test checks that every module link resolves, that each module's time matches its page,
+  that the times add up to the page's stated total, that the map follows the page's stage
+  headings, and that the capstone's task count matches its list and its closing sentence.
+- The scroll-driven drawing uses longhand animation properties: a minifier folds an `animation`
+  shorthand and `animation-timeline` into one shorthand that browsers reject. A browser test checks
+  the built stylesheet animates when motion is allowed.
 - The plan's first wording kept progress in the reader's browser. The page's own contract says the
   docs site does not store completion state, and a test holds both this page and the Academy
   overview to it, so S6 stores nothing. Tracked practice stays in Arbiter Academy.
