@@ -174,6 +174,15 @@ describe("linking first mentions", () => {
     // The first "hook" follows `git`, so only the second one links.
     expect(paragraph.children!.map(textOf)).toEqual(["git", " hook runs first, then any ", "hook", "."]);
     expect(termLinks(paragraph)).toEqual([paragraph.children![2]]);
+
+    // The same holds when the mention sits inside emphasis, but not across separate blocks.
+    const emphasis = el("p", {}, el("code", {}, "git"), " ", el("em", {}, "hooks"), " run first, then any hook.");
+    linkGlossaryTerms(root(emphasis), "guides/x", terms);
+    expect(termLinks(emphasis).map(textOf)).toEqual(["hook"]);
+    expect(termLinks(emphasis.children![2])).toHaveLength(0);
+    const blocks = root(el("p", {}, "Set up git"), el("p", {}, "Hooks run first."));
+    linkGlossaryTerms(blocks, "guides/x", terms);
+    expect(termLinks(blocks).map(textOf)).toEqual(["Hooks"]);
   });
 
   it("matches a capitalised spelling only as written, and skips a mention the words before it rule out", () => {

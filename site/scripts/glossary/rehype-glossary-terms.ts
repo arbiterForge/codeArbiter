@@ -94,6 +94,12 @@ function termLink(term: GlossaryTerm, text: string): HastNode {
   };
 }
 
+/** How many characters before a mention a `notAfter` rule reads. */
+const CONTEXT_CHARS = 40;
+
+/** Phrasing elements: the words before a mention carry into them. */
+const INLINE_TAGS = new Set(["a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "del", "dfn", "em", "i", "ins", "kbd", "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup", "time", "u", "var"]);
+
 /** A node's text, as a reader sees it. */
 function textOf(node: HastNode): string {
   return node.type === "text" ? node.value ?? "" : (node.children ?? []).map(textOf).join("");
@@ -140,7 +146,7 @@ export function linkGlossaryTerms(tree: HastNode, page: string, terms: GlossaryT
       if (!found || linked.has(found.term.slug)) continue;
       // A form written with a capital (ADR, SMARTS, Feature Forge) must match as written.
       if (/[A-Z]/.test(found.form) && match[0] !== found.form) continue;
-      if (found.term.notAfter?.test((before + value.slice(0, match.index)).slice(-40))) continue;
+      if (found.term.notAfter?.test((before + value.slice(0, match.index)).slice(-CONTEXT_CHARS))) continue;
       linked.add(found.term.slug);
       order.push(found.term.slug);
       if (match.index > cursor) out.push({ type: "text", value: value.slice(cursor, match.index) });
@@ -153,23 +159,27 @@ export function linkGlossaryTerms(tree: HastNode, page: string, terms: GlossaryT
     return out;
   };
 
-  const walk = (node: HastNode) => {
+  // The words before a mention, kept to the window a rule reads, flow into inline elements such as
+  // emphasis, so `git` followed by *hooks* is ruled out, but not from one block into the next.
+  const keep = (text: string) => text.slice(-CONTEXT_CHARS);
+  const walk = (node: HastNode, context = "") => {
     if (!node.children || linked.size === eligible.length) return;
     const next: HastNode[] = [];
     let changed = false;
-    let before = "";
+    let before = context;
     for (const child of node.children) {
       if (child.type === "text" && child.value) {
         const pieces = splitText(child.value, before);
-        before += child.value;
+        before = keep(before + child.value);
         if (pieces) {
           next.push(...pieces);
           changed = true;
           continue;
         }
       } else {
-        if (!skipped(child)) walk(child);
-        before += textOf(child);
+        const inline = child.type === "element" && INLINE_TAGS.has(child.tagName ?? "");
+        if (!skipped(child)) walk(child, inline ? before : "");
+        before = inline ? keep(before + textOf(child)) : "";
       }
       next.push(child);
     }

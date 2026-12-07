@@ -369,8 +369,8 @@ function stringStartsAt(content: string, idx: number): boolean {
 
 /**
  * Mark the code of the string literal at `idx`, if it is an f-string: each replacement field's
- * expression (see {@link markField}). `{{` is a literal brace. In a raw f-string a backslash
- * escapes nothing, so a field after one is still found. Returns the literal's end.
+ * expression (see {@link markField}). `{{` is a literal brace, and no backslash escapes one, so a
+ * field after `\{` is still found. Returns the literal's end.
  */
 function markFStringFields(content: string, idx: number, mask: boolean[]): number {
   const start = matchStringStart(content, idx)!;
@@ -383,7 +383,10 @@ function markFStringFields(content: string, idx: number, mask: boolean[]): numbe
   while (i < bodyEnd) {
     const ch = content[i];
     if (ch === "\\" && !raw) {
-      i += 2;
+      // A backslash escapes the next character but never a brace: `\{` still opens a field, as
+      // Python reads it. A named escape such as `\N{BULLET}` is read as a field too, which is
+      // harmless, since a name holds no walrus.
+      i += content[i + 1] === "{" ? 1 : 2;
       continue;
     }
     if (ch !== "{") {

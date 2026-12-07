@@ -136,7 +136,9 @@ One pull request per theme, each independently reviewable and revertible.
   and the reading path without JavaScript or in print) says what the drawing shows.
 - The JIT page plays `tour-read-pointer`: the read hook, its four kinds of record, the pointer
   budget, what silence means and why advice is not permission, from `pre-read.py` and
-  `_readinjectlib.py`. The provenance page still shows why memory lives in the repository
+  `_readinjectlib.py`. Its hook step plays no read animation: the 3D machine routes a read
+  straight down the read arm with no stop at the hook bus, so the animation would show the read
+  skipping the hook the step describes. A hook-bus stop for reads is a later machine change. The provenance page still shows why memory lives in the repository
   (`tour-memory`), and one sentence above that scene says how it ties to the page. A drift
   scenario can be built from existing parts (record, working tree, status lane, receipts), but it
   waits for the records audit: the page follows the Markdown record format, while new projects
