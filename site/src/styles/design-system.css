@@ -342,10 +342,12 @@ details.ca-source pre {
   color: var(--ca-ink);
 }
 
+/* A kicker labels what follows. Labels inform, so they take signal blue; gold stays for decisions,
+ * gates and primary actions (DESIGN-SYSTEM.md, principle 5). */
 .ca-eyebrow,
 .ca-kicker {
   margin: 0;
-  color: var(--ca-brand);
+  color: var(--ca-info);
   font-family: var(--ca-font-mono);
   font-size: var(--ca-text-xs);
   font-weight: 700;

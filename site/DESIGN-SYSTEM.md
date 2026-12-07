@@ -15,7 +15,8 @@ into a custom layout.
 4. **Local-first delivery.** Fonts and production assets ship with the static build. The site makes
    no runtime request to a font or analytics service.
 5. **Bold, legible confidence.** The site shows the machine working rather than describing it.
-   Gold identifies decisions, gates, and primary actions; it is not a general highlight color. The
+   Gold identifies decisions, gates, and primary actions; it is not a general highlight color, so
+   section labels (kickers and eyebrows) are signal blue. The
    machine's other meanings carry the rest, as the machine's key states them (signal blue is model
    and agent activity, red refuses, green passes, ivory is a record, steel is structure, a dashed
    outline is outside the machine). Motion explains sequence and is removed under
