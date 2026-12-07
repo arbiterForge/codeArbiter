@@ -191,6 +191,11 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
     `    print(rf"\\{(tag := 'H-03')}")`,
     `    block(tag, "a walrus in a raw f-string's field rebinds the name.")`,
     "",
+    "def escaped_brace():",
+    `    tag = "H-19"`,
+    `    print(f"\\{(tag := 'H-20')}")`,
+    `    block(tag, "a backslash before a field's brace does not escape it.")`,
+    "",
     "def wrapped_walrus(items):",
     `    tag = "H-05"`,
     "    total = sum(",
@@ -204,6 +209,14 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
     `        f"{(tag := 'H-09')}"`,
     "    )",
     `    block(tag, "a walrus in a field on a continuation line rebinds the name.")`,
+    "",
+    "def nested_wrapped():",
+    `    tag = "H-14"`,
+    "    def helper(items):",
+    "        return sum(",
+    "            (tag := item) for item in items",
+    "        )",
+    `    block(tag, "a walrus inside a nested helper binds only there.")`,
     "",
     "def wide():",
     `    tag = "H-16"`,
@@ -229,6 +242,7 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
     expect(message("H-15")).toEqual(["a quoted word is not a binding."]);
     expect(message("H-12")).toEqual(["walrus text in a string, a comment or a field's nested string binds nothing."]);
     expect(message("H-01")).toEqual(["a format spec and escaped braces bind nothing."]);
+    expect(message("H-14")).toEqual(["a walrus inside a nested helper binds only there."]);
     expect(message("H-16")).toEqual(["a wide character keeps the mask aligned."]);
   });
 
@@ -240,6 +254,7 @@ describe("extractHookGates — a variable tag resolves only in the call's own fu
       lineOfText("a nearer loop rebinds"),
       lineOfText("a walrus in an f-string"),
       lineOfText("a walrus in a raw f-string's field"),
+      lineOfText("a backslash before a field's brace"),
       lineOfText("a walrus on a continuation line rebinds"),
       lineOfText("a walrus in a field on a continuation line"),
     ]);

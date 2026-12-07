@@ -664,7 +664,6 @@
       },
       {
         "at": "hook-bus",
-        "fx": "call:read;allow;;src/auth/session.ts",
         "title": "The read hook runs first",
         "text": "On Claude Code the read fires a PreToolUse event, and codeArbiter’s `pre-read.py` runs before the file is opened. It never blocks a read."
       },
@@ -675,7 +674,7 @@
       },
       {
         "at": "receipts",
-        "title": "Context claims come last",
+        "title": "Context records come last",
         "text": "Last come the provenance records that Markdown context keeps, for any that cite the file. A legacy claim joins only while its recorded source is unchanged. A current record’s freshness is not checked here, so its pointer says it is unverified and names `context-check`."
       },
       {

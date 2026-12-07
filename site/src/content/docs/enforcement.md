@@ -51,7 +51,7 @@ verdict to its gate id, host registration, source call site, remediation, and du
 codeArbiter is dormant until a repository opts in. Every enforcement hook calls `arbiter_active()`, which is true only when `.codearbiter/CONTEXT.md` carries `arbiter: enabled` in a properly closed leading YAML frontmatter block. A repo with no such file, or no such line, loads nothing and blocks nothing.
 
 - **Opt-in by file, not by install.** Installing the plugin does not enforce anything. Enforcement begins the moment `CONTEXT.md` declares the repo enabled.
-- **Persona injection.** On an enabled repo, the `SessionStart` hook injects the orchestrator persona. That single file is the only always-loaded context.
+- **Persona injection.** On an enabled repo, codeArbiter adds its safety core and the current mode's persona to the model's context. On Claude Code and Codex the prompt hook does this on a session's first prompt and again after a mode change, and on Claude Code after a compaction too; on Pi it is part of each run's system prompt. The hooks decide the same whichever mode is on.
 - **Malformed frontmatter fails loud.** A frontmatter block that opens (`---` on line 1) but never closes is surfaced as a malformed-state error, not silently treated as disabled. A file with no frontmatter at all is simply dormant.
 
 <figure class="ca-diagram">

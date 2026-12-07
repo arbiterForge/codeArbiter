@@ -91,9 +91,12 @@ function wrapTables(node: HastNode, guide: boolean): void {
 
 /** Astro supplies the source VFile for both Markdown and MDX, including subpath builds. */
 export function rehypeTableShell() {
-  return () => (tree: HastNode, file?: { path?: string }) => {
-    const path = file?.path?.replaceAll('\\', '/') ?? '';
-    const guide = /(?:^|\/)src\/content\/docs\/guides\/[^/]+\.mdx?$/.test(path);
-    wrapTables(tree, guide);
+  // Named, so the configured plugin order can be checked (test/astro-config.test.ts).
+  return function tableShell() {
+    return (tree: HastNode, file?: { path?: string }) => {
+      const path = file?.path?.replaceAll('\\', '/') ?? '';
+      const guide = /(?:^|\/)src\/content\/docs\/guides\/[^/]+\.mdx?$/.test(path);
+      wrapTables(tree, guide);
+    };
   };
 }

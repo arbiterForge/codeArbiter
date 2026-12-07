@@ -10,7 +10,8 @@ journey:
 ---
 
 Short definitions for terms used across these docs. Each entry links to the page that explains
-the concept in full. This page is a lookup, not a tutorial.
+the concept in full. This page is a lookup, not a tutorial. Commands appear in their Claude Code
+form, `/ca:<name>`; Codex spells them `$ca-<name>` and Pi `/ca-<name>`.
 
 ## ADR
 
@@ -21,7 +22,8 @@ never invented by a routine finding. See [ADRs and the Decision Log](/concepts/a
 ## Advisory
 
 A non-blocking reminder that surfaces right after a write (e.g. a crypto pattern or a CI file
-change) so the blocking gate at commit time is not a surprise. Advisories never stop a tool call.
+change) so the review it names is not a surprise at commit or merge. Advisories never stop a tool
+call.
 See [Enforcement & Security](/enforcement/#advisory-non-blocking-reminders).
 
 ## Agent
@@ -45,7 +47,7 @@ workflow explicitly permits it and isolation is not mandatory. Pi uses hardened 
 
 The `arbiter: enabled` line in `.codearbiter/CONTEXT.md`'s frontmatter: the single activation
 flag that turns on the orchestrator persona and every enforcement hook for a repository. A repo
-without it loads nothing and blocks nothing. See
+without it gets no persona and no enforcement. See
 [The `.codearbiter/` State File Reference](/codearbiter-directory/files/#contextmd).
 
 ## Blocking gate
@@ -77,14 +79,14 @@ command to its owning skill. See the [Commands reference](/reference/#commands).
 ## CONFIRM-NN
 
 The placeholder for an unresolved question only the user can answer, numbered and recorded in
-`.codearbiter/open-questions.md`. It blocks stage promotion until resolved and is never guessed
-at. See [The `.codearbiter/` State File Reference](/codearbiter-directory/files/#open-questionsmd).
+`.codearbiter/open-questions.md`. Work that depends on it waits for your answer, and it is never
+guessed at. See [The `.codearbiter/` State File Reference](/codearbiter-directory/files/#open-questionsmd).
 
 ## Decision log
 
-`.codearbiter/decisions/decision-log.md`, the append-only ledger mirroring every ADR file: one
-entry per recorded decision, never edited after the fact. A superseding decision appends a new
-entry rather than rewriting the old one. See [ADRs and the Decision Log](/concepts/adrs/).
+`.codearbiter/decisions/decision-log.md`, the append-only ledger of recorded decisions: one entry
+per decision. A superseding decision appends a new entry rather than rewriting the old one. See
+[ADRs and the Decision Log](/concepts/adrs/).
 
 ## Feature Forge
 
@@ -94,20 +96,24 @@ maturity labels within it. See [What Is the Feature Forge](/feature-forge/overvi
 
 ## Gate
 
-A phase exit condition (STOP or BLOCK) that a change must clear before it proceeds. Not a
-"checkpoint" and not a "guardrail": those are different mechanisms. See
+A phase exit condition a change must clear before it proceeds: STOP surfaces a decision and waits
+for you, and BLOCK halts until its condition is met. The hooks' numbered gates, such as H-02, are
+the mechanical kind: a hook refuses a tool call. A `REMINDER` line shares the numbers but refuses
+nothing. Not a "checkpoint" and not a "guardrail": those are different mechanisms. See
 [The Gated-Lane Model](/concepts/gated-lanes/).
 
 ## Hook
 
-A Claude Code hook: a script that runs at a tool-call boundary (`PreToolUse`, `PostToolUse`,
-`SessionStart`, …) and can block, remind, or inject context. codeArbiter's hooks are Python,
-stdlib-only, and fail loud. See [Hooks reference](/hooks/).
+A script that runs at a set event. Claude Code, Codex and Pi run codeArbiter's hooks at tool-call
+and session events (`PreToolUse`, `PostToolUse`, `SessionStart`, …), where a hook can block, remind,
+or inject context. codeArbiter also installs `pre-commit` and `pre-push` git hooks as a backstop,
+which git runs at the commit or push itself; it never overwrites another tool's hook there.
+codeArbiter's hooks are Python, stdlib-only, and fail loud. See [Hooks reference](/hooks/).
 
 ## Lane
 
-A sanctioned path through the system, with gates scaled to the work's risk: implementation,
-commit & ship, decisions, or project & meta. Not a "workflow" and not a "track." See
+A sanctioned path through the system, with gates scaled to the work's risk. Lanes fall into six
+families: initialize, change, ship, review, decide and operate. Not a "workflow" and not a "track." See
 [The Gated-Lane Model](/concepts/gated-lanes/).
 
 ## Layer
@@ -119,8 +125,8 @@ discovery; it is not a project maturity stage, skill phase, or enforcement gate.
 ## Marker
 
 A small file under `.codearbiter/.markers/` that records a gate's pass state, for example
-`security-gate-passed`, which a commit-time gate checks for freshness and content coverage
-before allowing a commit through. See
+`security-gate-passed`, which a commit-time gate checks against the exact staged change before
+allowing a commit through. See
 [The `.codearbiter/` State File Reference](/codearbiter-directory/files/#markers).
 
 ## NEEDS-TRIAGE
@@ -131,14 +137,18 @@ acted on in place. It typically lands as a queued item with the selected work ow
 
 ## Orchestrator
 
-The always-on persona injected at `SessionStart` in an [arbiter](#arbiter-enabled-flag)-enabled
-repo. It routes every request to the skill or agent that owns it and holds the gates; it never
-freelances. See [The Persona-Register Split](/concepts/persona-and-context/).
+The persona an [arbiter](#arbiter-enabled-flag)-enabled repo adds to the model's context in
+its default `arbiter` mode: through the prompt hook on Claude Code and Codex, and through each
+run's system prompt on Pi. It routes every request to the skill or agent that owns it and holds
+the gates; it never freelances. `ops` mode narrows its routing for running and watching the
+software, and `dangerous` mode switches it off. The hooks decide the same in every mode. See
+[The Persona-Register Split](/concepts/persona-and-context/).
 
 ## Override
 
 The sanctioned, logged bypass for a gate that allows bypass, invoked as `/ca:override "reason"`.
-It appends one permanent line to `.codearbiter/overrides.log` before the immediate action proceeds.
+It appends one line to the append-only `.codearbiter/overrides.log` before the immediate action
+proceeds.
 H-18 is intentionally non-overridable from the governed session. Never call an override a
 “workaround” or a “skip.” See [Override a Gate Safely](/guides/overriding-a-gate/).
 
@@ -206,6 +216,6 @@ codeArbiter's Claude Code statusline: usage segments in every session, plus a pr
 
 ## Tribunal
 
-The deep, rarely-convened whole-codebase audit (`/ca:tribunal`): eleven specialist lenses over a
+The deep, rarely-convened whole-codebase audit (`/ca:tribunal`): thirteen specialist lenses over a
 resumable on-disk run, filing approved findings as GitHub issues. Never a required gate, and not
 a synonym for the routine [checkpoint](#checkpoint) sweep. See [Checkpoints](/concepts/checkpoints/).

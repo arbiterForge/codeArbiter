@@ -297,8 +297,10 @@ function resolveVariableTag(lines: PyLines, ident: string, callLine: number): st
   let ownerSkipped = false;
   for (let ln = scopeIdx < 0 ? firstIdx : scopeIdx + 1; ln < callIdx; ln++) {
     if (!lines.logical[ln]) {
-      // A continuation line belongs to the logical line above it, and inside an expression only
-      // a walrus can bind, so that is all it is read for.
+      // A continuation line belongs to the logical line above it and is read only for a walrus,
+      // the binding an expression can hold. A statement target that continues onto it, such as a
+      // parenthesized import list or a multi-line `for` target, is not read: no hook has one, and
+      // such a call would take the older literal.
       if (!ownerSkipped && (walrus.test(lines.code[ln]) || walrus.test(lines.fields[ln]))) nearest = lines.text[ln];
       continue;
     }
@@ -367,8 +369,8 @@ function stringStartsAt(content: string, idx: number): boolean {
 
 /**
  * Mark the code of the string literal at `idx`, if it is an f-string: each replacement field's
- * expression (see {@link markField}). `{{` is a literal brace. In a raw f-string a backslash
- * escapes nothing, so a field after one is still found. Returns the literal's end.
+ * expression (see {@link markField}). `{{` is a literal brace, and no backslash escapes one, so a
+ * field after `\{` is still found. Returns the literal's end.
  */
 function markFStringFields(content: string, idx: number, mask: boolean[]): number {
   const start = matchStringStart(content, idx)!;
@@ -381,7 +383,10 @@ function markFStringFields(content: string, idx: number, mask: boolean[]): numbe
   while (i < bodyEnd) {
     const ch = content[i];
     if (ch === "\\" && !raw) {
-      i += 2;
+      // A backslash escapes the next character but never a brace: `\{` still opens a field, as
+      // Python reads it. A named escape such as `\N{BULLET}` is read as a field too, which is
+      // harmless, since a name holds no walrus.
+      i += content[i + 1] === "{" ? 1 : 2;
       continue;
     }
     if (ch !== "{") {
@@ -402,7 +407,7 @@ function markFStringFields(content: string, idx: number, mask: boolean[]): numbe
  * closing `}`. A string nested in the expression is not code, though its own fields are. A `:`
  * or a `!` conversion at the field's own bracket depth ends the expression: what follows is a
  * conversion or format spec, text apart from any field nested in the spec. So `f"{tag:=^10}"`
- * binds nothing, and a walrus counts only in parentheses, as Python requires in a field.
+ * binds nothing, and a walrus counts only inside brackets, as Python requires in a field.
  */
 function markField(content: string, from: number, bodyEnd: number, mask: boolean[]): number {
   let i = from;

@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { rehypeBaseLinks } from "./scripts/rehype-base-links.ts";
 import { rehypeTableShell } from "./scripts/rehype-table-shell.ts";
+import { rehypeGlossaryTerms } from "./scripts/glossary/rehype-glossary-terms.ts";
 import { remarkVersionFacts } from "./scripts/version-facts.ts";
 import { remarkCapturedRun } from "./scripts/capture/render.ts";
 import { buildJourneySidebar } from "./scripts/journey-navigation.ts";
@@ -160,7 +161,10 @@ export default defineConfig({
         remarkVersionFacts(),
         remarkCapturedRun({ capturesDir: fileURLToPath(new URL("./src/assets/captures/", import.meta.url)) }),
       ],
-      rehypePlugins: [rehypeBaseLinks(BASE), rehypeTableShell()],
+      // rehypeGlossaryTerms gives glossary terms their definitions: an author's own glossary
+      // links, and first mentions on teaching pages (scripts/glossary/). It runs first so its
+      // links get the base.
+      rehypePlugins: [rehypeGlossaryTerms(), rehypeBaseLinks(BASE), rehypeTableShell()],
       // Command-line flags must print as typed: smart dashes turned `--no-verify` and
       // `--ff-only` into dashes in prose. VOICE.md already keeps dashes out of sentences,
       // so dash conversion buys nothing here. Quotes and ellipses keep their typography.
@@ -216,6 +220,7 @@ export default defineConfig({
         "./src/styles/design-system.css",
         "./src/styles/scenes.css",
         "./src/styles/explorers.css",
+        "./src/styles/glossary-terms.css",
         "./src/styles/theme.css",
         "./src/styles/guide-tables.css",
         "./src/styles/callouts.css",

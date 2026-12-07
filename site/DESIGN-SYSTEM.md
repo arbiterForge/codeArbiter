@@ -470,3 +470,37 @@ since Chromium otherwise paints a Canvas backplate over it). A jump or a bar tha
 release a filter hides clears the filter first and says so. Verify with
 `test/browser/explorers.spec.ts` (decoder, shared messages, decode time, filters, copy, no-script,
 forced colours, print, axe, phone overflow and desktop overflow) and inspected captures.
+
+## Glossary terms
+
+`SITE-OVERHAUL.md` S5 lets a term in prose carry its glossary definition. The build makes the
+term a link to its glossary entry (`scripts/glossary/rehype-glossary-terms.ts`), and
+`src/scripts/glossary-preview.ts` shows the definition beside it. Styles live in
+`src/styles/glossary-terms.css`.
+
+- **Which terms.** An author's own link to a glossary entry, `[agents](/glossary/#agent)`, on any
+  page; and on a teaching page (concepts, guides, getting started, overview, enforcement, FAQ,
+  product tour) the first mention of a term in prose. `scripts/glossary/glossary-terms.ts` decides,
+  entry by entry, which spellings name a term. A word that pages also use in other senses (an AI
+  agent, a shell command, a release gate, a plan's checkpoints) links only in a phrase that carries
+  the glossary's meaning, or only where an author links it. A new glossary entry without a decision
+  fails the build.
+- **Where never.** Headings, links, code, tables, buttons, summaries, evidence boxes, anything
+  marked `not-content` or `data-no-terms`, and the page that explains the term in full.
+- **How it reads.** A term keeps the sentence's ink colour with a dotted signal-blue underline, so
+  line style as well as colour tells it from an ordinary link; hover and focus make the line
+  solid. The card names the term under a small blue `Glossary` kicker and repeats the definition,
+  with `code` kept as code. It opens 280 ms after a mouse rests on the term, or at once on keyboard
+  focus, below the term or above it when there is no room.
+- **Content on hover or focus (WCAG 1.4.13).** The pointer can move onto the card, Escape closes
+  it without moving focus, and it stays until the pointer or focus leaves. The card is
+  `aria-hidden`; a screen reader hears the definition as the link's description instead, whether
+  or not the card is shown. Touch, print and no-JavaScript readers get the link to the glossary
+  entry, which is the complete path.
+
+Rules: one glossary (`src/content/docs/glossary.md`), so a preview never says what the glossary
+does not; no storage or network use; the card's arrival animates only under
+`prefers-reduced-motion: no-preference`; forced colours draw the card in system colours. Verify
+with `scripts/glossary/glossary-terms.test.ts` and `test/browser/glossary-preview.spec.ts`
+(hover, keyboard focus, Escape, moving onto the card, descriptions, touch, no-script, reduced
+motion, forced colours, print, axe and phone width) and inspected captures.
