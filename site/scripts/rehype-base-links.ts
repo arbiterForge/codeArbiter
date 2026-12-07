@@ -71,7 +71,10 @@ function walk(node: HastNode, base: string): void {
  * Usage: `rehypeBaseLinks("/codeArbiter")` in `markdown.rehypePlugins`.
  */
 export function rehypeBaseLinks(base: string) {
-  return () => (tree: HastNode) => {
-    walk(tree, base);
+  // Named, so the configured plugin order can be checked (test/astro-config.test.ts).
+  return function baseLinks() {
+    return (tree: HastNode) => {
+      walk(tree, base);
+    };
   };
 }

@@ -106,8 +106,9 @@ nothing. Not a "checkpoint" and not a "guardrail": those are different mechanism
 
 A script that runs at a set event. Claude Code, Codex and Pi run codeArbiter's hooks at tool-call
 and session events (`PreToolUse`, `PostToolUse`, `SessionStart`, …), where a hook can block, remind,
-or inject context; git runs its own pre-commit and pre-push hooks. codeArbiter's hooks are Python,
-stdlib-only, and fail loud. See [Hooks reference](/hooks/).
+or inject context. codeArbiter also installs `pre-commit` and `pre-push` git hooks as a backstop,
+which git runs at the commit or push itself; it never overwrites another tool's hook there.
+codeArbiter's hooks are Python, stdlib-only, and fail loud. See [Hooks reference](/hooks/).
 
 ## Lane
 
@@ -136,10 +137,12 @@ acted on in place. It typically lands as a queued item with the selected work ow
 
 ## Orchestrator
 
-The always-on persona an [arbiter](#arbiter-enabled-flag)-enabled repo adds to the model's
-context: through the prompt hook on Claude Code and Codex, and through each run's system prompt
-on Pi. It routes every request to the skill or agent that owns it and holds the gates; it never
-freelances. See [The Persona-Register Split](/concepts/persona-and-context/).
+The persona an [arbiter](#arbiter-enabled-flag)-enabled repo adds to the model's context in
+its default `arbiter` mode: through the prompt hook on Claude Code and Codex, and through each
+run's system prompt on Pi. It routes every request to the skill or agent that owns it and holds
+the gates; it never freelances. `ops` mode narrows its routing for running and watching the
+software, and `dangerous` mode switches it off. The hooks decide the same in every mode. See
+[The Persona-Register Split](/concepts/persona-and-context/).
 
 ## Override
 

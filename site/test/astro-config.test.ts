@@ -34,8 +34,10 @@ describe("astro.config markdown wiring", () => {
     const processor = config.markdown?.processor;
     expect(processor).toBeDefined();
     expect(isUnifiedProcessor(processor)).toBe(true);
-    // Glossary terms, then base links (so the terms' links get the base), then table shells.
-    expect(processor.options.rehypePlugins).toHaveLength(3);
+    // Glossary terms, then base links (so the terms' links get the base), then table shells. On
+    // the apex domain the base is empty, so only the plugins' names can show the order.
+    const names = processor.options.rehypePlugins.map((plugin: unknown) => (Array.isArray(plugin) ? plugin[0] : plugin)?.name);
+    expect(names).toEqual(["glossaryTerms", "baseLinks", "tableShell"]);
   });
 
   it("gives a glossary link its definition and the base through the configured processor", async () => {

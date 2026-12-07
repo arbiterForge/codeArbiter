@@ -6,7 +6,8 @@
  *   reads the definition after the term without anyone hovering;
  * - a card shows the definition beside the term on mouse hover or keyboard focus. Following the
  *   way WCAG 1.4.13 asks of content on hover or focus, the pointer can move onto the card, Escape
- *   closes it without moving focus, and it stays until the pointer or focus leaves.
+ *   closes it without moving focus, and it stays while the pointer or keyboard focus is on the
+ *   term or the card.
  * A touch reader follows the link to the glossary instead, as everyone does without JavaScript.
  */
 
@@ -16,6 +17,13 @@ const HIDE_AFTER_MS = 180;
 let controller: AbortController | undefined;
 let card: HTMLDivElement | undefined;
 let descriptions: HTMLDivElement | undefined;
+let showTimer = 0;
+let hideTimer = 0;
+
+function clearTimers() {
+  window.clearTimeout(showTimer);
+  window.clearTimeout(hideTimer);
+}
 
 /** Definition text with `code` spans as code elements; text only, never markup. */
 function fill(target: HTMLElement, text: string) {
@@ -32,6 +40,7 @@ function fill(target: HTMLElement, text: string) {
 }
 
 function unmount() {
+  clearTimers();
   controller?.abort();
   controller = undefined;
   card?.remove();
@@ -78,12 +87,6 @@ function mount() {
 
   let current: HTMLAnchorElement | null = null;
   let dismissed: HTMLAnchorElement | null = null;
-  let showTimer = 0;
-  let hideTimer = 0;
-  const clearTimers = () => {
-    window.clearTimeout(showTimer);
-    window.clearTimeout(hideTimer);
-  };
 
   const place = (term: HTMLAnchorElement, pointerX?: number) => {
     const rects = [...term.getClientRects()];
@@ -92,9 +95,12 @@ function mount() {
     const margin = 8;
     const width = card!.offsetWidth;
     const height = card!.offsetHeight;
-    const left = Math.min(Math.max(margin, rect.left), window.innerWidth - width - margin);
+    // The page's own box, without any scrollbar: the window's inner size counts a scrollbar that
+    // takes space, and a card placed under it would widen the page.
+    const view = document.documentElement;
+    const left = Math.min(Math.max(margin, rect.left), view.clientWidth - width - margin);
     const below = rect.bottom + 8;
-    const top = below + height + margin <= window.innerHeight || rect.top - height - 8 < margin ? below : rect.top - height - 8;
+    const top = below + height + margin <= view.clientHeight || rect.top - height - 8 < margin ? below : rect.top - height - 8;
     card!.style.left = `${Math.round(left + window.scrollX)}px`;
     card!.style.top = `${Math.round(top + window.scrollY)}px`;
     card!.dataset.side = top === below ? 'below' : 'above';
@@ -119,9 +125,24 @@ function mount() {
     delete card.dataset.open;
   };
 
+  // A term that has keyboard focus keeps its card, so the pointer passing over the page cannot
+  // close a card the reader opened from the keyboard.
+  const focused = (): HTMLAnchorElement | null => {
+    const active = document.activeElement;
+    return active instanceof HTMLAnchorElement && terms.includes(active) && active !== dismissed && active.matches(':focus-visible') ? active : null;
+  };
+
   const hideSoon = () => {
     window.clearTimeout(showTimer);
-    hideTimer = window.setTimeout(hide, HIDE_AFTER_MS);
+    window.clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(() => {
+      // Decide from where the pointer is now, not from the order the leave and enter events came
+      // in: a pointer resting on the card or back on the term keeps the card.
+      if (card?.matches(':hover') || current?.matches(':hover')) return;
+      const held = focused();
+      if (held) show(held);
+      else hide();
+    }, HIDE_AFTER_MS);
   };
 
   for (const term of terms) {
@@ -143,6 +164,8 @@ function mount() {
     }, { signal });
     term.addEventListener('blur', () => {
       if (dismissed === term) dismissed = null;
+      // Focus has left, but a pointer resting on the term or its card still holds the card.
+      if (card?.matches(':hover') || current?.matches(':hover')) return;
       hide();
     }, { signal });
   }

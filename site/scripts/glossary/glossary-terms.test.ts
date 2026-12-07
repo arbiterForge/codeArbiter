@@ -8,8 +8,10 @@ const glossary = readFileSync(new URL("../../src/content/docs/glossary.md", impo
 interface Node {
   type: string;
   tagName?: string;
+  name?: string;
   value?: string;
   properties?: Record<string, unknown>;
+  attributes?: { type: string; name: string; value: string }[];
   children?: Node[];
 }
 const text = (value: string): Node => ({ type: "text", value });
@@ -20,6 +22,13 @@ const el = (tagName: string, properties: Record<string, unknown>, ...children: (
   children: children.map((child) => (typeof child === "string" ? text(child) : child)),
 });
 const root = (...children: Node[]): Node => ({ type: "root", children });
+/** HTML written in an MDX page, which MDX keeps as JSX rather than as an element. */
+const jsx = (name: string, attributes: Record<string, string>, ...children: (Node | string)[]): Node => ({
+  type: "mdxJsxFlowElement",
+  name,
+  attributes: Object.entries(attributes).map(([key, value]) => ({ type: "mdxJsxAttribute", name: key, value })),
+  children: children.map((child) => (typeof child === "string" ? text(child) : child)),
+});
 const termLinks = (node: Node): Node[] => [
   ...(node.type === "element" && node.tagName === "a" && (node.properties?.className as string[] | undefined)?.includes("ca-term") ? [node] : []),
   ...(node.children ?? []).flatMap(termLinks),
@@ -100,6 +109,9 @@ describe("the shipped spellings", () => {
     expect(linked("Codex reviews the hook set through /hooks.")).toEqual(["hook"]);
     expect(linked("The pre-commit hook runs in git.")).toEqual([]);
     expect(linked("A known CRITICAL advisory blocks the install.")).toEqual([]);
+    expect(linked("That check is advisory and never blocks.")).toEqual([]);
+    expect(linked("The Pre-commit hook runs in git.")).toEqual([]);
+    expect(linked("Any declared provenance closeout must pass.")).toEqual([]);
     expect(linked("Set a PATH override to change it.")).toEqual([]);
     expect(linked("Public skills use the $ca-<name> form.")).toEqual([]);
     expect(linked("An agent writes code.")).toEqual([]);
@@ -138,6 +150,30 @@ describe("linking first mentions", () => {
     expect(links).toHaveLength(1);
     expect(textOf(tree.children!.at(-1)!)).toBe("Finally, a lane.");
     expect(termLinks(tree.children!.at(-1)!)).toHaveLength(1);
+  });
+
+  it("applies the same rules to HTML that an MDX page keeps as JSX, and reads a component's prose", () => {
+    const [link, evidence, details, aside] = [
+      jsx("a", { href: "/x/" }, "lane"),
+      jsx("div", { class: "ca-evidence" }, el("p", {}, "lane")),
+      jsx("details", {}, jsx("summary", {}, "Why every lane"), el("p", {}, "Inside, a lane.")),
+      jsx("Aside", {}, el("p", {}, "An ADR applies.")),
+    ];
+    const tree = root(link, evidence, details, aside);
+    linkGlossaryTerms(tree, "guides/x", terms);
+    expect(termLinks(tree).map(textOf)).toEqual(["lane", "ADR"]);
+    for (const untouched of [link, evidence, details.children![0]]) expect(termLinks(untouched)).toHaveLength(0);
+    expect(termLinks(details.children![1])).toHaveLength(1);
+    expect(termLinks(aside)).toHaveLength(1);
+    expect(textOf(tree)).toBe("lanelaneWhy every laneInside, a lane.An ADR applies.");
+  });
+
+  it("reads the words before a mention across inline elements, such as a code span", () => {
+    const paragraph = el("p", {}, el("code", {}, "git"), " hook runs first, then any hook.");
+    linkGlossaryTerms(root(paragraph), "guides/x", terms);
+    // The first "hook" follows `git`, so only the second one links.
+    expect(paragraph.children!.map(textOf)).toEqual(["git", " hook runs first, then any ", "hook", "."]);
+    expect(termLinks(paragraph)).toEqual([paragraph.children![2]]);
   });
 
   it("matches a capitalised spelling only as written, and skips a mention the words before it rule out", () => {

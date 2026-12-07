@@ -23,7 +23,7 @@ interface HastNode {
   name?: string | null;
   value?: string;
   properties?: Record<string, unknown>;
-  attributes?: { type: string; name?: string }[];
+  attributes?: { type: string; name?: string; value?: unknown }[];
   children?: HastNode[];
 }
 
@@ -51,9 +51,14 @@ function skipped(node: HastNode): boolean {
     return classList(node).some((name) => SKIP_CLASSES.includes(name));
   }
   if (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") {
-    // A component's children are the page's own prose (an Aside, a Steps list), so they are
-    // read unless the component opts out.
-    return (node.attributes ?? []).some((attribute) => attribute.name === "data-no-terms");
+    // MDX keeps HTML written in a page, such as <details> and <summary>, as JSX, so the same tag
+    // and class rules apply to it. A component's children are the page's own prose (an Aside, a
+    // Steps list), so they are read unless the component opts out.
+    const attributes = node.attributes ?? [];
+    if (attributes.some((attribute) => attribute.name === "data-no-terms")) return true;
+    if (SKIP_TAGS.has(node.name ?? "")) return true;
+    const classes = attributes.find((attribute) => attribute.name === "class" || attribute.name === "className")?.value;
+    return typeof classes === "string" && classes.split(/\s+/).some((name) => SKIP_CLASSES.includes(name));
   }
   // Raw HTML and MDX expressions are not prose this plugin can read safely.
   return node.type === "raw" || node.type === "mdxFlowExpression" || node.type === "mdxTextExpression" || node.type === "mdxjsEsm";
@@ -89,6 +94,11 @@ function termLink(term: GlossaryTerm, text: string): HastNode {
   };
 }
 
+/** A node's text, as a reader sees it. */
+function textOf(node: HastNode): string {
+  return node.type === "text" ? node.value ?? "" : (node.children ?? []).map(textOf).join("");
+}
+
 /** Give an author's own glossary links the definition. Returns the slugs they cover. */
 export function decorateGlossaryLinks(tree: HastNode, terms: GlossaryTerm[]): Set<string> {
   const bySlug = new Map(terms.map((term) => [term.slug, term]));
@@ -118,7 +128,9 @@ export function linkGlossaryTerms(tree: HastNode, page: string, terms: GlossaryT
   const linked = new Set<string>();
   const order: string[] = [];
 
-  const splitText = (value: string): HastNode[] | null => {
+  // `before` is the text that precedes this node in its block, code included, so a word that
+  // rules a term out still counts when it sits in a code span or another inline element.
+  const splitText = (value: string, before: string): HastNode[] | null => {
     const out: HastNode[] = [];
     let cursor = 0;
     re.lastIndex = 0;
@@ -128,7 +140,7 @@ export function linkGlossaryTerms(tree: HastNode, page: string, terms: GlossaryT
       if (!found || linked.has(found.term.slug)) continue;
       // A form written with a capital (ADR, SMARTS, Feature Forge) must match as written.
       if (/[A-Z]/.test(found.form) && match[0] !== found.form) continue;
-      if (found.term.notAfter?.test(value.slice(Math.max(0, match.index - 40), match.index))) continue;
+      if (found.term.notAfter?.test((before + value.slice(0, match.index)).slice(-40))) continue;
       linked.add(found.term.slug);
       order.push(found.term.slug);
       if (match.index > cursor) out.push({ type: "text", value: value.slice(cursor, match.index) });
@@ -145,16 +157,19 @@ export function linkGlossaryTerms(tree: HastNode, page: string, terms: GlossaryT
     if (!node.children || linked.size === eligible.length) return;
     const next: HastNode[] = [];
     let changed = false;
+    let before = "";
     for (const child of node.children) {
       if (child.type === "text" && child.value) {
-        const pieces = splitText(child.value);
+        const pieces = splitText(child.value, before);
+        before += child.value;
         if (pieces) {
           next.push(...pieces);
           changed = true;
           continue;
         }
-      } else if (!skipped(child)) {
-        walk(child);
+      } else {
+        if (!skipped(child)) walk(child);
+        before += textOf(child);
       }
       next.push(child);
     }
@@ -167,11 +182,14 @@ export function linkGlossaryTerms(tree: HastNode, page: string, terms: GlossaryT
 /** The rehype plugin: definitions on authors' glossary links everywhere but the glossary itself,
  * and first-mention links on teaching pages. */
 export function rehypeGlossaryTerms() {
-  return () => (tree: HastNode, file: { path?: string; history?: string[] }) => {
-    const id = contentId(file.path ?? file.history?.[0]);
-    if (id === undefined || id === "glossary") return;
-    const terms = loadGlossaryTerms();
-    const covered = decorateGlossaryLinks(tree, terms);
-    if (SCOPE.test(id)) linkGlossaryTerms(tree, id, terms, covered);
+  // Named, so the configured plugin order can be checked (test/astro-config.test.ts).
+  return function glossaryTerms() {
+    return (tree: HastNode, file: { path?: string; history?: string[] }) => {
+      const id = contentId(file.path ?? file.history?.[0]);
+      if (id === undefined || id === "glossary") return;
+      const terms = loadGlossaryTerms();
+      const covered = decorateGlossaryLinks(tree, terms);
+      if (SCOPE.test(id)) linkGlossaryTerms(tree, id, terms, covered);
+    };
   };
 }

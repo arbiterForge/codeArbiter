@@ -37,8 +37,9 @@ export interface GlossaryTerm {
  */
 export const TERM_FORMS: Record<string, { forms: string[]; notAfter?: RegExp }> = {
   adr: { forms: ["ADR", "ADRs"] },
-  // Security advisories are not codeArbiter advisories, so only the singular links.
-  advisory: { forms: ["advisory"], notAfter: /\b(?:security|known|vulnerability|CVE|GitHub|published|critical|high|medium|low)\s+$/i },
+  // "Advisory" is most often an adjective, non-binding, and a security advisory is something
+  // else again, so only an author's own link previews the post-write reminder.
+  advisory: { forms: [] },
   agent: { forms: [] },
   "arbiter-enabled-flag": { forms: [] },
   "blocking-gate": { forms: ["blocking gate", "blocking gates"] },
@@ -50,8 +51,9 @@ export const TERM_FORMS: Record<string, { forms: string[]; notAfter?: RegExp }> 
   "decision-log": { forms: ["decision log", "decision logs"] },
   "feature-forge": { forms: ["Feature Forge"] },
   gate: { forms: [] },
-  // git's own hooks are not codeArbiter hooks.
-  hook: { forms: ["hook", "hooks"], notAfter: /(?:\b(?:git|Git|git's|Git's|pre-commit|pre-push|commit-msg|post-commit|post-merge|native)\s+|\bscript,\s+)$/ },
+  // A git hook is git's own mechanism, which codeArbiter's backstop and other tools also use, so
+  // "git hook", "pre-commit hook" and the like do not link to the host hooks this entry leads with.
+  hook: { forms: ["hook", "hooks"], notAfter: /(?:\b(?:git|git's|pre-commit|pre-push|commit-msg|post-commit|post-merge|native)\s+|\bscript,\s+)$/i },
   lane: { forms: ["lane", "lanes"] },
   // "layer" alone usually means a layer of defence, not a decomposition level.
   layer: { forms: ["decomposition layer", "decomposition layers"] },
@@ -65,7 +67,7 @@ export const TERM_FORMS: Record<string, { forms: string[]; notAfter?: RegExp }> 
   persona: { forms: ["persona", "personas"] },
   phase: { forms: [] },
   // A package's provenance, or the origin of an idea, is not a derived document's evidence trail.
-  provenance: { forms: ["provenance record", "provenance records", "provenance claim", "provenance claims", "provenance drift", "provenance closeout"] },
+  provenance: { forms: ["provenance record", "provenance records", "provenance claim", "provenance claims", "provenance drift"] },
   smarts: { forms: ["SMARTS"] },
   severity: { forms: ["severity", "severities"], notAfter: /\b(?:CVSS|CVE|vulnerability|advisory)\s+$/i },
   // Codex's own public skills are its command surface, not codeArbiter's internal skills.
