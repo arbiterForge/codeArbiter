@@ -55,7 +55,7 @@ Confirm both before installing:
   If that prints nothing, set one with `git config --global user.email "you@example.com"` (or
   `--local` for just this repo) before installing.
 
-## 1. Install for Your Host
+## 1. Install for your host
 
 ### Claude Code
 
@@ -102,7 +102,7 @@ required before stable status or a claim of 100% validation. It is not covered h
 discovery, an exact pinned `ca-pi-v<version>` install, and the project-trust step Pi requires before
 it activates.
 
-## 2. Scaffold and Activate the Repo
+## 2. Scaffold and activate the repo
 
 Installing a plugin enforces nothing. In the target repository, run `/ca:init` in Claude Code or
 `$ca-init` in Codex:

@@ -54,7 +54,7 @@ dependency-free (native font glyphs only, no Nerd Font) and renders on every ses
 
 **You will need:** the plugin installed (see [Install](/getting-started/install/)).
 
-## Wire It In
+## Wire it in
 
 Run `/ca:statusline` once in any Claude Code session to wire the bar. The command writes an absolute `statusLine.command` entry in `~/.claude/settings.json`, pointing at the renderer for your installed plugin version.
 
@@ -73,7 +73,7 @@ codeArbiter-owned command resolves and a real render appears. The values belong 
 a documentation screenshot is fixture data. Learn the segment meanings below before changing
 the palette. [The product tour](/product-tour/#statusline-themes) shows actual renderer fixtures.
 
-## Choose a Color Theme
+## Choose a color theme
 
 The statusline defaults to its original violet palette. Set `CODEARBITER_THEME` in the
 environment that launches Claude Code to select `violet`, `blue`, `green`, `amber`, or `mono`.
@@ -135,17 +135,17 @@ The standard `NO_COLOR` environment variable takes precedence over every built-i
 theme. When it is present, the final statusline contains no ANSI color sequences while retaining
 the same text, glyphs, spacing, and clipping.
 
-### Built-in Theme Captures
+### Built-in theme captures
 
 [Compare the actual renderer output](/product-tour/#statusline-themes) for `violet`, `blue`,
 `green`, `amber` and `mono`. The gallery uses identical deterministic fixture data in every theme.
 It is not a live session or billing report. `NO_COLOR` still takes precedence over a theme choice.
 
-## What the Bar Shows
+## What the bar shows
 
 The bar has two tiers of segments.
 
-### Usage Segments
+### Usage segments
 
 These render in every Claude Code session, regardless of whether the open repo is arbiter-enabled.
 
@@ -161,7 +161,7 @@ These render in every Claude Code session, regardless of whether the open repo i
 | 8 | **burn** | Per-request token sparkline for the parent session's own calls; subagent usage counts toward totals, not burn |
 | not shown | **subagents** | Recent tasks with liveness, selected model, input/output tokens, and age; mixed or missing model metadata is explicit |
 
-### Reading the Cost Figure
+### Reading the cost figure
 
 The cost is an estimate of what the same tokens would cost at pay-as-you-go list API rates. It is
 not a bill, and it is not what a subscription charges. codeArbiter prices every request it finds in
@@ -184,7 +184,7 @@ Each redraw reads a bounded amount of new transcript. Work that does not fit is 
 resumes on the next redraw, and the figure reads `api≥` until it catches up. Per-session accounting
 state lives under `~/.codearbiter/ledger.json.sessions/`.
 
-### Arbiter Segments
+### Arbiter segments
 
 These render only when the open repo carries `arbiter: enabled` in `.codearbiter/CONTEXT.md`. The activation check uses the same frontmatter parser the enforcement hooks use, so the bar and the gates always agree on whether a repo is active. See [Enforcement & Security](/enforcement/) for the activation contract.
 
@@ -197,7 +197,7 @@ These render only when the open repo carries `arbiter: enabled` in `.codearbiter
 
 A non-zero `questions` or `overrides` count renders in red. A non-zero `tasks` count renders in white. A green dot before the arbiter row confirms the repo is active.
 
-## Remove the Statusline
+## Remove the statusline
 
 ```text
 /ca:statusline uninstall
@@ -205,13 +205,13 @@ A non-zero `questions` or `overrides` count renders in red. A non-zero `tasks` c
 
 If a prior `statusLine.command` was backed up at install time, it is restored. Spinner verbs are restored the same way.
 
-## SessionStart Self-Heal
+## SessionStart self-heal
 
 Every session, `session-start.py` runs the `refresh` action automatically. If the wired path points at a previous plugin version, for example after a plugin update moves the renderer, the path is rewritten to the current absolute location. The write happens only when the path actually changed; a steady-state session never modifies `settings.json`.
 
 If the renderer file is absent mid-update, the self-heal skips the write. A later session where the file is present corrects the path.
 
-## Unparseable Settings File
+## Unparseable settings file
 
 `/ca:statusline` refuses to touch `~/.claude/settings.json` when the file is not valid JSON. The wiring
 script prints this and exits with status 1. The run below used a temporary home directory whose

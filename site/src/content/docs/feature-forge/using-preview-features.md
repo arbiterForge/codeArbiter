@@ -15,13 +15,13 @@ Features in the [Feature Forge](/feature-forge/overview/) are real and usable, b
 until you ask for them. This guide covers how to turn one on, what to expect while it is in
 preview, and how it eventually graduates.
 
-## 1. Find What's Available
+## 1. Find what's available
 
 Check [What's in the Forge](/feature-forge/whats-in-the-forge/) for the current preview features.
 Preview commands and flags are also marked with a
 <span class="ca-badge" data-kind="preview">preview</span> badge on their reference pages.
 
-## 2. Turn It On
+## 2. Turn it on
 
 Preview features are opt-in by design; a new plugin version never switches one on for you. How you
 opt in depends on the feature:
@@ -40,20 +40,20 @@ opt in depends on the feature:
   `arbiter: enabled` marker and affirmative Pi project trust. Each plugin carries its own
   prerequisites.
 
-## 3. What to Expect While It's in Preview
+## 3. What to expect while it's in preview
 
 A preview feature ships **dormant** and runs the same gates as everything else when you do use it:
 the commit gate, the reviewer chain, and every hard stop are unchanged. What is not guaranteed is
 stability of behavior. A preview feature's interface or output may change between releases while it
 earns its evidence, so do not build an unattended workflow on one until it is promoted.
 
-## 4. How It Graduates
+## 4. How it graduates
 
 A preview feature becomes **stable** (on by default) only when real-world evidence shows it holds
 up. That promotion is a deliberate, recorded decision in the project's decision log, not a calendar
 event and not something the plugin flips on its own. Until then it stays in the Forge.
 
-## 5. Verify and Turn It Back Off
+## 5. Verify and turn it back off
 
 Before using a preview on meaningful work:
 

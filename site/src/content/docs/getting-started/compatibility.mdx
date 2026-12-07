@@ -19,7 +19,7 @@ and the [Pi install page](/getting-started/pi/) for the `ca-pi` install flow.
 
 <ReleaseApplicability />
 
-## Requirements Matrix
+## Requirements matrix
 
 | Requirement | What's needed | Notes |
 |---|---|---|
@@ -33,7 +33,7 @@ and the [Pi install page](/getting-started/pi/) for the `ca-pi` install flow.
 | **Node.js** | Not required for Claude Code or Codex | Node is required for `ca-pi` (%%fact=node.minimum%%+) and is only otherwise needed to build or develop **this documentation site** (`site/`) and the optional pluggable-execution-farm TypeScript dispatcher (`plugins/ca/tools/`) if you use `/ca:sprint --farm`. Node is not a runtime dependency of the Claude Code/Codex enforcement hooks themselves. |
 | **Network access** | Not required for enforcement | See [Network Calls](#network-calls) below. The gate-enforcement hook chain makes zero network calls. Active arbiter startup has separate background Git-fetch and update-check behavior; the execution farm remains opt-in. |
 
-## Host Differences
+## Host differences
 
 | Surface | Claude Code | Codex | Pi |
 |---|---|---|---|
@@ -63,7 +63,7 @@ installs dependencies itself. This setup is not required to install or use codeA
 Footer, permission UI, plan UI, and background jobs are parent-interactive only and absent from
 JSON, RPC, print, and hardened children.
 
-## Prerequisites Checklist
+## Prerequisites checklist
 
 Confirm these before installing, per [Install](/getting-started/install/):
 
@@ -75,7 +75,7 @@ Confirm these before installing, per [Install](/getting-started/install/):
 - **Git %%fact=git.adrMinimum%%+ with `--no-lazy-fetch` for ADR lifecycle proof.** The selected binary must provide
   the flag; a missing capability blocks the governed merge preflight and names the upgrade action.
 
-## Network Calls
+## Network calls
 
 Grepping every file under `plugins/ca/hooks/` for network-capable stdlib usage (`urllib`, `http.client`,
 `socket`) turns up exactly one file that actually opens a connection: `_updatelib.py`. (`_ledgerlib.py`
@@ -104,7 +104,7 @@ records. It imports nothing network-capable.)
 No hook writes anything off your machine as a side effect of enforcement. `docs/hooks.md` documents
 the same invariant per hook and the two default background startup activities described above.
 
-## Git Runtime and Dependencies
+## Git runtime and dependencies
 
 The [Git runtime and dependencies reference](/getting-started/compatibility/runtime/) covers which
 checkout and worktree layouts are supported (including mixed Windows and WSL use), the ADR

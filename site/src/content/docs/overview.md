@@ -25,7 +25,7 @@ Ask for an outcome and you get the documents a careful team would produce for it
 The [product tour](/product-tour/) shows real draft documents and runnable tests from one example,
 and the [artifact model](/concepts/artifacts/) explains which record owns what.
 
-## codeArbiter Holds the Gates; You Hold the Decisions
+## codeArbiter holds the gates; you hold the decisions
 
 codeArbiter enforces; you decide. A gate stops a supported tool call before it runs, such as a
 commit without passing tests or a broad `git add`. Choices that need your judgment, such as approving
@@ -33,7 +33,7 @@ a plan or accepting a trade-off, come back to you. In an autonomous sprint, rout
 scored with SMARTS and logged so you can review them later, while anything that needs your authority
 still stops and asks. [Enforcement](/enforcement/) lists exactly what is blocked and where the limits are.
 
-## How a Request Flows
+## How a request flows
 
 1. **Describe the outcome.** State the behavior you want, the scope and any limits. You can use a
    command such as `/ca:feature`, but a clear request works too.
@@ -53,7 +53,7 @@ still stops and asks. [Enforcement](/enforcement/) lists exactly what is blocked
 
 [Complete one feature](/guides/first-feature/) walks through this end to end.
 
-## One Core, Three Host Adapters
+## One core, three host adapters
 
 codeArbiter is one governance product with three host adapters: `ca` for Claude Code, `ca-codex` for Codex,
 and `ca-pi` for Pi. They share the same policy core and the same `.codearbiter/` records, so a project
@@ -83,13 +83,13 @@ host. The Codex marketplace carries `ca-codex`. Pi installs from npm or from pin
 
 </details>
 
-## What Stays on Your Machine
+## What stays on your machine
 
 Skills, role instructions and reference material load only when a workflow needs them, so you do not
 need to learn the internals first. Your repository context still goes to whichever host and model
 provider you use; codeArbiter adds no telemetry service. See [Trust & Lifecycle](/trust/).
 
-## Where to Go Next
+## Where to go next
 
 [Choose your host](/getting-started/choose-your-host/), [install it](/getting-started/install/), and
 [protect your first repository](/getting-started/quickstart/). Then [complete one feature](/guides/first-feature/).

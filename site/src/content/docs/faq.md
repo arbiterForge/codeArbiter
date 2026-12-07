@@ -38,7 +38,7 @@ codeArbiter never freelances past a slash command; see
 [What Is codeArbiter](/overview/) for the request-to-ship flow, and
 [The Gated-Lane Model](/concepts/gated-lanes/) for how each lane's gates scale to its risk.
 
-## Trust and Data
+## Trust and data
 
 ### Can a determined session bypass a hook?
 
@@ -92,7 +92,7 @@ and trust the appropriate plugin on each machine; do not initialize a second sto
 [verified parity boundary](/getting-started/claude-code-and-codex/) lists the intentional host
 differences.
 
-## Gates and Lifecycle
+## Gates and lifecycle
 
 ### What happens if I uninstall mid-feature?
 

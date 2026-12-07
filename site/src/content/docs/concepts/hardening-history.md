@@ -22,7 +22,7 @@ Its version-specific examples remain historical. Read [Enforcement & Security](/
 for the product boundary, [Auditability](/concepts/auditability/) for the meaning of retained
 records, and the [Changelog](/changelog/) for the chronological release record.
 
-## Why the Crypto/Secret Gate Is Digest-Bound (H-09b / H-10b)
+## Why the crypto/secret gate is digest-bound (H-09b / H-10b)
 
 Consider a review that approves one sensitive change. Another edit arrives a minute later.
 A timestamp-only pass would still look fresh, but it would say nothing about that second edit.
@@ -52,7 +52,7 @@ matching scan result, the marker's actual scope, and the next guarded operation.
 command shape should not be presented as evidence for every shell or every way to invoke Git.
 The [hooks reference](/hooks/) links to the current implementation and exact emitted messages.
 
-## Why the Board Has One Writer (ADR-0008)
+## Why the board has one writer (ADR-0008)
 
 A task board is useful only when its transitions remain legible. Free-hand edits can leave a task
 in an impossible state, lose an identifier or remove a record instead of completing it. The
@@ -76,7 +76,7 @@ merge establish the intended relationship. Preserve unrelated work and follow th
 for any repair. [Return to a project](/guides/return-to-a-project/) teaches that inspection, and
 [Review and ship](/guides/review-and-ship/) keeps commit, PR, merge and release distinct.
 
-## Selected Historical Examples
+## Selected historical examples
 
 The earlier account associated these themes with **v2.5.2 (2026-06-25)**. This overhaul preserves
 that attribution; it did not acquire and rerun that release artifact. The examples explain why

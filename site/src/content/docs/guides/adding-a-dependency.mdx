@@ -59,7 +59,7 @@ A one-time run is not exempt merely because it uses `npx`, a temporary directory
 version. If eligibility is unclear, use full dependency review. Do not create an override to
 make an investigation fit the exception.
 
-## Run the Command
+## Run the command
 
 Enter the command in the coding host, not the native terminal. Claude Code uses `/ca:add-dep`,
 Codex uses `$ca-add-dep`, and Pi uses `/ca-add-dep`. These are existing spellings, not a new command
@@ -83,7 +83,7 @@ First record `git rev-parse --show-toplevel`, `git rev-parse HEAD` and `git stat
 native terminal. Confirm that your host is using the same checkout. Preserve pre-existing edits,
 including staged changes. These read-only checks identify the starting state, not package safety.
 
-## What the Reviewer Checks
+## What the reviewer checks
 
 The read-only `dependency-reviewer` reads `.codearbiter/security-controls.md` and
 `.codearbiter/tech-stack.md`. Its findings distinguish the package identity, policy, approved
@@ -95,7 +95,7 @@ and HIGH advisories are surfaced for evaluation; a known CRITICAL advisory block
 required documented justification. An unresolved supply-chain or provenance concern cannot be
 silently treated as clearance. Inspect the actual findings, not just a final PASS label.
 
-## The Repository's License Policy
+## The repository's license policy
 
 Your project's declared policy governs. Read both policy files; the reviewer charter gives an
 allowed-license list in `tech-stack.md` precedence when one is enumerated there. If the files
@@ -103,7 +103,7 @@ contain incompatible requirements or a package's license is unknown, obtain a pr
 resolution rather than silently editing the policy or copying another repository's exceptions.
 A license identifier in an example is not a legal determination or an approval for your project.
 
-## The CVE Gate
+## The CVE gate
 
 Use the audit command and threshold declared for the target project. Do not copy codeArbiter's
 own npm audit settings into another stack. Record the actual result and any declared exclusions,
@@ -165,7 +165,7 @@ diff. Review any proposed adoption before continuing; do not erase unrelated wor
 clean-looking status. If the tool's result is inconclusive, keep that uncertainty in the
 [investigation record](/guides/investigate-and-fix/).
 
-## After Clearance
+## After clearance
 
 For adoption, read the proposed install command and confirm it separately. After it runs, verify
 that the installed package and version match the review, inspect the manifest and lockfile diff
@@ -178,7 +178,7 @@ review evaluate the exact current diff. See [Review and ship a change](/guides/r
 for the distinct commit, PR, current-check and merge decisions. The dependency command does not
 promise its own fixed-path report or a typed acceptance receipt.
 
-## When the Review Fails
+## When the review fails
 
 For a denied license, unknown source or unresolved concern, choose an acceptable alternative or
 obtain the required project-owned decision before adoption. If a permitted installation fails,
@@ -190,7 +190,7 @@ bare package-manager install outside this route. The H-07 manifest-change signal
 not a hook-level install block. The bounded one-time exception does not weaken a separate
 security control or permit bypassing an installation restriction in your environment.
 
-## When Not to Use This Command
+## When not to use this command
 
 For a removal or an existing-version update within an application change, continue through
 `feature` or `fix` with the dependency change stated explicitly. Asking a question requires no

@@ -54,6 +54,14 @@ ordinary vocabulary, not caveats.
 Em-dashes are not used as sentence separators in site prose. Restructure with a period, a
 comma, a colon, or parentheses instead.
 
+## Capitalization
+
+Page titles use title case ("The Gated-Lane Model"); section headings use sentence case ("Run the
+command"). Product, tool and feature names keep their capitals in either ("Feature Forge",
+"Claude Code", "Arbiter Academy", "Git"), and the first word after a colon in a heading is
+capitalized ("Stage 1: Foundation"). Changing a heading's capitals never changes its anchor,
+because anchors are lowercase.
+
 ## Terminology anchors
 
 One meaning each, locked to `plugins/ca/arbiter.md` §0.1. Do not drift or invent a
@@ -82,4 +90,5 @@ Before shipping a page, confirm:
       intro.
 - [ ] Register matches the table above for this page's Diátaxis category.
 - [ ] Terminology matches the anchors list — no synonyms substituted.
+- [ ] Section headings are in sentence case.
 - [ ] Every instructional step states what the reader should observe.

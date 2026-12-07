@@ -153,7 +153,7 @@ One entry per registered script: its event, matcher, gates and fail posture.
 - **Why:** Keeps long sessions inside the context budget, and surfaces an audit flow that has gone silent.
 - **Fail posture:** Non-blocking (always exits 0).
 
-## Non-Event Scripts
+## Non-event scripts
 
 These are not registered hooks. They are invoked by skills and slash commands, or wired into settings.
 
@@ -169,7 +169,7 @@ The `pre-commit` / `pre-push` shim installed into the repo's own `.git/hooks/` (
 
 These record the gate passes that `pre-bash.py` checks. `security-pass.py` is run on PASS by the crypto-compliance / secret-handling skills: it writes the **line digests** of every sensitive line the gate approved to `security-gate-passed`. `migration-pass.py` is run on PASS by the commit gate after `migration-reviewer`: it writes the **content digests** of every approved migration to `migration-gate-passed` (likewise no time window, since a migration is immutable). Both write atomically, so a half-written marker can never read as a valid pass. Binding by digest is what lets H-09b/H-10b/H-14 close the time-of-check / time-of-use window.
 
-### Command Utilities
+### Command utilities
 
 - **`init-codearbiter.py`** (`/ca:init`). Scaffolds the root-level `.codearbiter/` state store (idempotent; refuses if `CONTEXT.md` already exists). `--check` reports state and writes nothing.
 - **`taskwrite.py`** (`/ca:task`). The sanctioned legacy-board mutator (add / start / done / archive and selected work edits), written atomically. Native projects use the selected `work.py` facade.
@@ -180,6 +180,6 @@ These record the gate passes that `pre-bash.py` checks. `security-pass.py` is ru
 - **`boardsync.py`** (`/ca:task`, commit gate). Reconciles the task-board `[ ]`/`[~]`/`[x]` counters with the work, so a board transition lands atomically with its commit (ADR-0008).
 - **`babysit.py`**. Thin entry point for the `/ca:pr`+`/ca:watch` command surface, importing its `_*lib` so the logic is `py_compile`- and test-covered rather than embedded as inline `python -c` in command prose.
 
-### Shared Libraries
+### Shared libraries
 
 The `_*lib.py` files are shared internal libraries imported by the hooks and utilities above: the core `_hooklib`; the statusline stack (`_segmentslib`, `_gitlib`, `_arbiterstatelib`, `_subagentslib`, `_boxlib`, `_colorlib`, `_fmtlib`, `_sessionlib`, `_ledgerlib`); and the feature/utility libs (`_prunelib`, `_taskboardlib`, `_standuplib`, `_sloplib`, `_babysitlib`, `_provenancelib`, `_readinjectlib`, `_updatelib`). `_hooklib` is the core: it owns the activation contract, the `block`/`remind`/`warn` primitives (which also best-effort append every gate decision to the durable, append-only `.codearbiter/gate-events.log`), the centralized crypto/secret/audit-path sets (`AUDIT_LOG_BASENAMES`), and the digest helpers, so the separate hooks never drift on what they enforce.
