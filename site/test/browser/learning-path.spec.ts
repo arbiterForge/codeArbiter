@@ -16,7 +16,8 @@ test('the route lists four stages and the capstone, each linking to its section'
   expect(hrefs).toEqual(['#stage-1-foundation', '#stage-2-daily-operation', '#stage-3-governed-autonomy', '#stage-4-power-user', '#power-user-capstone']);
   for (const href of hrefs) await expect(page.locator(href)).toHaveCount(1);
   await expect(links.first()).toContainText('Foundation');
-  await expect(links.first()).toContainText('5 modules · 50 min');
+  await expect(links.first()).toContainText('5 modules · 51–56 min');
+  await expect(route).toContainText('about 3½ to 4 hours of reading and practice, plus 4 lookups');
   await expect(route.locator('.ca-route-map__start').first()).toContainText('Start here if');
   await expect(route.locator('.ca-route-map__gate')).toHaveCount(4);
   await links.nth(2).click();
@@ -29,6 +30,7 @@ test('each stage below the route keeps its modules, times and proof', async ({ p
   await expect(stages).toHaveCount(4);
   await expect(stages.nth(0).locator('.ca-module-list li')).toHaveCount(5);
   await expect(stages.nth(3).locator('.ca-module-list li', { hasText: 'Configure scope' })).toContainText('Lookup');
+  await expect(stages.nth(0).locator('.ca-module-list li', { hasText: 'Install and trust' })).toContainText('10–15 min');
   await expect(stages.nth(0).locator('.ca-learning-proof code')).toHaveText('$ca-status');
   await expect(stages.nth(2)).toContainText('no second approval of its spec and plan');
 });
@@ -52,6 +54,17 @@ test('the route fits a phone and passes automated accessibility checks', async (
   expect(results.violations.map((violation) => violation.id)).toEqual([]);
 });
 
+test('with motion allowed the route draws itself as it scrolls in, in the built stylesheet', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/learn/');
+  const station = page.locator('.ca-route-map__station').first();
+  // The built CSS must keep the scroll timeline: a minified shorthand that carries it is dropped.
+  const supported = await page.evaluate(() => CSS.supports('animation-timeline', 'view()'));
+  test.skip(!supported, 'This browser cannot tie animation to scrolling.');
+  await expect(station).toHaveCSS('animation-name', 'ca-route-map-arrive');
+  expect(await station.evaluate((element) => getComputedStyle(element, '::before').animationName)).toBe('ca-route-map-draw');
+});
+
 test('reduced motion, print and forced colours each show the whole route at rest', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/learn/');
@@ -60,6 +73,35 @@ test('reduced motion, print and forced colours each show the whole route at rest
   await expect(page.locator(map)).toBeVisible();
   await expect(page.locator('.ca-route-map__station').first()).toHaveCSS('animation-name', 'none');
   await page.emulateMedia({ media: 'screen', forcedColors: 'active' });
-  const lane = await page.locator('.ca-route-map__station').first().evaluate((element) => getComputedStyle(element, '::before').backgroundColor);
-  expect(lane).not.toBe('rgba(0, 0, 0, 0)');
+  // The lane is drawn in the text colour, not the page colour, so it shows on any system theme.
+  const colours = await page.evaluate(() => {
+    const probe = (value: string) => {
+      const element = document.body.appendChild(document.createElement('div'));
+      element.style.cssText = `forced-color-adjust:none;background:${value}`;
+      const colour = getComputedStyle(element).backgroundColor;
+      element.remove();
+      return colour;
+    };
+    const station = document.querySelector('.ca-route-map__station')!;
+    return { lane: getComputedStyle(station, '::before').backgroundColor, text: probe('CanvasText'), canvas: probe('Canvas') };
+  });
+  expect(colours.lane).toBe(colours.text);
+  expect(colours.lane).not.toBe(colours.canvas);
+});
+
+test('gold marks only the proofs and the capstone, even on hover', async ({ page }) => {
+  await page.goto('/learn/');
+  const gold = await page.evaluate(() => {
+    const element = document.body.appendChild(document.createElement('span'));
+    element.style.color = 'var(--ca-brand)';
+    const colour = getComputedStyle(element).color;
+    element.remove();
+    return colour;
+  });
+  await expect(page.locator('.ca-route-map__title')).not.toHaveCSS('color', gold);
+  await expect(page.locator('[data-learning-stage] .ca-kicker').first()).not.toHaveCSS('color', gold);
+  await expect(page.locator('.ca-route-map__gate').first()).toHaveCSS('color', gold);
+  const capstone = page.locator('.ca-route-map__station--capstone');
+  await capstone.locator('a').hover();
+  await expect(capstone.locator('.ca-route-map__stop')).toHaveCSS('color', gold);
 });

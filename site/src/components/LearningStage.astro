@@ -25,7 +25,7 @@ const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
   <p set:html={inlineCodeHtml(stage.intro)} />
   <ol class="ca-module-list">
     {stage.modules.map((module) => (
-      <li><a href={`${base}${module.href}`}>{module.label}</a><span>{module.minutes ? `${module.minutes} min` : 'Lookup'}</span></li>
+      <li><a href={`${base}${module.href}`}>{module.label}</a><span>{module.minutes === undefined ? 'Lookup' : module.maxMinutes ? `${module.minutes}–${module.maxMinutes} min` : `${module.minutes} min`}</span></li>
     ))}
   </ol>
   <div class="ca-learning-proof"><strong>Proof</strong> <Fragment set:html={inlineCodeHtml(stage.proof)} /></div>

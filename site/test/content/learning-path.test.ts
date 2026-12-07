@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { LEARNING_CAPSTONE, LEARNING_STAGES, inlineCodeHtml, stageTime, stageTimeLabel } from "../../src/data/learning-path";
+import { LEARNING_CAPSTONE, LEARNING_STAGES, hoursLabel, inlineCodeHtml, stageTime, stageTimeLabel } from "../../src/data/learning-path";
 
 const siteRoot = resolve(import.meta.dirname, "..", "..");
 const docs = join(siteRoot, "src", "content", "docs");
@@ -38,18 +38,46 @@ describe("the Learning Path", () => {
     }
   });
 
+  it("gives each module the time its own page states, and none to a lookup", () => {
+    for (const stage of LEARNING_STAGES) {
+      for (const module of stage.modules) {
+        const label = `${stage.name}: ${module.href}`;
+        const section = module.href.includes("#");
+        const path = module.href.replace(/#.*$/, "").replace(/\/$/, "");
+        const file = [".md", ".mdx", "/index.md", "/index.mdx"].map((suffix) => join(docs, `${path}${suffix}`)).find((candidate) => existsSync(candidate));
+        const front = file ? (readFileSync(file, "utf8").match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "") : "";
+        // A page states its time as "6 minutes", "15 min ..." or a range such as "10–15 min ...".
+        const time = /^\s+time:\s*"?(\d+)(?:\s*[–-]\s*(\d+))?\s*(?:min|minutes)\b/m.exec(front);
+        if (section || !time) {
+          // A section of a page read earlier, a generated reference page, or a page whose time
+          // depends on the reader's problem has no time of its own on the route.
+          expect(module.minutes, label).toBeUndefined();
+          expect(module.maxMinutes, label).toBeUndefined();
+          continue;
+        }
+        expect(module.minutes, label).toBe(Number(time[1]));
+        expect(module.maxMinutes ?? module.minutes, label).toBe(Number(time[2] ?? time[1]));
+      }
+    }
+  });
+
   it("adds up to the total the page states", () => {
     const stated = /time: (\d+)–(\d+) hours total/.exec(page);
     expect(stated).not.toBeNull();
-    const total = LEARNING_STAGES.reduce((sum, stage) => sum + stageTime(stage).minutes, 0);
-    expect(total).toBeGreaterThanOrEqual(Number(stated![1]) * 60);
-    expect(total).toBeLessThanOrEqual(Number(stated![2]) * 60);
-    expect(LEARNING_STAGES.map(stageTimeLabel)).toEqual(["50 min", "63 min", "47 min", "55 min + a lookup"]);
+    const low = LEARNING_STAGES.reduce((sum, stage) => sum + stageTime(stage).minutes, 0);
+    const high = LEARNING_STAGES.reduce((sum, stage) => sum + stageTime(stage).maxMinutes, 0);
+    expect(low).toBeGreaterThanOrEqual(Number(stated![1]) * 60);
+    expect(high).toBeLessThanOrEqual(Number(stated![2]) * 60);
+    expect(LEARNING_STAGES.map(stageTimeLabel)).toEqual(["51–56 min", "50–60 min + 2 lookups", "61–77 min", "46 min + 2 lookups"]);
+    expect(hoursLabel(low, high)).toBe("about 3½ to 4 hours");
   });
 
   it("counts the capstone's tasks from the capstone itself, and links its heading", () => {
     const capstone = page.slice(page.indexOf('<div class="ca-capstone">'), page.indexOf("</div>", page.indexOf('<div class="ca-capstone">')));
     expect((capstone.match(/<li>/g) ?? []).length).toBe(LEARNING_CAPSTONE.tasks);
+    // And the sentence that closes it counts them in words.
+    const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+    expect(page).toContain(`complete all ${words[LEARNING_CAPSTONE.tasks]} from the repository`);
     const heading = /^## (.*capstone)$/im.exec(page);
     expect(heading).not.toBeNull();
     expect(LEARNING_CAPSTONE.id).toBe(slug(heading![1]));
@@ -57,10 +85,16 @@ describe("the Learning Path", () => {
 
   it("keeps the page's promise that the docs store no progress", () => {
     expect(page).toContain("does not create an account, import progress, or store completion state");
-    for (const file of ["LearningRoute.astro", "LearningStage.astro"]) {
-      const source = readFileSync(join(siteRoot, "src", "components", file), "utf8");
-      expect(source, file).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie|<script/);
-    }
+    // The page, its data and its components carry no script, and name no way to keep state in the
+    // browser. Site-wide scripts, such as the theme switch, are not the Learning Path's.
+    const sources = [
+      join(docs, "learn", "index.mdx"),
+      join(siteRoot, "src", "data", "learning-path.ts"),
+      join(siteRoot, "src", "components", "LearningRoute.astro"),
+      join(siteRoot, "src", "components", "LearningStage.astro"),
+    ];
+    const storage = /<script|localStorage|sessionStorage|indexedDB|document\.cookie|cookieStore|caches\.|navigator\.storage|navigator\.serviceWorker|history\.(?:push|replace)State|\bfetch\(|sendBeacon|BroadcastChannel/;
+    for (const file of sources) expect(readFileSync(file, "utf8"), file).not.toMatch(storage);
   });
 
   it("renders only code as markup in its text", () => {

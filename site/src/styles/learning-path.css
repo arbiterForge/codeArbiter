@@ -30,6 +30,13 @@
   border-block-end: 1px solid var(--ca-line);
 }
 
+/* A title and a stage target are labels, not decisions, so they take the informing blue rather
+ * than the kicker's site-wide gold. */
+.ca-route-map .ca-route-map__title,
+.ca-learning-stage .ca-kicker {
+  color: var(--ca-info);
+}
+
 .ca-route-map__total {
   color: var(--ca-ink);
   font-size: var(--ca-text-lg);
@@ -181,7 +188,8 @@
   width: calc(var(--share, 1) * 100%);
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, rgb(122 183 255 / 45%), var(--ca-info));
+  /* Solid to the stage's least time, fainter on to its most, where its pages give a range. */
+  background: linear-gradient(90deg, var(--ca-info) calc(var(--low, 1) * 100%), rgb(122 183 255 / 40%) 0);
 }
 
 .ca-route-map__start {
@@ -247,6 +255,12 @@
   filter: drop-shadow(0 0 0.55rem rgb(122 183 255 / 40%));
 }
 
+.ca-route-map__station--capstone .ca-route-map__link:hover .ca-route-map__stop,
+.ca-route-map__station--capstone .ca-route-map__link:focus-visible .ca-route-map__stop {
+  color: var(--ca-brand);
+  filter: drop-shadow(0 0 0.7rem rgb(240 185 47 / 50%));
+}
+
 .ca-route-map__link:focus-visible {
   outline: 2px solid var(--ca-brand-bright);
   outline-offset: 4px;
@@ -282,18 +296,23 @@
 }
 
 /* The route assembles as it scrolls into view where the browser can tie motion to scrolling and
- * motion is allowed. The finished drawing is the default. */
+ * motion is allowed. The finished drawing is the default. Longhands only: a minifier folds an
+ * `animation` shorthand and `animation-timeline` into one shorthand that browsers reject. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .ca-route-map__station::before {
+    .ca-route-map__station:not(:last-child)::before {
       transform-origin: top;
-      animation: ca-route-map-draw linear both;
+      animation-name: ca-route-map-draw;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: view();
       animation-range: entry 20% cover 40%;
     }
 
     .ca-route-map__station {
-      animation: ca-route-map-arrive linear both;
+      animation-name: ca-route-map-arrive;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: view();
       animation-range: entry 0% entry 70%;
     }
@@ -309,10 +328,16 @@
 }
 
 @media (forced-colors: active) {
-  .ca-route-map__station::before,
-  .ca-route-map__effort,
+  .ca-route-map__station:not(:last-child)::before,
   .ca-route-map__effort > span {
     background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  /* An empty track with an outline, so each bar's length still reads against the longest. */
+  .ca-route-map__effort {
+    background: transparent;
+    outline: 1px solid CanvasText;
     forced-color-adjust: none;
   }
 
@@ -324,13 +349,25 @@
 
 @media print {
   .ca-route-map {
-    break-inside: avoid;
     box-shadow: none;
     background: none;
   }
 
+  /* Each station stays whole; the route may break between them. */
+  .ca-route-map__station {
+    break-inside: avoid;
+  }
+
+  /* The lane and the time bars are drawn as backgrounds, which print only when asked. */
+  .ca-route-map__station:not(:last-child)::before,
+  .ca-route-map__effort,
+  .ca-route-map__effort > span {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
   .ca-route-map__station,
-  .ca-route-map__station::before {
+  .ca-route-map__station:not(:last-child)::before {
     animation: none !important;
   }
 }
