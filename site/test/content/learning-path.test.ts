@@ -88,7 +88,7 @@ describe("the Learning Path", () => {
   });
 
   it("adds up to the total the page states, which leaves the untimed lookups and capstone out", () => {
-    const stated = /time: "(\d+½?)–(\d+½?) hours, plus lookups and the capstone"/.exec(page);
+    const stated = /time: "(\d+½?) to (\d+½?) hours, plus lookups and the capstone"/.exec(page);
     expect(stated).not.toBeNull();
     const hours = (text: string) => Number.parseInt(text, 10) + (text.endsWith("½") ? 0.5 : 0);
     const low = LEARNING_STAGES.reduce((sum, stage) => sum + stageTime(stage).minutes, 0);

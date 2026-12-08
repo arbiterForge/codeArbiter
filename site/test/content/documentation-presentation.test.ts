@@ -147,7 +147,7 @@ describe("documentation presentation regressions", () => {
 
     // The modules' own times, to the half hour; the lookups and the capstone are untimed
     // (learning-path.test.ts checks the range against the module data).
-    expect(learningPath).toContain("3½–4 hours, plus lookups and the capstone");
+    expect(learningPath).toContain("3½ to 4 hours, plus lookups and the capstone");
     expect(learningPath).not.toContain(
       "configuration reference for migration, CI, and deployment scope",
     );
