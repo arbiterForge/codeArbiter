@@ -8,6 +8,8 @@ import { LEARNING_CAPSTONE, LEARNING_STAGES, hoursLabel, inlineCodeHtml, stageTi
 const siteRoot = resolve(import.meta.dirname, "..", "..");
 const docs = join(siteRoot, "src", "content", "docs");
 const page = readFileSync(join(docs, "learn", "index.mdx"), "utf8");
+/** A page's frontmatter, with either line ending: a Windows checkout may give the docs CRLF. */
+const frontmatter = (text: string) => /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
 const slug = (heading: string) => heading.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s+/g, "-");
 
 describe("the Learning Path", () => {
@@ -64,6 +66,12 @@ describe("the Learning Path", () => {
     }
   });
 
+  it("reads a page's frontmatter whichever line ending the checkout gives it", () => {
+    expect(frontmatter("---\ntime: 6 minutes\n---\nBody")).toBe("time: 6 minutes");
+    expect(frontmatter("---\r\ntime: 6 minutes\r\n---\r\nBody")).toBe("time: 6 minutes");
+    expect(frontmatter("No frontmatter")).toBe("");
+  });
+
   it("gives each module the time its own page states, and none to a lookup", () => {
     for (const stage of LEARNING_STAGES) {
       for (const module of stage.modules) {
@@ -71,7 +79,7 @@ describe("the Learning Path", () => {
         const section = module.href.includes("#");
         const path = module.href.replace(/#.*$/, "").replace(/\/$/, "");
         const file = [".md", ".mdx", "/index.md", "/index.mdx"].map((suffix) => join(docs, `${path}${suffix}`)).find((candidate) => existsSync(candidate));
-        const front = file ? (readFileSync(file, "utf8").match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "") : "";
+        const front = file ? frontmatter(readFileSync(file, "utf8")) : "";
         // A page states its time as "6 minutes", "15 min ..." or a range such as "10–15 min ...".
         const time = /^\s+time:\s*"?(\d+)(?:\s*[–-]\s*(\d+))?\s*(?:min|minutes)\b/m.exec(front);
         if (section || !time) {
