@@ -50,8 +50,8 @@ One entry per registered script: its event, matcher, gates and fail posture.
   (`mode`, `mode --arbiter`, `mode --dangerous`, `mode --ops`, matched exactly and never as a substring)
   it flips or reports the mode and the turn never reaches the model. On any other prompt it composes
   `includes/safety-core.md` with the current mode's body and injects the result, deduplicated per
-  (session, mode, compaction generation) so a steady session pays for one injection per mode change,
-  not per turn. It refuses to compose a non-`arbiter` body the audit trail does not back, falling
+  (session, mode, compaction generation): a session pays for one injection per mode it uses, not per
+  turn, and returning to a mode it has already injected adds nothing until a compaction. It refuses to compose a non-`arbiter` body the audit trail does not back, falling
   back to `arbiter` with a diagnostic. On `PreCompact` it bumps the compaction generation so the
   first turn after a compaction re-injects.
 - **Why:** Composed injection has to live at the per-turn seam, not `SessionStart`, for a
@@ -119,10 +119,10 @@ One entry per registered script: its event, matcher, gates and fail posture.
 
 - **Event:** `PreToolUse`, matcher `Read`.
 - **Script:** `pre-read.py`.
-- **What it does:** On a Read of a governed file, assembles a budgeted (150-token ceiling), freshness-gated note naming the decision, control, or spec that governs that path, and delivers it via `additionalContext` while always allowing the Read. See [Concepts: just-in-time context injection](/concepts/jit-context-injection/) for the four-tier governing map.
-  - Searches four tiers in priority order: `security-controls.md` for security-classified files; an accepted ADR whose `governs:` glob matches the path; an approved spec whose `**Governs:**` header matches; a provenance enrichment entry whose stored hash still equals the file's current content.
-  - Each `(session, file)` pair is injected at most once. A second Read of the same file in the same session produces no injection.
-  - On a Read of a non-governed file, nothing fires. No git call runs; cost is a single index lookup.
+- **What it does:** On a Read of a file that something governs, assembles a short note (an estimated 150 tokens at most) naming what governs that path, and delivers it via `additionalContext` while always allowing the Read. See [Concepts: just-in-time context injection](/concepts/jit-context-injection/) for the four tiers.
+  - Searches four tiers in priority order: the security policy, for a path that contains the whole word `auth`, `middleware` or `jwt` (so `src/authSession.ts` counts and `author.py` does not); an accepted ADR whose `governs:` glob matches the path; a spec whose **Governs:** header matches, either an approved Markdown spec or an HTML spec in draft, ready or approved state, offered as advisory context that grants no approval; and a context record, either a Markdown provenance entry whose stored hash still equals the file's current content or a pointer to run context-check for a newer record it cannot verify at read time.
+  - Injects at most once per session and file. On Claude Code a compaction starts that count again, and in a repository with HTML specs a change to those specs does too.
+  - On a Read of a file nothing governs, nothing fires and no git call runs; a file only a context record names costs one hash.
 - **Why:** Surfaces the governing context the moment a file opens, without requiring the agent's session to have already loaded the full doc set.
 - **Fail posture:** Advisory, fail-open (always exits 0). Any error in the governing-map lookup, git call, or budget computation degrades to allow-with-no-injection. A Read is never blocked.
 
