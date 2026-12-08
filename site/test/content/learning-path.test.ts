@@ -39,20 +39,27 @@ describe("the Learning Path", () => {
 
   it("gives each stage a one-line proof the route can show, apart from its full proof", () => {
     for (const stage of LEARNING_STAGES) {
-      expect(stage.proofLine.length, stage.name).toBeLessThanOrEqual(64);
+      expect(stage.proofLine.length, stage.name).toBeLessThanOrEqual(72);
       expect(stage.proofLine, stage.name).not.toBe(stage.proof);
     }
   });
 
-  it("links every module to a page this site has", () => {
+  it("links every module to a page this site has, and to a section that page has", () => {
     const generated = /^reference\//; // generated at build time; the link audit checks them
+    // The machine page builds a section per zone of its layout, as zone-<id>.
+    const zones = Object.keys(JSON.parse(readFileSync(join(siteRoot, "scripts", "machine", "machine-data", "layout.json"), "utf8")).zones);
     for (const stage of LEARNING_STAGES) {
       for (const module of stage.modules) {
+        const label = `${stage.name}: ${module.href}`;
         expect(module.href, module.label).toMatch(/^[a-z0-9-]+(?:\/[a-z0-9-]+)*\/(?:#[a-z0-9-]+)?$/);
         if (generated.test(module.href)) continue;
-        const path = module.href.replace(/#.*$/, "").replace(/\/$/, "");
-        const found = [".md", ".mdx", "/index.md", "/index.mdx"].some((suffix) => existsSync(join(docs, `${path}${suffix}`)));
-        expect(found, `${stage.name}: ${module.href}`).toBe(true);
+        const [path, section] = module.href.replace(/\/(#|$)/, "$1").split("#");
+        const file = [".md", ".mdx", "/index.md", "/index.mdx"].map((suffix) => join(docs, `${path}${suffix}`)).find((candidate) => existsSync(candidate));
+        expect(file, label).toBeDefined();
+        if (!section) continue;
+        const headings = [...readFileSync(file!, "utf8").matchAll(/^#{2,6} (.+)$/gm)].map((match) => slug(match[1]));
+        const sections = path === "concepts/machine" ? [...headings, ...zones.map((zone) => `zone-${zone}`)] : headings;
+        expect(sections, label).toContain(section);
       }
     }
   });

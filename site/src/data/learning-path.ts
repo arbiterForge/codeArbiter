@@ -82,7 +82,7 @@ export const LEARNING_STAGES: LearningStage[] = [
     ],
     proof:
       "Given a feature, a failing behavior with unknown cause, and a known regression, you can explain why they route to `feature`, `debug`, and `fix` respectively.",
-    proofLine: "You can say why three changes take feature, debug and fix",
+    proofLine: "You can say why three changes take the feature, debug and fix lanes",
   },
   {
     id: "stage-3-governed-autonomy",

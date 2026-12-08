@@ -189,13 +189,16 @@ One pull request per theme, each independently reviewable and revertible.
 - The route is drawn as a lane in the machine's symbols: a stage is a stop in the lane's chevron
   frame, and a proof is the diamond, the frame of a decision that is yours, in gold, the only gold
   on the route. A signal-blue bar under each stage shows its time against the longest stage,
-  solid to its least time and fainter to its most where its pages give a range. Labels on the
-  page, such as the route's title, the stage targets and the capstone's label, are blue, not gold.
+  solid to its least time and fainter to its most where its pages give a range. The route's and
+  the stages' labels, such as the route's title, the stage targets and the capstone's label, are
+  blue, not gold.
 - The map and the stages render from one file, `src/data/learning-path.ts`, and each module's
   time is the one its own page states in `journey.time`, a range where the page gives one. A
   lookup (a reference page, a section of a page read earlier, or a symptom-driven page) has no
-  time. Tests check that every module link resolves in the built site, to its page and to the
-  section it names; that each module's time matches its page; that the times, to the half hour,
+  time. Tests check that every module link resolves to its page and to the section it names:
+  in CI against the sources (the machine page's sections come from its layout data, and the link
+  audit checks the generated reference pages), and locally against the build as well; that each
+  module's time matches its page; that the times, to the half hour,
   are the page's stated total, which leaves the untimed lookups and the capstone out; that the map
   follows the page's stage headings; and that the capstone's task count matches its list and its
   closing sentence.
