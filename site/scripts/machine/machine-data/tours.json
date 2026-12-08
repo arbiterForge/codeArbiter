@@ -695,5 +695,48 @@
         "text": "The pointer names what to read. It approves no change: an edit to the session code still meets the write guard and every gate that applies."
       }
     ]
+  },
+  {
+    "id": "tour-drift",
+    "title": "When the code moves under a claim",
+    "summary": "A recorded claim cites the files it came from. When one changes, codeArbiter can list the claims to recheck; you decide what each one needs.",
+    "steps": [
+      {
+        "at": "vault",
+        "title": "A claim with its sources",
+        "text": "A context claim can record where it came from. In HTML knowledge, the default for new projects, a source-observed record cites the files it read, and its document keeps the commit at which it was last checked. The Markdown format records a Git hash for each source path instead."
+      },
+      {
+        "at": "repo",
+        "title": "The code moves",
+        "text": "A commit, a merge or an edit changes a file that a claim relies on. The document still reads as complete, because nothing in it changed."
+      },
+      {
+        "at": "session-start",
+        "title": "Startup does not certify",
+        "text": "In the Markdown format, session start hashes the recorded sources and prints one advisory drift line when one changed. In HTML knowledge it points to the knowledge instead. Either way, no warning is not proof that every claim is current."
+      },
+      {
+        "at": "tool-bash",
+        "title": "List what to recheck",
+        "text": "`knowledge.py stale` lists each record whose scoped paths or cited sources changed since its document was last checked, uncommitted edits included. Records it does not list are unaffected. The list is advice and blocks nothing."
+      },
+      {
+        "at": "operator",
+        "title": "You choose the disposition",
+        "text": "Refresh a claim whose meaning changed, re-baseline one you can justify keeping, or defer it so the next check lists it again. A changed file says what to recheck. It never decides whether the claim still holds."
+      },
+      {
+        "at": "vault",
+        "state": "pass",
+        "title": "Record the check",
+        "text": "Update, add or retire the affected records, each with its basis, then re-baseline the document once every record it listed was checked. A deferred document keeps its old baseline, so its records stay listed."
+      },
+      {
+        "at": "ca-commit",
+        "title": "The commit gate’s part",
+        "text": "In the Markdown format, the commit gate rechecks the claims whose sources a commit stages, before the commit lands. In HTML knowledge it heals nothing and never blocks on freshness: a changed record stays listed until a refresh checks it."
+      }
+    ]
   }
 ]

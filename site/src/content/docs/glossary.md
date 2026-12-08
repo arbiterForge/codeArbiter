@@ -166,9 +166,10 @@ project [stage](#stage) or a decomposition [layer](#layer). See
 
 ## Provenance
 
-The per-doc evidence trail that backs a derived `.codearbiter/` document (which source lines
-justified which claim), used to detect when that source has since drifted. See
-[Provenance and Context Drift](/concepts/provenance-drift/).
+The record of which sources back a context claim, used to find the claims whose sources have since
+changed. HTML knowledge keeps it in each record's cited sources and each document's baseline
+commit; Markdown-format context keeps it in `.provenance/` records, with a Git hash for each source
+path. See [Provenance and Context Drift](/concepts/provenance-drift/).
 
 ## SMARTS
 

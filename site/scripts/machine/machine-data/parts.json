@@ -2339,7 +2339,7 @@
     "tier": "core",
     "args": "(none) | drift",
     "tagline": "Read project state; inspect provenance drift.",
-    "what": "{{status}} shows the project’s live state and changes nothing. {{status drift}} compares governed documents with their recorded provenance and reports each as current, stale or unknown. A refresh happens only for documents you explicitly select, and it never stages or commits.",
+    "what": "{{status}} shows the project’s live state and changes nothing. {{status drift}} looks for context claims whose sources changed. In HTML knowledge it lists the records whose cited or scoped files changed since their document was last checked; in Markdown context it reports each governed document as current, stale or unknown against its provenance. A refresh happens only for what you explicitly select, and it never stages or commits.",
     "machine": "A panel of gauges that reads the record.",
     "produces": "A read-only state or drift report.",
     "aliases": "Compatibility route: {{context-check}} is {{status drift}}.",
@@ -2365,12 +2365,12 @@
       [
         "vault",
         "run",
-        "Drift compares each governed document with its provenance: current, stale or unknown."
+        "Drift lists the HTML knowledge records whose sources changed since their last check, or reports each Markdown document as current, stale or unknown."
       ],
       [
         "confirm",
         "ask",
-        "A refresh happens only for documents you select. It never stages or commits."
+        "A refresh happens only for what you select. It never stages or commits."
       ]
     ],
     "simple": "A dashboard of the project’s current state. It only reads."

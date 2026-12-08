@@ -40,13 +40,14 @@ test('a malformed fragment on the machine page raises no error', async ({ page }
   expect(errors).toEqual([]);
 });
 
-test('a scene that shows the problem says how it ties to the page', async ({ page }) => {
+test('the provenance page plays the drift it explains, with no lead to bridge a neighbouring tour', async ({ page }) => {
   await page.goto('/concepts/provenance-drift/');
-  await expect(page.locator(`${scene} .ca-concept-scene__lead`)).toBeVisible();
-  for (const path of ['/concepts/jit-context-injection/', '/concepts/test-first/']) {
-    await page.goto(path);
-    await expect(page.locator(`${scene} .ca-concept-scene__lead`)).toHaveCount(0);
-  }
+  await expect(page.locator(`${scene} .ca-concept-scene__lead`)).toHaveCount(0);
+  const steps = page.locator(`${scene} .ca-scene__step`);
+  await expect(steps).toHaveCount(7);
+  await expect(steps.filter({ hasText: 'knowledge.py stale' })).toHaveCount(1);
+  await expect(steps.filter({ hasText: 'never decides whether the claim still holds' })).toHaveCount(1);
+  await expect(steps.last()).toContainText('heals nothing');
 });
 
 test('the JIT page plays the read hook it explains', async ({ page }) => {
