@@ -145,7 +145,9 @@ describe("documentation presentation regressions", () => {
   it("OBL-CONTENT-01 states the honest learning-path duration and governing scope", () => {
     const learningPath = readFileSync(join(docsRoot, "learn", "index.mdx"), "utf8");
 
-    expect(learningPath).toContain("3–4 hours total");
+    // The modules' own times, to the half hour; the lookups and the capstone are untimed
+    // (learning-path.test.ts checks the range against the module data).
+    expect(learningPath).toContain("3½ to 4 hours, plus lookups and the capstone");
     expect(learningPath).not.toContain(
       "configuration reference for migration, CI, and deployment scope",
     );

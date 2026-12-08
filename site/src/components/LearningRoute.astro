@@ -1,0 +1,64 @@
+---
+/* The Learning Path as a route (SITE-OVERHAUL.md S6): four stages, each ending at a proof you
+   check, stated in a line here and in full in the stage below, then the capstone. In the machine's terms the path is a lane: each stage is a stop in
+   the lane's chevron frame, and each proof takes the diamond, the frame of a decision that is
+   yours, in gold, the colour of gates and decisions and the only gold on the route. Stations link
+   to the stage sections below, so the map is plain links: no script, storage or state. The data is
+   src/data/learning-path.ts, which also renders the stages, so the map's counts and times cannot
+   drift from them, and each module's time is the one its own page states. */
+import ArbiterIcon from './ArbiterIcon.astro';
+import { frameSvg } from '../../scripts/machine/machine-render';
+import { LEARNING_CAPSTONE, LEARNING_STAGES, hoursLabel, stageTime, stageTimeLabel } from '../data/learning-path';
+
+const times = LEARNING_STAGES.map(stageTime);
+const longest = Math.max(...times.map((time) => time.maxMinutes));
+const low = times.reduce((sum, time) => sum + time.minutes, 0);
+const high = times.reduce((sum, time) => sum + time.maxMinutes, 0);
+const lookups = times.reduce((sum, time) => sum + time.lookups, 0);
+const modules = LEARNING_STAGES.reduce((sum, stage) => sum + stage.modules.length, 0);
+const duration = `${hoursLabel(low, high)} of reading and practice${lookups ? `, plus ${lookups} lookups` : ''}`;
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const diamond = frameSvg('diamond', 'ca-route-map__frame');
+const chevron = frameSvg('chevron', 'ca-route-map__frame');
+---
+
+<nav class="ca-route-map" aria-labelledby="ca-route-map-title">
+  <div class="ca-route-map__head">
+    <p class="ca-kicker ca-route-map__title" id="ca-route-map-title">The route</p>
+    <p class="ca-route-map__total">
+      {LEARNING_STAGES.length} stages, {modules} modules, {duration}, then the capstone.
+    </p>
+    <p class="ca-route-map__key" aria-hidden="true">
+      <span><span class="ca-route-map__key-frame" data-frame="chevron" set:html={chevron} />A stage on the lane</span>
+      <span><span class="ca-route-map__key-frame" data-frame="diamond" set:html={diamond} />A proof you check before going on</span>
+    </p>
+  </div>
+  <ol class="ca-route-map__track">
+    {LEARNING_STAGES.map((stage, index) => (
+      <li class="ca-route-map__station" style={`--i:${index};--share:${(times[index].maxMinutes / longest).toFixed(3)};--low:${(times[index].minutes / times[index].maxMinutes).toFixed(3)}`}>
+        <a class="ca-route-map__link" href={`#${stage.id}`}>
+          <span class="ca-route-map__stop" aria-hidden="true"><Fragment set:html={chevron} /><span>{stage.number}</span></span>
+          <span class="ca-route-map__number">Stage {stage.number}</span>
+          <span class="ca-route-map__name"><ArbiterIcon name={stage.icon} size="1.05rem" />{stage.name}</span>
+          <span class="ca-route-map__target">{capital(stage.target)}</span>
+          <span class="ca-route-map__meta">{stage.modules.length} modules · {stageTimeLabel(stage)}</span>
+          <span class="ca-route-map__effort" aria-hidden="true"><span></span></span>
+        </a>
+        <p class="ca-route-map__start"><strong>Start here if</strong> {stage.startIf}</p>
+        <p class="ca-route-map__gate">
+          <span class="ca-route-map__diamond" aria-hidden="true" set:html={diamond} />
+          <span><span class="sr-only">Proof: </span>{stage.proofLine}</span>
+        </p>
+      </li>
+    ))}
+    <li class="ca-route-map__station ca-route-map__station--capstone" style={`--i:${LEARNING_STAGES.length}`}>
+      <a class="ca-route-map__link" href={`#${LEARNING_CAPSTONE.id}`}>
+        <span class="ca-route-map__stop" aria-hidden="true"><Fragment set:html={diamond} /></span>
+        <span class="ca-route-map__number">Finish</span>
+        <span class="ca-route-map__name"><ArbiterIcon name="audit" size="1.05rem" />{LEARNING_CAPSTONE.name}</span>
+        <span class="ca-route-map__target">{capital(LEARNING_CAPSTONE.target)}</span>
+        <span class="ca-route-map__meta">{LEARNING_CAPSTONE.tasks} tasks</span>
+      </a>
+    </li>
+  </ol>
+</nav>

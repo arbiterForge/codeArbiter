@@ -221,6 +221,7 @@ export default defineConfig({
         "./src/styles/scenes.css",
         "./src/styles/explorers.css",
         "./src/styles/glossary-terms.css",
+        "./src/styles/learning-path.css",
         "./src/styles/theme.css",
         "./src/styles/guide-tables.css",
         "./src/styles/callouts.css",

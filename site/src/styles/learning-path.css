@@ -1,0 +1,374 @@
+/* The Learning Path's route map (LearningRoute.astro, SITE-OVERHAUL.md S6).
+ *
+ * The path is drawn as a lane, in the machine's symbols: each stage is a stop in the lane's
+ * chevron frame, in steel, and each proof is the diamond, the frame of a decision that is yours,
+ * in gold. Gold appears only at the proofs and the capstone, the decisions on this route; times
+ * and labels are signal blue because they inform. The route runs down the page at every width,
+ * so it reads in order on a phone, in print and to a screen reader without a second layout. */
+
+.ca-route-map {
+  container: route-map / inline-size;
+  margin-block: var(--ca-space-6) var(--ca-space-7);
+  padding: clamp(1.1rem, 3.2vw, 2rem);
+  border: 1px solid var(--ca-line);
+  border-radius: var(--ca-radius-lg);
+  background:
+    radial-gradient(circle at 0 0, rgb(122 183 255 / 8%), transparent 22rem),
+    var(--ca-blueprint),
+    var(--ca-bg-panel);
+  box-shadow: var(--ca-shadow-sm);
+}
+
+.ca-route-map p {
+  margin: 0;
+}
+
+.ca-route-map__head {
+  display: grid;
+  gap: var(--ca-space-2);
+  padding-block-end: var(--ca-space-4);
+  border-block-end: 1px solid var(--ca-line);
+}
+
+/* A title, a stage target and the capstone's label are labels, not decisions, so they take the
+ * informing blue rather than the kicker's site-wide gold. */
+.ca-route-map .ca-route-map__title,
+.ca-learning-stage .ca-kicker,
+.ca-capstone .ca-kicker {
+  color: var(--ca-info);
+}
+
+.ca-route-map__total {
+  color: var(--ca-ink);
+  font-size: var(--ca-text-lg);
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.ca-route-map__key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ca-space-2) var(--ca-space-5);
+  color: var(--ca-ink-muted);
+  font-size: var(--ca-text-xs);
+}
+
+.ca-route-map__key > span {
+  display: inline-flex;
+  gap: var(--ca-space-2);
+  align-items: center;
+}
+
+.ca-route-map__key-frame {
+  display: inline-grid;
+  color: var(--ca-steel);
+}
+
+.ca-route-map__key-frame[data-frame="diamond"] {
+  color: var(--ca-brand);
+}
+
+.ca-route-map__key-frame svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.ca-route-map__track {
+  --stop: 2.75rem;
+  position: relative;
+  display: grid;
+  margin: var(--ca-space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The lane: a line from each stop to the next, ending at the capstone. */
+.ca-route-map__station:not(:last-child)::before {
+  position: absolute;
+  inset-block: calc(var(--stop) / 2) calc(-1 * var(--stop) / 2);
+  inset-inline-start: calc(var(--stop) / 2 - 1px);
+  width: 2px;
+  background: var(--ca-line-strong);
+  content: "";
+}
+
+.ca-route-map__station {
+  position: relative;
+  display: grid;
+  gap: var(--ca-space-2);
+  padding-inline-start: calc(var(--stop) + var(--ca-space-4));
+  margin: 0;
+}
+
+.ca-route-map__link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.15rem;
+  border-radius: var(--ca-radius-sm);
+  color: var(--ca-ink);
+  text-decoration: none;
+}
+
+.ca-route-map__stop {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: grid;
+  width: var(--stop);
+  height: var(--stop);
+  place-items: center;
+  color: var(--ca-steel);
+  background: var(--ca-bg-panel);
+  border-radius: 0.6rem;
+  box-shadow: 0 0 0 5px var(--ca-bg-panel);
+  transition: color var(--ca-dur-fast) ease, filter var(--ca-dur-fast) ease;
+}
+
+.ca-route-map__stop svg {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  fill: var(--ca-bg-soft);
+  stroke-width: 1.1;
+}
+
+.ca-route-map__stop > span {
+  grid-area: 1 / 1;
+  padding-inline-end: 0.2rem;
+  color: var(--ca-ink);
+  font-family: var(--ca-font-mono);
+  font-size: var(--ca-text-sm);
+  font-weight: 700;
+}
+
+.ca-route-map__number {
+  color: var(--ca-info);
+  font-family: var(--ca-font-mono);
+  font-size: var(--ca-text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ca-route-map__name {
+  display: inline-flex;
+  gap: var(--ca-space-2);
+  align-items: center;
+  font-size: var(--ca-text-lg);
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.ca-route-map__name svg {
+  flex: none;
+  color: var(--ca-info);
+}
+
+.ca-route-map__target {
+  color: var(--ca-ink-soft);
+}
+
+.ca-route-map__meta {
+  margin-block-start: 0.2rem;
+  color: var(--ca-ink-muted);
+  font-family: var(--ca-font-mono);
+  font-size: var(--ca-text-xs);
+}
+
+/* How long the stage takes, against the longest stage. */
+.ca-route-map__effort {
+  display: block;
+  width: min(100%, 12rem);
+  height: 3px;
+  margin-block-start: 0.35rem;
+  border-radius: var(--ca-radius-pill);
+  background: var(--ca-line);
+}
+
+.ca-route-map__effort > span {
+  display: block;
+  width: calc(var(--share, 1) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  /* Solid to the stage's least time, fainter on to its most, where its pages give a range. */
+  background: linear-gradient(90deg, var(--ca-info) calc(var(--low, 1) * 100%), rgb(122 183 255 / 40%) 0);
+}
+
+.ca-route-map__start {
+  max-width: 36rem;
+  color: var(--ca-ink-soft);
+  font-size: var(--ca-text-sm);
+}
+
+.ca-route-map__start strong {
+  color: var(--ca-ink);
+}
+
+/* The proof between two stages sits on the lane: a line in the gold of a decision, in sentence
+ * case so it reads as the check it is. */
+.ca-route-map__gate {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  margin-block: var(--ca-space-2) var(--ca-space-3);
+  color: var(--ca-brand);
+  font-size: var(--ca-text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.ca-route-map__diamond {
+  position: absolute;
+  inset-inline-start: calc(-1 * (var(--ca-space-4) + var(--stop) / 2) - 0.7rem);
+  display: grid;
+  width: 1.4rem;
+  height: 1.4rem;
+  color: var(--ca-brand);
+  background: var(--ca-bg-panel);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--ca-bg-panel);
+}
+
+.ca-route-map__diamond svg {
+  width: 100%;
+  height: 100%;
+  fill: color-mix(in srgb, var(--ca-brand) 22%, var(--ca-bg-panel));
+}
+
+.ca-route-map__station--capstone .ca-route-map__stop {
+  color: var(--ca-brand);
+  filter: drop-shadow(0 0 0.6rem rgb(240 185 47 / 35%));
+}
+
+.ca-route-map__station--capstone .ca-route-map__stop svg {
+  fill: color-mix(in srgb, var(--ca-brand) 16%, var(--ca-bg-panel));
+  stroke-width: 1.2;
+}
+
+.ca-route-map__link:hover .ca-route-map__name,
+.ca-route-map__link:focus-visible .ca-route-map__name {
+  color: var(--ca-info);
+}
+
+.ca-route-map__link:hover .ca-route-map__stop,
+.ca-route-map__link:focus-visible .ca-route-map__stop {
+  color: var(--ca-info);
+  filter: drop-shadow(0 0 0.55rem rgb(122 183 255 / 40%));
+}
+
+.ca-route-map__station--capstone .ca-route-map__link:hover .ca-route-map__stop,
+.ca-route-map__station--capstone .ca-route-map__link:focus-visible .ca-route-map__stop {
+  color: var(--ca-brand);
+  filter: drop-shadow(0 0 0.7rem rgb(240 185 47 / 50%));
+}
+
+.ca-route-map__link:focus-visible {
+  outline: 2px solid var(--ca-brand-bright);
+  outline-offset: 4px;
+}
+
+/* A wider column puts the time on the right of each stage. */
+@container route-map (min-width: 40rem) {
+  .ca-route-map__link {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--ca-space-5);
+  }
+
+  .ca-route-map__number,
+  .ca-route-map__name,
+  .ca-route-map__target {
+    grid-column: 1;
+  }
+
+  .ca-route-map__meta {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-self: end;
+    justify-self: end;
+    text-align: end;
+  }
+
+  .ca-route-map__effort {
+    grid-row: 3;
+    grid-column: 2;
+    justify-self: end;
+    width: 9rem;
+  }
+}
+
+/* The route assembles as it scrolls into view where the browser can tie motion to scrolling and
+ * motion is allowed. The finished drawing is the default. Longhands only: a minifier folds an
+ * `animation` shorthand and `animation-timeline` into one shorthand that browsers reject. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .ca-route-map__station:not(:last-child)::before {
+      transform-origin: top;
+      animation-name: ca-route-map-draw;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 40%;
+    }
+
+    .ca-route-map__station {
+      animation-name: ca-route-map-arrive;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+
+    @keyframes ca-route-map-draw {
+      from { transform: scaleY(0); }
+    }
+
+    @keyframes ca-route-map-arrive {
+      from { opacity: 0; translate: 0 0.75rem; }
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .ca-route-map__station:not(:last-child)::before,
+  .ca-route-map__effort > span {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  /* An empty track with an outline, so each bar's length still reads against the longest. */
+  .ca-route-map__effort {
+    background: transparent;
+    outline: 1px solid CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .ca-route-map__stop,
+  .ca-route-map__diamond {
+    color: CanvasText;
+  }
+}
+
+@media print {
+  .ca-route-map {
+    box-shadow: none;
+    background: none;
+  }
+
+  /* Each station stays whole; the route may break between them. */
+  .ca-route-map__station {
+    break-inside: avoid;
+  }
+
+  /* The lane and the time bars are drawn as backgrounds, which print only when asked. */
+  .ca-route-map__station:not(:last-child)::before,
+  .ca-route-map__effort,
+  .ca-route-map__effort > span {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .ca-route-map__station,
+  .ca-route-map__station:not(:last-child)::before {
+    animation: none !important;
+  }
+}

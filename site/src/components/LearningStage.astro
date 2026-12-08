@@ -1,0 +1,32 @@
+---
+/* One stage of the Learning Path (src/data/learning-path.ts). The page keeps each stage's
+   `## Stage N: Name` heading, so the table of contents and the anchors stay as they were; this
+   renders what follows it. */
+import ArbiterIcon from './ArbiterIcon.astro';
+import { LEARNING_STAGES, inlineCodeHtml } from '../data/learning-path';
+
+interface Props {
+  stage: number;
+}
+
+const stage = LEARNING_STAGES.find((candidate) => candidate.number === Astro.props.stage);
+if (!stage) throw new Error(`The Learning Path has no stage ${Astro.props.stage}.`);
+const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
+---
+
+<section class="ca-learning-stage" data-learning-stage={stage.number}>
+  <div class="ca-learning-stage__head">
+    <span class="ca-learning-stage__icon"><ArbiterIcon name={stage.icon} size="1.5rem" /></span>
+    <div>
+      <p class="ca-kicker">Target: {stage.target}</p>
+      <h3>{stage.headline}</h3>
+    </div>
+  </div>
+  <p set:html={inlineCodeHtml(stage.intro)} />
+  <ol class="ca-module-list">
+    {stage.modules.map((module) => (
+      <li><a href={`${base}${module.href}`}>{module.label}</a><span>{module.minutes === undefined ? 'Lookup' : module.maxMinutes ? `${module.minutes}–${module.maxMinutes} min` : `${module.minutes} min`}</span></li>
+    ))}
+  </ol>
+  <div class="ca-learning-proof"><strong>Proof</strong> <Fragment set:html={inlineCodeHtml(stage.proof)} /></div>
+</section>

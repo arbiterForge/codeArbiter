@@ -180,9 +180,28 @@ describe("linking first mentions", () => {
     linkGlossaryTerms(root(emphasis), "guides/x", terms);
     expect(termLinks(emphasis).map(textOf)).toEqual(["hook"]);
     expect(termLinks(emphasis.children![2])).toHaveLength(0);
+    // An inline code span that MDX keeps as JSX carries its words too.
+    const jsxCode: Node = { type: "mdxJsxTextElement", name: "code", attributes: [], children: [text("git")] };
+    const mdx = el("p", {}, jsxCode, " hooks run first, then any hook.");
+    linkGlossaryTerms(root(mdx), "guides/x", terms);
+    expect(termLinks(mdx).map(textOf)).toEqual(["hook"]);
     const blocks = root(el("p", {}, "Set up git"), el("p", {}, "Hooks run first."));
     linkGlossaryTerms(blocks, "guides/x", terms);
     expect(termLinks(blocks).map(textOf)).toEqual(["Hooks"]);
+  });
+
+  it("does not carry the words before an MDX expression past it, which renders words unread", () => {
+    // The span renders "integration uses a", so the mention follows those words, not `git`.
+    const expression: Node = { type: "mdxTextExpression", value: "'integration uses a'" } as Node;
+    const span: Node = { type: "mdxJsxTextElement", name: "span", attributes: [], children: [expression] };
+    const paragraph = el("p", {}, "git ", span, " hook runs.");
+    linkGlossaryTerms(root(paragraph), "guides/x", terms);
+    expect(termLinks(paragraph).map(textOf)).toEqual(["hook"]);
+    // Words after the expression still count: `git` there rules the mention out.
+    const later = el("p", {}, "git ", { type: "mdxJsxTextElement", name: "span", attributes: [],
+      children: [{ type: "mdxTextExpression", value: "x" } as Node, text(" or git")] } as Node, " hook runs.");
+    linkGlossaryTerms(root(later), "guides/x", terms);
+    expect(termLinks(later)).toHaveLength(0);
   });
 
   it("matches a capitalised spelling only as written, and skips a mention the words before it rule out", () => {
