@@ -25,6 +25,25 @@ describe("the Learning Path", () => {
     expect(page.indexOf("<LearningRoute />")).toBeLessThan(page.indexOf("## Stage 1:"));
   });
 
+  it.skipIf(!existsSync(join(siteRoot, "dist", "index.html")))("links every module to a built page, and to a section that page has", () => {
+    // The built site holds the generated reference pages and every page's section ids.
+    for (const stage of LEARNING_STAGES) {
+      for (const module of stage.modules) {
+        const [path, section] = module.href.split("#");
+        const file = join(siteRoot, "dist", path, "index.html");
+        expect(existsSync(file), `${stage.name}: ${module.href}`).toBe(true);
+        if (section) expect(readFileSync(file, "utf8"), `${stage.name}: ${module.href}`).toContain(` id="${section}"`);
+      }
+    }
+  });
+
+  it("gives each stage a one-line proof the route can show, apart from its full proof", () => {
+    for (const stage of LEARNING_STAGES) {
+      expect(stage.proofLine.length, stage.name).toBeLessThanOrEqual(64);
+      expect(stage.proofLine, stage.name).not.toBe(stage.proof);
+    }
+  });
+
   it("links every module to a page this site has", () => {
     const generated = /^reference\//; // generated at build time; the link audit checks them
     for (const stage of LEARNING_STAGES) {
@@ -61,13 +80,15 @@ describe("the Learning Path", () => {
     }
   });
 
-  it("adds up to the total the page states", () => {
-    const stated = /time: (\d+)–(\d+) hours total/.exec(page);
+  it("adds up to the total the page states, which leaves the untimed lookups and capstone out", () => {
+    const stated = /time: "(\d+½?)–(\d+½?) hours, plus lookups and the capstone"/.exec(page);
     expect(stated).not.toBeNull();
+    const hours = (text: string) => Number.parseInt(text, 10) + (text.endsWith("½") ? 0.5 : 0);
     const low = LEARNING_STAGES.reduce((sum, stage) => sum + stageTime(stage).minutes, 0);
     const high = LEARNING_STAGES.reduce((sum, stage) => sum + stageTime(stage).maxMinutes, 0);
-    expect(low).toBeGreaterThanOrEqual(Number(stated![1]) * 60);
-    expect(high).toBeLessThanOrEqual(Number(stated![2]) * 60);
+    // The page rounds the modules' own times to the half hour.
+    expect(Math.round(low / 30) / 2).toBe(hours(stated![1]));
+    expect(Math.round(high / 30) / 2).toBe(hours(stated![2]));
     expect(LEARNING_STAGES.map(stageTimeLabel)).toEqual(["51–56 min", "50–60 min + 2 lookups", "61–77 min", "46 min + 2 lookups"]);
     expect(hoursLabel(low, high)).toBe("about 3½ to 4 hours");
   });

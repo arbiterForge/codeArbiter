@@ -1,6 +1,6 @@
 ---
 /* The Learning Path as a route (SITE-OVERHAUL.md S6): four stages, each ending at a proof you
-   check, then the capstone. In the machine's terms the path is a lane: each stage is a stop in
+   check, stated in a line here and in full in the stage below, then the capstone. In the machine's terms the path is a lane: each stage is a stop in
    the lane's chevron frame, and each proof takes the diamond, the frame of a decision that is
    yours, in gold, the colour of gates and decisions and the only gold on the route. Stations link
    to the stage sections below, so the map is plain links: no script, storage or state. The data is
@@ -47,7 +47,7 @@ const chevron = frameSvg('chevron', 'ca-route-map__frame');
         <p class="ca-route-map__start"><strong>Start here if</strong> {stage.startIf}</p>
         <p class="ca-route-map__gate">
           <span class="ca-route-map__diamond" aria-hidden="true" set:html={diamond} />
-          <span>Then a proof you check</span>
+          <span><span class="sr-only">Proof: </span>{stage.proofLine}</span>
         </p>
       </li>
     ))}

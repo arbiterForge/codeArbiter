@@ -184,19 +184,21 @@ One pull request per theme, each independently reviewable and revertible.
 ## S6 done-criteria
 
 - `/learn/` opens with the Learning Path as a route: the four stages in order, each with its
-  target, module count and time, who should start there, and the proof that ends it, then the
-  capstone. Each station links to its stage below.
+  target, module count and time, who should start there, and the proof that ends it in a line,
+  which the stage below states in full, then the capstone. Each station links to its stage below.
 - The route is drawn as a lane in the machine's symbols: a stage is a stop in the lane's chevron
   frame, and a proof is the diamond, the frame of a decision that is yours, in gold, the only gold
   on the route. A signal-blue bar under each stage shows its time against the longest stage,
   solid to its least time and fainter to its most where its pages give a range. Labels on the
-  page, such as the route's title and the stage targets, are blue, not gold.
+  page, such as the route's title, the stage targets and the capstone's label, are blue, not gold.
 - The map and the stages render from one file, `src/data/learning-path.ts`, and each module's
   time is the one its own page states in `journey.time`, a range where the page gives one. A
   lookup (a reference page, a section of a page read earlier, or a symptom-driven page) has no
-  time. A test checks that every module link resolves, that each module's time matches its page,
-  that the times add up to the page's stated total, that the map follows the page's stage
-  headings, and that the capstone's task count matches its list and its closing sentence.
+  time. Tests check that every module link resolves in the built site, to its page and to the
+  section it names; that each module's time matches its page; that the times, to the half hour,
+  are the page's stated total, which leaves the untimed lookups and the capstone out; that the map
+  follows the page's stage headings; and that the capstone's task count matches its list and its
+  closing sentence.
 - The scroll-driven drawing uses longhand animation properties: a minifier folds an `animation`
   shorthand and `animation-timeline` into one shorthand that browsers reject. A browser test checks
   the built stylesheet animates when motion is allowed.

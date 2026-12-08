@@ -35,6 +35,8 @@ export interface LearningStage {
   startIf: string;
   modules: LearningModule[];
   proof: string;
+  /** The proof in a line, for the route; the stage section below states it in full. */
+  proofLine: string;
 }
 
 export const LEARNING_STAGES: LearningStage[] = [
@@ -57,6 +59,7 @@ export const LEARNING_STAGES: LearningStage[] = [
     ],
     proof:
       "Doctor reports a healthy H-03 live-fire probe, and `$ca-status` or its host-native equivalent names your branch, stage, tasks, and questions.",
+    proofLine: "Doctor's H-03 probe is healthy and status names your branch",
   },
   {
     id: "stage-2-daily-operation",
@@ -79,6 +82,7 @@ export const LEARNING_STAGES: LearningStage[] = [
     ],
     proof:
       "Given a feature, a failing behavior with unknown cause, and a known regression, you can explain why they route to `feature`, `debug`, and `fix` respectively.",
+    proofLine: "You can say why three changes take feature, debug and fix",
   },
   {
     id: "stage-3-governed-autonomy",
@@ -99,6 +103,7 @@ export const LEARNING_STAGES: LearningStage[] = [
     ],
     proof:
       "You can locate the sprint's spec, plan, work items, logged decisions with their confidence, and exact PR head without relying on chat history.",
+    proofLine: "You can trace a sprint from its records, not the chat",
   },
   {
     id: "stage-4-power-user",
@@ -121,6 +126,7 @@ export const LEARNING_STAGES: LearningStage[] = [
     ],
     proof:
       "Starting from a hook ID, you can find its event, blocking behavior, implementation source, relevant configuration, remediation path, and durable audit record.",
+    proofLine: "You can trace a hook from its ID to its audit record",
   },
 ];
 

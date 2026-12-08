@@ -20,6 +20,9 @@ test('the route lists four stages and the capstone, each linking to its section'
   await expect(route).toContainText('about 3½ to 4 hours of reading and practice, plus 4 lookups');
   await expect(route.locator('.ca-route-map__start').first()).toContainText('Start here if');
   await expect(route.locator('.ca-route-map__gate')).toHaveCount(4);
+  // Each proof reads in a line on the route, and in full in its stage below.
+  await expect(route.locator('.ca-route-map__gate').first()).toContainText("Doctor's H-03 probe is healthy");
+  await expect(route.locator('.ca-route-map__gate').last()).toContainText('trace a hook from its ID to its audit record');
   await links.nth(2).click();
   await expect(page).toHaveURL(/#stage-3-governed-autonomy$/);
 });
@@ -68,7 +71,10 @@ test('with motion allowed the route draws itself as it scrolls in, in the built 
 test('reduced motion, print and forced colours each show the whole route at rest', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/learn/');
-  await expect(page.locator('.ca-route-map__station').first()).toHaveCSS('animation-name', 'none');
+  const first = page.locator('.ca-route-map__station').first();
+  await expect(first).toHaveCSS('animation-name', 'none');
+  // The lane segment is the station's ::before, which draws itself when motion is allowed.
+  expect(await first.evaluate((element) => getComputedStyle(element, '::before').animationName)).toBe('none');
   await page.emulateMedia({ reducedMotion: 'no-preference', media: 'print' });
   await expect(page.locator(map)).toBeVisible();
   await expect(page.locator('.ca-route-map__station').first()).toHaveCSS('animation-name', 'none');
@@ -100,8 +106,12 @@ test('gold marks only the proofs and the capstone, even on hover', async ({ page
   });
   await expect(page.locator('.ca-route-map__title')).not.toHaveCSS('color', gold);
   await expect(page.locator('[data-learning-stage] .ca-kicker').first()).not.toHaveCSS('color', gold);
+  await expect(page.locator('.ca-capstone .ca-kicker')).not.toHaveCSS('color', gold);
   await expect(page.locator('.ca-route-map__gate').first()).toHaveCSS('color', gold);
   const capstone = page.locator('.ca-route-map__station--capstone');
   await capstone.locator('a').hover();
-  await expect(capstone.locator('.ca-route-map__stop')).toHaveCSS('color', gold);
+  // The stop's colour eases over a transition that starts from gold, so read it once that ends.
+  const stop = capstone.locator('.ca-route-map__stop');
+  await stop.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+  expect(await stop.evaluate((element) => getComputedStyle(element).color)).toBe(gold);
 });

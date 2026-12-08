@@ -30,10 +30,11 @@
   border-block-end: 1px solid var(--ca-line);
 }
 
-/* A title and a stage target are labels, not decisions, so they take the informing blue rather
- * than the kicker's site-wide gold. */
+/* A title, a stage target and the capstone's label are labels, not decisions, so they take the
+ * informing blue rather than the kicker's site-wide gold. */
 .ca-route-map .ca-route-map__title,
-.ca-learning-stage .ca-kicker {
+.ca-learning-stage .ca-kicker,
+.ca-capstone .ca-kicker {
   color: var(--ca-info);
 }
 
@@ -202,7 +203,8 @@
   color: var(--ca-ink);
 }
 
-/* The proof between two stages sits on the lane. */
+/* The proof between two stages sits on the lane: a line in the gold of a decision, in sentence
+ * case so it reads as the check it is. */
 .ca-route-map__gate {
   position: relative;
   display: flex;
@@ -210,10 +212,9 @@
   min-height: 2.5rem;
   margin-block: var(--ca-space-2) var(--ca-space-3);
   color: var(--ca-brand);
-  font-family: var(--ca-font-mono);
-  font-size: var(--ca-text-xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--ca-text-sm);
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .ca-route-map__diamond {
