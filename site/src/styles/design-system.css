@@ -1110,6 +1110,13 @@ details.ca-source pre {
 }
 
 @media (forced-colors: active) {
+  /* Forced colours replace the palette, so a component that maps its own tokens to system colours
+   * gets the text colour for signal blue and steel too: its labels and markers stay legible. */
+  :root {
+    --ca-info: CanvasText;
+    --ca-steel: CanvasText;
+  }
+
   .main-pane h1#_top {
     background: none;
     color: CanvasText;
