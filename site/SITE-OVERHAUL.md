@@ -215,6 +215,28 @@ One pull request per theme, each independently reviewable and revertible.
   colours and to a screen reader; where the browser ties motion to scrolling and motion is
   allowed, the lane draws itself as it comes into view.
 
+## S7 done-criteria
+
+- Section headings are in sentence case and page titles in title case, as `VOICE.md` now says. A
+  test holds every heading to it, with the product and tool names that keep their capitals; an
+  anchor never changes, because anchors are lowercase.
+- None of 22 pages, one or more of each kind, scrolls sideways at 360, 768, 1024 or 1440 px with
+  real scrollbars, and a browser test names the widest offender if one does. The machine page's
+  header now wraps.
+- Every simple table on a docs page fits its column without sideways scrolling: it stacks into
+  labelled rows at and below its own width, which the build estimates from the text its cells
+  cannot break, and every simple table stacks at 30rem and below. A long identifier wraps after a
+  separator without changing its copied text, and a stacked row reads as label beside value on a
+  wider column. A browser test checks every page with a table at four widths.
+- Gold marks decisions, gates and actions; labels are signal blue and list markers steel, as
+  `DESIGN-SYSTEM.md` now lists. A browser test checks each kind of label on a page that has it.
+- A diagram or table that scrolls sideways takes keyboard focus while it scrolls, and axe checks
+  every hand-written page and a sample of generated pages against WCAG 2.2 A and AA, on a phone,
+  and one page of each kind on a desktop.
+- Pages describe each guard by what it checks: the hook table and the override guide no longer
+  call a log permanent or a guard complete. The enforcement page and the hook scripts say exactly
+  when the persona and the read hook's notes are injected, including Pi's trust prerequisite.
+
 ## Verification per slice
 
 Site typecheck, the full `npm test` (build, vitest, Academy base, rendered release applicability),

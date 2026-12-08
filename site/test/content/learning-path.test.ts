@@ -48,8 +48,17 @@ describe("the Learning Path", () => {
 
   it("links every module to a page this site has, and to a section that page has", () => {
     const generated = /^reference\//; // generated at build time; the link audit checks them
-    // The machine page builds a section per zone of its layout, as zone-<id>.
+    // The machine page builds a section, zone-<id>, for each zone of its layout but the lanes, and
+    // writes the lanes' section, and any other, with a literal id.
     const zones = Object.keys(JSON.parse(readFileSync(join(siteRoot, "scripts", "machine", "machine-data", "layout.json"), "utf8")).zones);
+    const machine = readFileSync(join(siteRoot, "src", "components", "CodeArbiterMachine.astro"), "utf8");
+    const machineSections = [
+      ...zones.filter((zone) => zone !== "lanes").map((zone) => `zone-${zone}`),
+      ...[...machine.matchAll(/\sid="([a-z0-9-]+)"/g)].map((match) => match[1]),
+    ];
+    // A heading-like line inside a fenced code block is not a heading.
+    const headingsOf = (text: string) => [...text.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, "").matchAll(/^#{2,6} (.+)$/gm)]
+      .map((match) => slug(match[1]));
     for (const stage of LEARNING_STAGES) {
       for (const module of stage.modules) {
         const label = `${stage.name}: ${module.href}`;
@@ -59,8 +68,8 @@ describe("the Learning Path", () => {
         const file = [".md", ".mdx", "/index.md", "/index.mdx"].map((suffix) => join(docs, `${path}${suffix}`)).find((candidate) => existsSync(candidate));
         expect(file, label).toBeDefined();
         if (!section) continue;
-        const headings = [...readFileSync(file!, "utf8").matchAll(/^#{2,6} (.+)$/gm)].map((match) => slug(match[1]));
-        const sections = path === "concepts/machine" ? [...headings, ...zones.map((zone) => `zone-${zone}`)] : headings;
+        const headings = headingsOf(readFileSync(file!, "utf8"));
+        const sections = path === "concepts/machine" ? [...headings, ...machineSections] : headings;
         expect(sections, label).toContain(section);
       }
     }
