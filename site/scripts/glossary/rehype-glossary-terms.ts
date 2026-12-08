@@ -162,6 +162,12 @@ export function linkGlossaryTerms(tree: HastNode, page: string, terms: GlossaryT
   // The words before a mention, kept to the window a rule reads, flow into inline elements such as
   // emphasis, so `git` followed by *hooks* is ruled out, but not from one block into the next.
   const keep = (text: string) => text.slice(-CONTEXT_CHARS);
+  // An MDX expression renders words the build cannot read, so no context reaches past one.
+  const after = (context: string, node: HastNode): string => {
+    if (node.type === "mdxTextExpression" || node.type === "mdxFlowExpression") return "";
+    if (node.type === "text") return keep(context + (node.value ?? ""));
+    return (node.children ?? []).reduce(after, context);
+  };
   const walk = (node: HastNode, context = "") => {
     if (!node.children || linked.size === eligible.length) return;
     const next: HastNode[] = [];
@@ -181,7 +187,7 @@ export function linkGlossaryTerms(tree: HastNode, page: string, terms: GlossaryT
         const name = child.type === "element" ? child.tagName : child.type === "mdxJsxTextElement" ? child.name : undefined;
         const inline = INLINE_TAGS.has(name ?? "");
         if (!skipped(child)) walk(child, inline ? before : "");
-        before = inline ? keep(before + textOf(child)) : "";
+        before = inline ? after(before, child) : "";
       }
       next.push(child);
     }

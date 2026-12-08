@@ -190,6 +190,20 @@ describe("linking first mentions", () => {
     expect(termLinks(blocks).map(textOf)).toEqual(["Hooks"]);
   });
 
+  it("does not carry the words before an MDX expression past it, which renders words unread", () => {
+    // The span renders "integration uses a", so the mention follows those words, not `git`.
+    const expression: Node = { type: "mdxTextExpression", value: "'integration uses a'" } as Node;
+    const span: Node = { type: "mdxJsxTextElement", name: "span", attributes: [], children: [expression] };
+    const paragraph = el("p", {}, "git ", span, " hook runs.");
+    linkGlossaryTerms(root(paragraph), "guides/x", terms);
+    expect(termLinks(paragraph).map(textOf)).toEqual(["hook"]);
+    // Words after the expression still count: `git` there rules the mention out.
+    const later = el("p", {}, "git ", { type: "mdxJsxTextElement", name: "span", attributes: [],
+      children: [{ type: "mdxTextExpression", value: "x" } as Node, text(" or git")] } as Node, " hook runs.");
+    linkGlossaryTerms(root(later), "guides/x", terms);
+    expect(termLinks(later)).toHaveLength(0);
+  });
+
   it("matches a capitalised spelling only as written, and skips a mention the words before it rule out", () => {
     const tree = root(el("p", {}, "adrs are not ADRs. The git hooks differ from a hook."));
     linkGlossaryTerms(tree, "guides/x", terms);
