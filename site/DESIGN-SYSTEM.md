@@ -15,13 +15,17 @@ into a custom layout.
 4. **Local-first delivery.** Fonts and production assets ship with the static build. The site makes
    no runtime request to a font or analytics service.
 5. **Bold, legible confidence.** The site shows the machine working rather than describing it.
-   Gold identifies decisions, gates, and primary actions; it is not a general highlight color, so
-   section labels (kickers and eyebrows) are signal blue. The
-   machine's other meanings carry the rest, as the machine's key states them (signal blue is model
-   and agent activity, red refuses, green passes, ivory is a record, steel is structure, a dashed
-   outline is outside the machine). Motion explains sequence and is removed under
-   `prefers-reduced-motion`. `SITE-OVERHAUL.md` records the owner's 2026-11-26 choice of this bolder
-   identity over the October overhaul's quieter style.
+   Gold identifies decisions, gates, and primary actions; it is not a general highlight color.
+   Gold marks a gate, a decision or a verdict, the capstone, a primary button, and what a reader
+   acts on: links, disclosure controls and the current page in navigation, which take the site
+   accent. A label informs, so it is signal blue: kickers and eyebrows, a page's level and time,
+   roles, kinds, column headers and ordinal numbers. A list marker is structure, so it is steel.
+   The landing page keeps its gold brand accents. The machine's other meanings carry the rest, as
+   the machine's key states them (signal blue is model and agent activity, red refuses, green
+   passes, ivory is a record, steel is structure, a dashed outline is outside the machine). Motion
+   explains sequence and is removed under `prefers-reduced-motion`. `SITE-OVERHAUL.md` records the
+   owner's 2026-11-26 choice of this bolder identity over the October overhaul's quieter style.
+   `test/browser/gold-labels.spec.ts` checks each kind of label on a page that has it.
 
 ## SMARTS decisions
 

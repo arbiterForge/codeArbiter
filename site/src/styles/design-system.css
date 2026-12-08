@@ -501,11 +501,12 @@ details.ca-source pre {
   display: inline-flex;
   vertical-align: -0.2em;
   margin-inline-end: 0.35rem;
-  color: var(--ca-brand-bright);
+  color: var(--ca-info);
 }
 
+/* The level and time label informs, so it is signal blue like the site's other labels. */
 .ca-page-context__meta {
-  color: var(--ca-brand);
+  color: var(--ca-info);
   font-family: var(--ca-font-mono);
   font-size: 0.7rem;
   font-weight: 700;
@@ -560,14 +561,16 @@ details.ca-source pre {
   border-block-start: 1px solid var(--ca-line);
 }
 
+/* A list marker is structure, so it takes steel; gold would spend the colour of a decision on
+ * every bullet. */
 .sl-markdown-content > ol > li::marker {
-  color: var(--ca-brand);
+  color: var(--ca-steel);
   font-family: var(--ca-font-mono);
   font-weight: 750;
 }
 
 .sl-markdown-content > ul > li::marker {
-  color: var(--ca-brand);
+  color: var(--ca-steel);
 }
 
 /* Novice-to-power-user curriculum */
@@ -596,7 +599,7 @@ details.ca-source pre {
   place-items: center;
   border: 1px solid color-mix(in srgb, var(--ca-brand) 35%, var(--ca-line));
   border-radius: 0.8rem;
-  color: var(--ca-brand-bright);
+  color: var(--ca-info);
   background: var(--ca-brand-wash);
 }
 
@@ -710,7 +713,7 @@ details.ca-source pre {
 }
 
 .ca-reference-map a > span {
-  color: var(--ca-brand);
+  color: var(--ca-info);
   font-family: var(--ca-font-mono);
   font-size: var(--ca-text-xs);
   font-weight: 750;
@@ -773,7 +776,7 @@ details.ca-source pre {
   padding: 0.3rem 0.55rem;
   border: 1px solid var(--ca-line-strong);
   border-radius: var(--ca-radius-pill);
-  color: var(--ca-brand-bright);
+  color: var(--ca-info);
   font-family: var(--ca-font-mono);
   font-size: 0.69rem;
   font-weight: 750;
