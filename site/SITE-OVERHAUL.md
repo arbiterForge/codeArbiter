@@ -55,6 +55,7 @@ One pull request per theme, each independently reviewable and revertible.
 | S5 | Glossary previews | Terms on concept and guide pages show their definition on hover or focus, from the one glossary. |
 | S6 | Learning path map | The four stages as a visual route. Progress is not stored: the docs keep no completion state, and Arbiter Academy is where progress is checked. |
 | S7 | Polish | Consistent heading case, readable simple tables on phones, a final cross-site pass. |
+| S8 | Records | The provenance page leads with HTML knowledge, the default for new projects, and a machine tour follows a change from the edit to the record you update. |
 
 ## S1 done-criteria
 
@@ -238,6 +239,17 @@ One pull request per theme, each independently reviewable and revertible.
   call a log permanent or a guard complete, and the override guide's renamed audit-trail section
   keeps its earlier anchor. The enforcement page and the hook scripts say exactly when the persona
   and the read hook's notes are injected, including Pi's trust prerequisite.
+
+## S8 done-criteria
+
+- The provenance page takes HTML knowledge first and the Markdown format second in each section:
+  what a record or entry records, what `knowledge.py stale` and the startup drift line report,
+  each disposition, the commit path and the manual route. Each statement follows
+  `core/pysrc/knowledge.py`, `includes/knowledge.md`, the context-check and commit-gate skills and
+  `session-start.py`, and the page says that nothing runs `stale` for you.
+- The page plays its own scenario, the drift tour, so it needs no lead to bridge a neighbouring
+  tour. The machine viewer lists the tour with the others.
+- The glossary's provenance entry and the status lane's drift text describe both formats.
 
 ## Verification per slice
 
