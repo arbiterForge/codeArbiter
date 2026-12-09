@@ -25,7 +25,9 @@ into a custom layout.
    passes, ivory is a record, steel is structure, a dashed outline is outside the machine). Motion
    explains sequence and is removed under `prefers-reduced-motion`. `SITE-OVERHAUL.md` records the
    owner's 2026-11-26 choice of this bolder identity over the October overhaul's quieter style.
-   `test/browser/gold-labels.spec.ts` checks each kind of label on a page that has it.
+   `test/browser/gold-labels.spec.ts` checks each kind of label on a page that has it, and every
+   kicker and eyebrow on every page, for signal blue itself: a component's own paragraph rule can
+   grey a label as easily as gild it.
 
 ## SMARTS decisions
 
