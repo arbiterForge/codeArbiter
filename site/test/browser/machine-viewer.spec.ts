@@ -54,6 +54,37 @@ test.describe('codeArbiter as a machine: 3D viewer', () => {
     await expect(stage(page).locator('#pl-h')).toHaveText(machine.tours.find((tour) => tour.id === 'tour-force-push')!.steps[0].title);
   });
 
+  test('sends a read through the hook bus, where the read hook adds its note or nothing', async ({ page }) => {
+    await page.goto(route);
+    await page.getByRole('button', { name: 'Start the 3D machine' }).click();
+    await running(page);
+    const tags = stage(page).locator('.vtag');
+    const play = (call: Record<string, string>) => page.evaluate((c) => {
+      (window as unknown as { __machine: { story: { playCall: (c: object, o: object) => void } } }).__machine.story.playCall(c, { from: 'router' });
+    }, call);
+    // A read no record governs gets nothing from the hook, and the viewer says so.
+    await play({ tool: 'read', verdict: 'allow', cmd: 'src/report/weekly.ts' });
+    await expect(tags.filter({ hasText: 'Read hook' })).toContainText('nothing governs this file', { timeout: 20_000 });
+    // A read the security policy governs gets the hook's pointer.
+    await play({ tool: 'read', verdict: 'allow', cmd: 'src/auth/session.ts', pointer: 'Security policy governs this file' });
+    await expect(tags.filter({ hasText: 'Security policy governs this file' })).toHaveCount(1, { timeout: 20_000 });
+    // The hook never blocks a read.
+    await expect(tags.filter({ hasText: 'Blocked' })).toHaveCount(0);
+  });
+
+  test('plays the read-pointer tour\'s read through the hook bus, with the security pointer', async ({ page }) => {
+    const tour = machine.tours.find((t) => t.id === 'tour-read-pointer')!;
+    const at = tour.steps.findIndex((s) => s.at === 'hook-bus');
+    expect(tour.steps[at].pointer).toBe('Security policy governs this file');
+    await page.goto(route);
+    await page.locator('#tour-read-pointer summary').click();
+    await page.locator('#tour-read-pointer [data-machine-route="tour-read-pointer"]').click();
+    await running(page);
+    for (let step = 0; step < at; step++) await stage(page).locator('#pl-next').click();
+    await expect(stage(page).locator('#pl-h')).toContainText(tour.steps[at].title);
+    await expect(stage(page).locator('.vtag', { hasText: 'Read hook' })).toContainText(tour.steps[at].pointer!, { timeout: 20_000 });
+  });
+
   test('prints the hook\'s own block message in the Guard lab', async ({ page }) => {
     await page.goto(route);
     await page.locator('#lab-guard [data-machine-route="lab-guard"]').click();

@@ -55,7 +55,7 @@ One pull request per theme, each independently reviewable and revertible.
 | S5 | Glossary previews | Terms on concept and guide pages show their definition on hover or focus, from the one glossary. |
 | S6 | Learning path map | The four stages as a visual route. Progress is not stored: the docs keep no completion state, and Arbiter Academy is where progress is checked. |
 | S7 | Polish | Consistent heading case, readable simple tables on phones, a final cross-site pass. |
-| S8 | Records | The provenance page leads with HTML knowledge, the default for new projects, and a machine tour follows a change from the edit to the record you update. |
+| S8 | Records | The provenance page leads with HTML knowledge, the default for new projects, and a machine tour follows a change from the edit to the record you update. In the machine, a read passes the hook bus where the read hook adds its note. |
 
 ## S1 done-criteria
 
@@ -250,6 +250,10 @@ One pull request per theme, each independently reviewable and revertible.
 - The page plays its own scenario, the drift tour, so it needs no lead to bridge a neighbouring
   tour. The machine viewer lists the tour with the others.
 - The glossary's provenance entry and the status lane's drift text describe both formats.
+- In the machine a read passes the hook bus, where the read hook adds a note naming what governs
+  the file, or nothing, and never blocks; the read-pointer tour plays its read there with the
+  security pointer. The read arm's text names the hook's four tiers, and its machine line says
+  what a read passes on its way to the files.
 
 ## Verification per slice
 

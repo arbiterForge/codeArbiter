@@ -72,6 +72,8 @@ export interface TourStep {
   title: string;
   text: string;
   fx?: string;
+  /** For a read sent with `call:read;…`: what the read hook names for that file. */
+  pointer?: string;
 }
 
 export interface MachineTour {
@@ -219,7 +221,7 @@ function partTexts(part: MachinePart): string[] {
     ...(part.how ?? []), ...(part.route ?? []).map((stop) => stop[2])].filter((t): t is string => typeof t === "string");
 }
 
-const stepTexts = (steps: TourStep[] = []) => steps.flatMap((step) => [step.title, step.text]);
+const stepTexts = (steps: TourStep[] = []) => steps.flatMap((step) => [step.title, step.text, ...(step.pointer ? [step.pointer] : [])]);
 
 /** Every disagreement between the curated model and the plugin sources, as one sentence each. */
 export function validateMachine(data: MachineData, sources: MachineSources): string[] {

@@ -665,7 +665,9 @@
       {
         "at": "hook-bus",
         "title": "The read hook runs first",
-        "text": "On Claude Code the read fires a PreToolUse event, and codeArbiter’s `pre-read.py` runs before the file is opened. It never blocks a read."
+        "text": "On Claude Code the read fires a PreToolUse event, and codeArbiter’s `pre-read.py` runs before the file is opened. It never blocks a read.",
+        "fx": "call:read;allow;;src/auth/session.ts",
+        "pointer": "Security policy governs this file"
       },
       {
         "at": "vault",
