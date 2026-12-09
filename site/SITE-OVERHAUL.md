@@ -229,13 +229,15 @@ One pull request per theme, each independently reviewable and revertible.
   separator without changing its copied text, and a stacked row reads as label beside value on a
   wider column. A browser test checks every page with a table at four widths.
 - Gold marks decisions, gates and actions; labels are signal blue and list markers steel, as
-  `DESIGN-SYSTEM.md` now lists. A browser test checks each kind of label on a page that has it.
+  `DESIGN-SYSTEM.md` now lists. A browser test checks each kind of label on a page that has it,
+  and every kicker and eyebrow on every page, for signal blue itself.
 - A diagram or table that scrolls sideways takes keyboard focus while it scrolls, and axe checks
   every hand-written page and a sample of generated pages against WCAG 2.2 A and AA, on a phone,
   and one page of each kind on a desktop.
 - Pages describe each guard by what it checks: the hook table and the override guide no longer
-  call a log permanent or a guard complete. The enforcement page and the hook scripts say exactly
-  when the persona and the read hook's notes are injected, including Pi's trust prerequisite.
+  call a log permanent or a guard complete, and the override guide's renamed audit-trail section
+  keeps its earlier anchor. The enforcement page and the hook scripts say exactly when the persona
+  and the read hook's notes are injected, including Pi's trust prerequisite.
 
 ## Verification per slice
 
