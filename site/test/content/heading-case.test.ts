@@ -78,15 +78,22 @@ function sentenceCase(heading: string): string {
     .join("");
 }
 
+/** Hand-written pages among paths relative to the docs folder, which use "\\" on Windows.
+ * Generated reference pages and the changelog are not hand-written. */
+function handWritten(paths: string[]): string[] {
+  return paths.filter((path) => {
+    const posix = path.replaceAll("\\", "/");
+    return /\.mdx?$/.test(posix) && !posix.startsWith("reference/") && posix !== "changelog.md";
+  });
+}
+
 function pages(dir: string): string[] {
-  return readdirSync(dir, { recursive: true, encoding: "utf8" })
-    .filter((path) => /\.mdx?$/.test(path))
-    .filter((path) => !path.startsWith("reference/") && path !== "changelog.md")
-    .map((path) => join(dir, path));
+  return handWritten(readdirSync(dir, { recursive: true, encoding: "utf8" })).map((path) => join(dir, path));
 }
 
 function headings(source: string): { line: number; text: string }[] {
-  const lines = source.split("\n");
+  // A Windows checkout may give the file CRLF line endings.
+  const lines = source.replace(/\r\n?/g, "\n").split("\n");
   let start = 0;
   if (lines[0] === "---") start = lines.indexOf("---", 1) + 1;
   const found: { line: number; text: string }[] = [];
@@ -111,6 +118,14 @@ describe("section heading case", () => {
     expect(sentenceCase("Pi: Project Trust and Child Processes")).toBe("Pi: Project trust and child processes");
     expect(sentenceCase("Mid-Feature Uninstall")).toBe("Mid-feature uninstall");
     expect(sentenceCase("What's in the `.codearbiter/` Folder")).toBe("What's in the `.codearbiter/` folder");
+  });
+
+  it("finds hand-written pages and their headings on a Windows checkout too", () => {
+    expect(handWritten(["guides\\x.md", "reference\\agents\\y.md", "reference/z.mdx", "changelog.md", "a.astro"]))
+      .toEqual(["guides\\x.md"]);
+    expect(headings("---\r\ntitle: X\r\n## Not a heading\r\n---\r\n## Run the command\r\n")).toEqual([
+      { line: 5, text: "Run the command" },
+    ]);
   });
 
   it("holds every hand-written section heading to it", () => {
