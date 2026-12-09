@@ -230,7 +230,7 @@ One pull request per theme, each independently reviewable and revertible.
   wider column. A browser test checks every page with a table at four widths.
 - Gold marks decisions, gates and actions; labels are signal blue and list markers steel, as
   `DESIGN-SYSTEM.md` now lists. A browser test checks each kind of label on a page that has it,
-  and every kicker and eyebrow on every page, for signal blue itself.
+  and every kicker and eyebrow on every page, whatever its class, for signal blue itself.
 - A diagram or table that scrolls sideways takes keyboard focus while it scrolls, and axe checks
   every hand-written page and a sample of generated pages against WCAG 2.2 A and AA, on a phone,
   and one page of each kind on a desktop.

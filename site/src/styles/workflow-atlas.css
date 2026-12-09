@@ -49,7 +49,8 @@
 .ca-atlas .inspect p{font-size:var(--ca-text-sm);margin-bottom:var(--ca-space-3)}
 .ca-atlas .inspect ol{padding-left:var(--ca-space-5);font-size:var(--ca-text-sm)}
 .ca-atlas .inspect li{padding-bottom:var(--ca-space-3);line-height:1.6}
-.ca-atlas .eyebrow{font-size:var(--ca-text-xs);text-transform:uppercase;letter-spacing:.1em;color:var(--ca-ink-muted)}
+/* A label informs, so it is signal blue (DESIGN-SYSTEM.md, principle 5). */
+.ca-atlas .eyebrow{font-size:var(--ca-text-xs);text-transform:uppercase;letter-spacing:.1em;color:var(--ca-info)}
 .ca-atlas .chips{display:flex;flex-wrap:wrap;gap:var(--ca-space-2)}
 .ca-atlas .chips button{font-size:var(--ca-text-xs);padding:var(--ca-space-1) var(--ca-space-2)}
 .ca-atlas .contextline{font-size:var(--ca-text-sm);border-left:2px dashed var(--ca-line-strong);padding-left:var(--ca-space-3);margin-block:var(--ca-space-2)}
