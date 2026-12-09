@@ -716,12 +716,12 @@
       {
         "at": "session-start",
         "title": "Startup does not certify",
-        "text": "In the Markdown format, session start hashes the recorded sources and prints one advisory drift line when one changed. In HTML knowledge it points to the knowledge instead. Either way, no warning is not proof that every claim is current."
+        "text": "In the Markdown format, session start hashes the recorded sources marked as drift triggers and prints one advisory drift line when one changed. In HTML knowledge it points to the knowledge instead. Either way, no warning is not proof that every claim is current."
       },
       {
         "at": "tool-bash",
         "title": "List what to recheck",
-        "text": "`knowledge.py stale` lists each record whose scoped paths or cited sources changed since its document was last checked, uncommitted edits included. Records it does not list are unaffected. The list is advice and blocks nothing."
+        "text": "`knowledge.py stale` lists each record whose scoped paths or cited sources changed since its document was last checked, uncommitted edits included. A record it does not list had no change under its scope or cited sources. The list is advice and blocks nothing."
       },
       {
         "at": "operator",
