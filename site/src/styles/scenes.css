@@ -364,9 +364,9 @@
   width: 1.6rem;
   height: 1.6rem;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--ca-brand) 45%, var(--ca-line));
+  border: 1px solid color-mix(in srgb, var(--ca-info) 45%, var(--ca-line));
   border-radius: 50%;
-  color: var(--ca-brand-bright);
+  color: var(--ca-info);
   font: 700 0.75rem/1 var(--ca-font-mono);
 }
 

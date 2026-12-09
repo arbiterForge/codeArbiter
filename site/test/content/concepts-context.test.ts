@@ -93,11 +93,12 @@ describe('C03 actual helper observations', () => {
 
 describe('C03 teaching and historical boundaries', () => {
   it('retains each former public heading through the concept source moves', () => {
+    // Anchors are lowercase, so a heading may change its capitals (VOICE.md) without breaking a link.
     for (const slug of ['provenance-drift', 'jit-context-injection', 'persona-and-context']) {
-      for (const heading of old(slug).match(/^## .+$/gm) ?? []) expect(page(slug)).toContain(heading);
+      for (const heading of old(slug).match(/^## .+$/gm) ?? []) expect(page(slug).toLowerCase()).toContain(heading.toLowerCase());
     }
     for (const slug of ['persona-research-basis', 'hardening-history']) {
-      for (const heading of old(slug).match(/^## .+$/gm) ?? []) expect(read(`src/content/docs/concepts/${slug}.md`)).toContain(heading);
+      for (const heading of old(slug).match(/^## .+$/gm) ?? []) expect(read(`src/content/docs/concepts/${slug}.md`).toLowerCase()).toContain(heading.toLowerCase());
     }
   });
   it('keeps advisory read behavior distinct from typed execution authority', () => {

@@ -1,10 +1,10 @@
 ---
 title: "Override a Gate Safely"
-description: "Bypass an overridable gate with /ca:override: one audit line is appended to overrides.log, your identity comes from git config user.email, and the immediate exception is permanent in the trail."
+description: "Bypass an overridable gate with /ca:override: one audit line is appended to overrides.log, your identity comes from git config user.email, and the immediate exception stays in the append-only trail."
 journey:
   level: "Power user"
   time: "9 minutes"
-  outcome: "Distinguish a repair from a justified bypass and verify the immediate, permanent audit record."
+  outcome: "Distinguish a repair from a justified bypass and verify the immediate, append-only audit record."
   prerequisites:
     - "A specific blocked gate or review finding"
     - "A configured git user email"
@@ -19,7 +19,7 @@ its external-edit boundary.
 
 Before running it, identify which kind of gate you are facing. The two paths are different.
 
-## Before You Start
+## Before you start
 
 **Routine gate** — a lint rule, a style check, a scope-creep finding, a non-security review result. The single-confirm path described in [Run the command](#run-the-command) applies.
 
@@ -31,7 +31,7 @@ Before running it, identify which kind of gate you are facing. The two paths are
 
 Under an autonomous `/ca:sprint` run, a security-critical stop is a hard-gate STOP. It surfaces to you and is never auto-decided.
 
-## When Not to Override
+## When not to override
 
 Hard gates exist because the cost of the mistake they prevent is higher than the cost of stopping. A gate that trips often signals the spec or plan was too thin, not an obstacle to work around.
 
@@ -39,12 +39,12 @@ Do not use `/ca:override` when:
 
 - H-18 blocked an attempt to disable repository activation. It has no in-session override path.
 - The gate caught a real problem. Fix the problem instead: replace the banned primitive, correct the failing test, remove the secret.
-- Routine work passed all gates. The command is not needed and running it creates a permanent log entry for no reason.
+- Routine work passed all gates. The command is not needed, and running it appends an audit entry for no reason.
 - Two sources conflict rather than one blocking the other. Use `/ca:conflict` instead.
 
 The bypass applies only to the immediate action; future commands still hit the gate.
 
-## Run the Command
+## Run the command
 
 ```text
 /ca:override "design review: retain the deprecated v2 compatibility selector until the documented v3 removal release; supported v2 clients still depend on it, this commit only"
@@ -58,7 +58,7 @@ Codex uses `$ca-override "reason"`; Claude Code uses `/ca:override "reason"`; Pi
 The command above is one illustrative design-review exception, not a captured production override.
 The audit lines below are real output from the audit helper, run in a temporary repository whose Git identity is `you@example.com`, with the timestamp shown as `<timestamp>`.
 
-## What Happens
+## What happens
 
 1. codeArbiter reads your identity from `git config user.email`. If that value is unset, it asks once. No second prompt.
 2. One line is appended to `.codearbiter/overrides.log`:
@@ -82,7 +82,7 @@ After the action:
 If the log line is absent, malformed, or unattributed, the bypass did not complete safely. Stop;
 do not add a line by hand to make the record appear complete.
 
-## Security-Critical Stops
+## Security-critical stops
 
 These require explicit per-finding acknowledgement and a heavier log entry. The single-confirm flow is not available for any of these.
 
@@ -96,13 +96,16 @@ These require explicit per-finding acknowledgement and a heavier log entry. The 
 
 4. Only after steps 1 through 3 does the bypass record. For H-09b / H-10b, recording the bypass means running `security-pass.py`, which writes a digest-bound gate-pass marker covering the specific sensitive lines approved. The commit gate then allows the commit for those exact lines.
 
-## The Audit Trail Is Permanent
+<!-- The section's earlier anchor, kept so existing links still land here. -->
+<div id="the-audit-trail-is-permanent"></div>
 
-`overrides.log` is an append-only artifact. H-05 blocks every attempt to truncate, overwrite, or delete it at the shell, Write, and Edit flanks. An empty-`old_string` Edit on a log file is also blocked, because that operation cannot be verified as an append.
+## The audit trail is append-only
 
-Once written, an override line cannot be removed. The log accumulates for the lifetime of the repository and is part of the governance record that `/ca:audit` assembles on demand.
+`overrides.log` is append-only, like the other audit logs (`triage.log`, `sprint-log.md` and `decisions/decision-log.md`). H-05 refuses the agent's writes that could change past lines: a Write, which replaces the file; a patch or MultiEdit, which cannot prove a pure append; an Edit that does not extend the log's real last lines, including one with `replace_all` or an empty `old_string`; and the common shell rewrites that spell the log's path. The shell side is a string check, so it reads a command only as written.
 
-## How Overrides Appear in the Statusline
+These guards govern the agent, not the file. The log lives in your repository, its history is your Git history, and it is part of the governance record that `/ca:audit` assembles on demand.
+
+## How overrides appear in the statusline
 
 If the statusline is wired in, the arbiter row shows `over:N`, where N is the count of non-comment lines in `overrides.log` recorded after the last checkpoint. The segment turns red when N is greater than zero. Running `/ca:checkpoint` resets the counter by recording the current total as the new baseline.
 

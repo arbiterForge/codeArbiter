@@ -70,7 +70,7 @@ sandbox sibling:
 The sandbox plugin is Claude Code-specific and has its own `/ca-sandbox:` namespace. It does not
 activate through `.codearbiter/`.
 
-## Create an Offline Box
+## Create an offline box
 
 Start with the default offline policy:
 
@@ -85,7 +85,7 @@ Before running untrusted code, inspect the reported container configuration. It 
 mount, no Docker socket, no privileged mode, all capabilities dropped, a read-only root filesystem,
 and `--network none`.
 
-## Explore and Run
+## Explore and run
 
 ```text
 /ca-sandbox:sandbox-shell "<id>"
@@ -103,7 +103,7 @@ On Git Bash, wrap container paths to prevent MSYS rewriting:
 
 PowerShell and cmd do not need that workaround.
 
-## Copy Out and Destroy
+## Copy out and destroy
 
 Copy only the artifact you intentionally want:
 
@@ -125,7 +125,7 @@ result is not success: use the destroy command's `--prune` recovery path and con
 the `ca.sandbox=1` label remain. `--keep-volume` deliberately retains source state and therefore is
 not a complete teardown.
 
-## Failure and Recovery
+## Failure and recovery
 
 | Symptom | Likely cause | Recovery |
 |---|---|---|

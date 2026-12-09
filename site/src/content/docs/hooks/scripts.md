@@ -50,8 +50,8 @@ One entry per registered script: its event, matcher, gates and fail posture.
   (`mode`, `mode --arbiter`, `mode --dangerous`, `mode --ops`, matched exactly and never as a substring)
   it flips or reports the mode and the turn never reaches the model. On any other prompt it composes
   `includes/safety-core.md` with the current mode's body and injects the result, deduplicated per
-  (session, mode, compaction generation) so a steady session pays for one injection per mode change,
-  not per turn. It refuses to compose a non-`arbiter` body the audit trail does not back, falling
+  (session, mode, compaction generation): a session pays for one injection per mode it uses, not per
+  turn, and returning to a mode it has already injected adds nothing until a compaction. It refuses to compose a non-`arbiter` body the audit trail does not back, falling
   back to `arbiter` with a diagnostic. On `PreCompact` it bumps the compaction generation so the
   first turn after a compaction re-injects.
 - **Why:** Composed injection has to live at the per-turn seam, not `SessionStart`, for a
@@ -119,10 +119,10 @@ One entry per registered script: its event, matcher, gates and fail posture.
 
 - **Event:** `PreToolUse`, matcher `Read`.
 - **Script:** `pre-read.py`.
-- **What it does:** On a Read of a governed file, assembles a budgeted (150-token ceiling), freshness-gated note naming the decision, control, or spec that governs that path, and delivers it via `additionalContext` while always allowing the Read. See [Concepts: just-in-time context injection](/concepts/jit-context-injection/) for the four-tier governing map.
-  - Searches four tiers in priority order: `security-controls.md` for security-classified files; an accepted ADR whose `governs:` glob matches the path; an approved spec whose `**Governs:**` header matches; a provenance enrichment entry whose stored hash still equals the file's current content.
-  - Each `(session, file)` pair is injected at most once. A second Read of the same file in the same session produces no injection.
-  - On a Read of a non-governed file, nothing fires. No git call runs; cost is a single index lookup.
+- **What it does:** On a Read of a file that something governs, assembles a short note (an estimated 150 tokens at most) naming what governs that path, and delivers it via `additionalContext` while always allowing the Read. See [Concepts: just-in-time context injection](/concepts/jit-context-injection/) for the four tiers.
+  - Searches four tiers in priority order: the security policy, for a path that contains the whole word `auth`, `middleware` or `jwt` (so `src/authSession.ts` counts and `author.py` does not); an accepted ADR whose `governs:` glob matches the path; a spec whose **Governs:** header matches, either an approved Markdown spec or an HTML spec in draft, ready or approved state, offered as advisory context that grants no approval; and a context record, either a Markdown provenance entry whose stored hash still equals the file's current content or a pointer to run context-check for a newer record it cannot verify at read time.
+  - Injects at most once per session and file. On Claude Code a compaction starts that count again, and in a repository with HTML specs a change to those specs does too.
+  - On a Read of a file nothing governs, nothing fires and no git call runs; a file only a context record names costs one hash.
 - **Why:** Surfaces the governing context the moment a file opens, without requiring the agent's session to have already loaded the full doc set.
 - **Fail posture:** Advisory, fail-open (always exits 0). Any error in the governing-map lookup, git call, or budget computation degrades to allow-with-no-injection. A Read is never blocked.
 
@@ -153,7 +153,7 @@ One entry per registered script: its event, matcher, gates and fail posture.
 - **Why:** Keeps long sessions inside the context budget, and surfaces an audit flow that has gone silent.
 - **Fail posture:** Non-blocking (always exits 0).
 
-## Non-Event Scripts
+## Non-event scripts
 
 These are not registered hooks. They are invoked by skills and slash commands, or wired into settings.
 
@@ -169,7 +169,7 @@ The `pre-commit` / `pre-push` shim installed into the repo's own `.git/hooks/` (
 
 These record the gate passes that `pre-bash.py` checks. `security-pass.py` is run on PASS by the crypto-compliance / secret-handling skills: it writes the **line digests** of every sensitive line the gate approved to `security-gate-passed`. `migration-pass.py` is run on PASS by the commit gate after `migration-reviewer`: it writes the **content digests** of every approved migration to `migration-gate-passed` (likewise no time window, since a migration is immutable). Both write atomically, so a half-written marker can never read as a valid pass. Binding by digest is what lets H-09b/H-10b/H-14 close the time-of-check / time-of-use window.
 
-### Command Utilities
+### Command utilities
 
 - **`init-codearbiter.py`** (`/ca:init`). Scaffolds the root-level `.codearbiter/` state store (idempotent; refuses if `CONTEXT.md` already exists). `--check` reports state and writes nothing.
 - **`taskwrite.py`** (`/ca:task`). The sanctioned legacy-board mutator (add / start / done / archive and selected work edits), written atomically. Native projects use the selected `work.py` facade.
@@ -180,6 +180,6 @@ These record the gate passes that `pre-bash.py` checks. `security-pass.py` is ru
 - **`boardsync.py`** (`/ca:task`, commit gate). Reconciles the task-board `[ ]`/`[~]`/`[x]` counters with the work, so a board transition lands atomically with its commit (ADR-0008).
 - **`babysit.py`**. Thin entry point for the `/ca:pr`+`/ca:watch` command surface, importing its `_*lib` so the logic is `py_compile`- and test-covered rather than embedded as inline `python -c` in command prose.
 
-### Shared Libraries
+### Shared libraries
 
 The `_*lib.py` files are shared internal libraries imported by the hooks and utilities above: the core `_hooklib`; the statusline stack (`_segmentslib`, `_gitlib`, `_arbiterstatelib`, `_subagentslib`, `_boxlib`, `_colorlib`, `_fmtlib`, `_sessionlib`, `_ledgerlib`); and the feature/utility libs (`_prunelib`, `_taskboardlib`, `_standuplib`, `_sloplib`, `_babysitlib`, `_provenancelib`, `_readinjectlib`, `_updatelib`). `_hooklib` is the core: it owns the activation contract, the `block`/`remind`/`warn` primitives (which also best-effort append every gate decision to the durable, append-only `.codearbiter/gate-events.log`), the centralized crypto/secret/audit-path sets (`AUDIT_LOG_BASENAMES`), and the digest helpers, so the separate hooks never drift on what they enforce.

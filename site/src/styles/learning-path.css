@@ -30,14 +30,6 @@
   border-block-end: 1px solid var(--ca-line);
 }
 
-/* A title, a stage target and the capstone's label are labels, not decisions, so they take the
- * informing blue rather than the kicker's site-wide gold. */
-.ca-route-map .ca-route-map__title,
-.ca-learning-stage .ca-kicker,
-.ca-capstone .ca-kicker {
-  color: var(--ca-info);
-}
-
 .ca-route-map__total {
   color: var(--ca-ink);
   font-size: var(--ca-text-lg);

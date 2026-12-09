@@ -93,8 +93,8 @@ describe("Feature Forge catalog explains each feature, not just lists it", () =>
     }
   });
 
-  it("has a hand-authored 'How Each Preview Works' deep-dive section", () => {
-    expect(whatsIn).toContain("## How Each Preview Works");
+  it("has a hand-authored 'How each preview works' deep-dive section", () => {
+    expect(whatsIn).toContain("## How each preview works");
   });
 
   it("every Forge feature has a matching deep-dive subsection (prose cannot silently drift)", () => {

@@ -196,7 +196,7 @@ describe("generate", () => {
       generate(pluginDir, outDir);
       const indexContent = readFileSync(join(outDir, "index.md"), "utf8");
       expect(indexContent).toContain(
-        "[How a Request Flows](/overview/#how-a-request-flows)",
+        "[How a request flows](/overview/#how-a-request-flows)",
       );
       expect(indexContent).toMatch(/command routes to an owning skill.*specialist agents/);
       expect(indexContent).toContain("Use the catalog from left to right.");

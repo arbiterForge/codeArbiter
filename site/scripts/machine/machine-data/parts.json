@@ -155,7 +155,7 @@
     "tagline": "Saved keys and values make each new token cheaper.",
     "what": "Without a cache, the model would recompute attention keys and values for every earlier token at every step. The KV cache stores them, so each new token computes only its own. This splits inference into prefill, which processes the whole prompt in parallel, and decode, which produces one token at a time. Providers also offer prompt caching, which reuses the work for an unchanged prompt prefix across requests.",
     "machine": "The cartridge rack beside the column. Each lit cartridge holds the key and value for one earlier position.",
-    "watch": "Prompt caching rewards a stable prefix. Instructions that change every turn defeat it; instructions injected once per mode change do not.",
+    "watch": "Prompt caching rewards a stable prefix. Instructions that change every turn defeat it; instructions injected once per mode do not.",
     "related": [
       "attention",
       "context-window",
@@ -539,7 +539,7 @@
     "kind": "Enforcement",
     "name": "Rules injector",
     "tagline": "Adds codeArbiter’s operating rules to the model’s context.",
-    "what": "On each prompt you submit, codeArbiter’s prompt hook composes its safety core with the current mode’s body (arbiter, dangerous or ops) and adds the result to the context. Injection is deduplicated per session, mode and compaction generation, so a steady session pays for it once per mode change rather than every turn. These rules tell the model how to route, when to stop and which rules are hard.",
+    "what": "On each prompt you submit, codeArbiter’s prompt hook composes its safety core with the current mode’s body (arbiter, dangerous or ops) and adds the result to the context. Injection is deduplicated per session, mode and compaction generation, so a session pays for it once per mode it uses rather than every turn, and a return to a mode adds nothing until a compaction. These rules tell the model how to route, when to stop and which rules are hard.",
     "machine": "The injector over the request conduit. Your request and the rules travel into the model together.",
     "watch": "Injected rules are guidance, and the model’s use of guidance is sampled like everything else. That is why the hard rules are also enforced by guards that do not depend on the model listening.",
     "source": [

@@ -119,6 +119,9 @@ test.describe('codeArbiter as a machine: 3D viewer', () => {
   });
 
   test('has no axe violations in the viewer and its panels', async ({ page }) => {
+    // Four full axe passes over a running WebGL scene take about 30 seconds on a two-core machine,
+    // the whole default budget.
+    test.setTimeout(90_000);
     await page.goto(route);
     await page.getByRole('button', { name: 'Start the 3D machine' }).click();
     await running(page);

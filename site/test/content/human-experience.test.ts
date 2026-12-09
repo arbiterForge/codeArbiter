@@ -63,9 +63,15 @@ describe("human-operable product window", () => {
     expect(guide).not.toContain("GATE: H-03 wildcard staging");
   });
 
+  it("keeps the audit-trail section's earlier anchor, so links made before its rename still land", () => {
+    const guide = read("src/content/docs/guides/overriding-a-gate.md");
+    // The heading was "The audit trail is permanent"; the anchor sits directly above its successor.
+    expect(guide).toMatch(/<div id="the-audit-trail-is-permanent"><\/div>\n\n## The audit trail is append-only\n/);
+  });
+
   it("introduces setup before statusline customization", () => {
     const guide = read("src/content/docs/guides/the-statusline.md");
-    expect(guide.indexOf("## Wire It In")).toBeLessThan(guide.indexOf("## Choose a Color Theme"));
+    expect(guide.indexOf("## Wire it in")).toBeLessThan(guide.indexOf("## Choose a color theme"));
   });
 
   it("covers the real typed diagnostic codes without binary or authority bypasses", () => {

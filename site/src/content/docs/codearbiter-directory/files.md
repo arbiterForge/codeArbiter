@@ -119,12 +119,12 @@ as proof that the project has no work.
 This is the legacy archive. Native archived items remain at their stable
 `work/WORK-<id>.html` paths and are returned by selected work reads.
 
-The permanent record of archived work. `/ca:task archive` (and `/ca:standup`'s per-item archival
+The record of archived work. `/ca:task archive` (and `/ca:standup`'s per-item archival
 sweep) moves a long-done task here so the board keeps reporting current work rather than history.
 An in-flight count that includes tasks finished three months ago stops meaning anything.
 
 Enrolled in the protected-state registry as `append-only` (hook `H-22`): a completed task has
-exactly one permanent record, so the file grows and is never rewritten in place. The archive verb
+exactly one lasting record, so the file grows and is never rewritten in place. The archive verb
 writes here *before* removing from `open-tasks.md`, so an interrupted sweep leaves a duplicate the
 next run absorbs rather than a lost record, and it refuses outright if this file exists but cannot
 be read, because rewriting an unreadable archive would discard everything already in it.
@@ -134,8 +134,8 @@ Created on first archive; an existing repository won't have one until then.
 **Writers:** `/ca:task archive` only. **Readers:** on demand; nothing computes a count from it.
 **Editable by hand?** No: guarded, append-only.
 **Delete it:** the archived history is gone and unrecoverable except through git. Nothing
-operational breaks, since the next archive recreates it, but the record it existed to make
-permanent is lost, which is the one outcome its policy is designed to prevent.
+operational breaks, since the next archive recreates it, but the record it existed to
+keep is lost, which is the one outcome its policy is designed to prevent.
 
 ## open-questions.md
 
@@ -302,7 +302,7 @@ recreate the file on its next append.
 
 ## overrides.log
 
-The append-only, permanent audit trail of every `/ca:override` bypass and every mode-plane
+The append-only audit trail of every `/ca:override` bypass and every mode-plane
 transition (`mode --dangerous`/`--ops`, a deterministic whole-prompt token flip, never a command).
 
 **Two row formats share this file. Do not read one as the other.**

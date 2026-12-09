@@ -30,10 +30,14 @@ const siteRoot = fileURLToPath(new URL("../..", import.meta.url));
 const generated = JSON.parse(
   readFileSync(join(siteRoot, "src/generated/release-applicability.json"), "utf8"),
 ) as ApplicabilityRecord;
+// A simple table repeats its column labels for a narrow column; they are aria-hidden decoration,
+// and a long identifier may carry <wbr>, which adds no character. Read the cells' own content.
 const compatibilityHtml = readFileSync(
   join(siteRoot, "dist/getting-started/compatibility/index.html"),
   "utf8",
-);
+)
+  .replace(/<span class="ca-table-cell-label"[^>]*>[^<]*<\/span>/g, "")
+  .replace(/<wbr\s*\/?>/g, "");
 const homeHtml = readFileSync(join(siteRoot, "dist/index.html"), "utf8");
 
 const compatibilityText = compatibilityHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");

@@ -15,7 +15,7 @@
 .academy-action__meta,
 .academy-command__label {
   margin: 0;
-  color: var(--ca-brand-bright);
+  color: var(--ca-info);
   font-family: var(--ca-font-mono);
   font-size: var(--ca-text-xs);
   font-weight: 650;
@@ -56,9 +56,9 @@
   width: 2.35rem;
   aspect-ratio: 1;
   place-items: center;
-  border: 1px solid var(--ca-brand);
+  border: 1px solid var(--ca-info);
   border-radius: 50%;
-  color: var(--ca-brand-bright);
+  color: var(--ca-info);
   background: var(--ca-bg-raised);
   font-family: var(--ca-font-mono);
   font-size: var(--ca-text-sm);
@@ -85,7 +85,7 @@
 
 .academy-action__meta span + span::before {
   margin-inline-end: var(--ca-space-3);
-  color: var(--ca-brand);
+  color: var(--ca-steel);
   content: "•";
 }
 
@@ -253,7 +253,7 @@
 
 .academy-overview__eyebrow {
   margin: 0;
-  color: var(--ca-brand-bright);
+  color: var(--ca-info);
   font-family: var(--ca-font-mono);
   font-size: var(--ca-text-xs);
   font-weight: 700;
@@ -371,7 +371,7 @@
   place-items: center;
   border: 1px solid var(--ca-brand);
   border-radius: var(--ca-radius-pill);
-  color: var(--ca-brand-bright);
+  color: var(--ca-info);
   font: 700 var(--ca-text-sm)/1 var(--ca-font-mono);
   content: counter(academy-setup, decimal-leading-zero);
 }
@@ -449,7 +449,7 @@
 }
 
 .academy-overview__track > p:last-of-type {
-  color: var(--ca-brand-bright);
+  color: var(--ca-info);
   font-family: var(--ca-font-mono);
   font-size: var(--ca-text-xs);
   font-weight: 650;

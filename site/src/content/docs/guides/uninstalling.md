@@ -27,7 +27,7 @@ and audit history available to the others.
 Do not delete `.codearbiter/` merely to uninstall a plugin. It contains project-owned history, not
 plugin cache.
 
-## Disable in One Repository
+## Disable in one repository
 
 Enforcement in a repository is controlled by a single flag: `arbiter: enabled` in `.codearbiter/CONTEXT.md`
 frontmatter. Every enforcement hook checks that flag through `arbiter_active()` and exits immediately,
@@ -111,12 +111,12 @@ alias. Confirm removal with `pi list`.
 Uninstalling `ca-pi` does not touch `.codearbiter/` in any repository: that state survives, the
 same as for Claude Code and Codex, and another governance host can pick it up.
 
-## Full Uninstall
+## Full uninstall
 
 Removing codeArbiter entirely has five pieces. Order matters because the first two use files inside
 the installed payload.
 
-### 1. Remove the Claude Code Statusline
+### 1. Remove the Claude Code statusline
 
 If you wired the statusline with <kbd>/ca:statusline</kbd>, remove it **before** uninstalling the
 plugin (the command needs the plugin's `wire-statusline.py` to run):
@@ -134,7 +134,7 @@ If you already uninstalled the plugin first, `/ca:statusline uninstall` is no lo
 `~/.claude/settings.json` by hand and remove the `statusLine` entry that points at
 `hooks/statusline.py` under the plugin's cache path.
 
-### 2. Remove Each Host's Git-Backstop Registration
+### 2. Remove each host's Git-backstop registration
 
 An activated host may install one shared POSIX-shell shim at `pre-commit` and `pre-push` (under the
 repository's effective Git hooks directory). The shim reads each
@@ -181,7 +181,7 @@ entry reports no change. Run `git rev-parse --git-common-dir` inside the target 
 `codearbiter-hooksd` to locate the shared registry. The common directory is intentional: linked
 worktrees share the same host registrations.
 
-### 3. Uninstall the Host Packages
+### 3. Uninstall the host packages
 
 Claude Code:
 
@@ -211,7 +211,7 @@ payload behind.
 [What each host's uninstall removes](/guides/uninstalling/details/#what-each-hosts-uninstall-removes)
 covers the per-host effect and the Claude Code marketplace entry.
 
-### 4. Remove the Shared Git Shims After the Last Host
+### 4. Remove the shared Git shims after the last host
 
 Skip this step when any codeArbiter governance host remains installed. For a complete uninstall,
 first resolve the directory Git actually reads:
@@ -228,7 +228,7 @@ belongs to another tool and must remain. After both sentinel shims are gone, rem
 registry entry. An empty registry fails closed, so do not leave the shared shim pointing at an empty
 directory after a complete uninstall.
 
-### 5. Decide What Happens to `.codearbiter/`
+### 5. Decide what happens to `.codearbiter/`
 
 Uninstalling the plugin does **not** touch `.codearbiter/` in any repository. That directory is your
 repo's state (specs, plans, ADRs, the decision log, tribunal reports, and the append-only overrides
@@ -249,7 +249,7 @@ Windows PowerShell the scoped equivalent is `Remove-Item -LiteralPath .codearbit
 the verified repository root. This deletion is not required for dormancy or plugin removal and is
 not recoverable unless Git or your archive contains the files.
 
-## Mid-Feature Uninstall
+## Mid-feature uninstall
 
 If you uninstall while a `/ca:feature` or `/ca:sprint` run is in progress, check its state first.
 

@@ -8,6 +8,8 @@ import { LEARNING_CAPSTONE, LEARNING_STAGES, hoursLabel, inlineCodeHtml, stageTi
 const siteRoot = resolve(import.meta.dirname, "..", "..");
 const docs = join(siteRoot, "src", "content", "docs");
 const page = readFileSync(join(docs, "learn", "index.mdx"), "utf8");
+/** A page's frontmatter, with either line ending: a Windows checkout may give the docs CRLF. */
+const frontmatter = (text: string) => /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
 const slug = (heading: string) => heading.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s+/g, "-");
 
 describe("the Learning Path", () => {
@@ -46,8 +48,17 @@ describe("the Learning Path", () => {
 
   it("links every module to a page this site has, and to a section that page has", () => {
     const generated = /^reference\//; // generated at build time; the link audit checks them
-    // The machine page builds a section per zone of its layout, as zone-<id>.
+    // The machine page builds a section, zone-<id>, for each zone of its layout but the lanes, and
+    // writes the lanes' section, and any other, with a literal id.
     const zones = Object.keys(JSON.parse(readFileSync(join(siteRoot, "scripts", "machine", "machine-data", "layout.json"), "utf8")).zones);
+    const machine = readFileSync(join(siteRoot, "src", "components", "CodeArbiterMachine.astro"), "utf8");
+    const machineSections = [
+      ...zones.filter((zone) => zone !== "lanes").map((zone) => `zone-${zone}`),
+      ...[...machine.matchAll(/\sid="([a-z0-9-]+)"/g)].map((match) => match[1]),
+    ];
+    // A heading-like line inside a fenced code block is not a heading.
+    const headingsOf = (text: string) => [...text.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, "").matchAll(/^#{2,6} (.+)$/gm)]
+      .map((match) => slug(match[1]));
     for (const stage of LEARNING_STAGES) {
       for (const module of stage.modules) {
         const label = `${stage.name}: ${module.href}`;
@@ -57,11 +68,17 @@ describe("the Learning Path", () => {
         const file = [".md", ".mdx", "/index.md", "/index.mdx"].map((suffix) => join(docs, `${path}${suffix}`)).find((candidate) => existsSync(candidate));
         expect(file, label).toBeDefined();
         if (!section) continue;
-        const headings = [...readFileSync(file!, "utf8").matchAll(/^#{2,6} (.+)$/gm)].map((match) => slug(match[1]));
-        const sections = path === "concepts/machine" ? [...headings, ...zones.map((zone) => `zone-${zone}`)] : headings;
+        const headings = headingsOf(readFileSync(file!, "utf8"));
+        const sections = path === "concepts/machine" ? [...headings, ...machineSections] : headings;
         expect(sections, label).toContain(section);
       }
     }
+  });
+
+  it("reads a page's frontmatter whichever line ending the checkout gives it", () => {
+    expect(frontmatter("---\ntime: 6 minutes\n---\nBody")).toBe("time: 6 minutes");
+    expect(frontmatter("---\r\ntime: 6 minutes\r\n---\r\nBody")).toBe("time: 6 minutes");
+    expect(frontmatter("No frontmatter")).toBe("");
   });
 
   it("gives each module the time its own page states, and none to a lookup", () => {
@@ -71,7 +88,7 @@ describe("the Learning Path", () => {
         const section = module.href.includes("#");
         const path = module.href.replace(/#.*$/, "").replace(/\/$/, "");
         const file = [".md", ".mdx", "/index.md", "/index.mdx"].map((suffix) => join(docs, `${path}${suffix}`)).find((candidate) => existsSync(candidate));
-        const front = file ? (readFileSync(file, "utf8").match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "") : "";
+        const front = file ? frontmatter(readFileSync(file, "utf8")) : "";
         // A page states its time as "6 minutes", "15 min ..." or a range such as "10–15 min ...".
         const time = /^\s+time:\s*"?(\d+)(?:\s*[–-]\s*(\d+))?\s*(?:min|minutes)\b/m.exec(front);
         if (section || !time) {

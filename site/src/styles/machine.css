@@ -83,6 +83,7 @@
 
 .ca-machine__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--ca-space-2);
 }

@@ -59,9 +59,9 @@ pi install git:github.com/arbiterForge/codeArbiter@ca-pi-v<version>
 Replace `<version>` with only the numeric suffix from the chosen tag. For example, the tag
 `ca-pi-v%%fact=release.ca-pi%%` maps to `@ca-pi-v%%fact=release.ca-pi%%`; keep the full tag in the source. `pi list` and
 `pi config` let you verify the installed source before trusting it. See
-[Trust and Security](#trust-and-security) below.
+[Trust and security](#trust-and-security) below.
 
-## 2. Grant Project Trust
+## 2. Grant project trust
 
 Installing the plugin does not enforce anything. After inspecting the project, grant Pi project
 trust, then start a fresh session. The parent only registers repository-aware dispatch, farm
@@ -69,7 +69,7 @@ preview, and native compaction once the current session reports affirmative proj
 repository is enabled, and the enforcement lifecycle is ready. Nothing repository-aware runs before
 that: a session started before trust was granted, or before it opted the repo in, stays inert.
 
-## 3. Scaffold and Activate the Repo
+## 3. Scaffold and activate the repo
 
 In the target repository, run `/ca-init`:
 
@@ -99,7 +99,7 @@ wrappers, and the H-03 wrapper self-test. The module-identity row proves self-co
 operator-launched Pi CLI, imported module, package root, and reported version. It does **not** prove
 publisher authenticity. Verify the source separately with `pi list` and `pi config`.
 
-## Rich Footer
+## Rich footer
 
 In an interactive, trusted session, `ca-pi` installs a rich footer that preserves Pi's native
 session information and adds codeArbiter state and usage metrics. There is no separate wiring
@@ -109,12 +109,12 @@ On session shutdown, the extension restores Pi's native footer. If custom-footer
 fails or the required interactive UI surface is absent, it also restores the native footer and
 prints a bounded direction to run `/ca-doctor`; governance does not depend on the footer rendering.
 
-## Trust and Security
+## Trust and security
 
 See [Enforcement & Security](/enforcement/#pi-project-trust-and-child-processes) for the project-trust
 gate, parent-only dispatch tools, and child-process environment minimization.
 
-## Uninstall, Upgrade, and Version Pinning
+## Uninstall, upgrade, and version pinning
 
 `ca-pi` is versioned independently as `ca-pi-v<version>` tags, not tied to the `ca`/`ca-codex`
 release cadence. See [Uninstall & Disable](/guides/uninstalling/#pi) for pinning, upgrading, and

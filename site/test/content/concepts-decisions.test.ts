@@ -23,7 +23,8 @@ describe('C02 source and evidence distinctions', () => {
   it('retains every former public section heading when the source moves to MDX', () => {
     for (const slug of ['smarts', 'adrs', 'checkpoints', 'auditability']) {
       const old = baseline(`site/src/content/docs/concepts/${slug}.md`);
-      for (const heading of old.match(/^## .+$/gm) ?? []) expect(page(slug)).toContain(heading);
+      // Anchors are lowercase, so a heading may change its capitals (VOICE.md) without breaking a link.
+      for (const heading of old.match(/^## .+$/gm) ?? []) expect(page(slug).toLowerCase()).toContain(heading.toLowerCase());
     }
   });
   it('uses six even-handed non-numeric lenses with valid short cells', () => {
@@ -185,12 +186,12 @@ it('explains SMARTS depths, Unknown and authority', () => {
     'and no table', 'dispatches no grader or scout', 'does not authorize anything by itself',
     'SMARTS: no material solution choice',
     'only after the root cause is confirmed']) expect(depths).toContain(phrase);
-  const unknown = sectionOf('### Unknown is not Indifferent');
+  const unknown = sectionOf('### Unknown is not indifferent');
   for (const phrase of ['**Indifferent** is a finding', '**Unknown** is an admission', 'names its missing observation',
     'decision-critical', 'never quietly becomes Indifferent', 'blocks a strong recommendation',
     'cannot bypass a hard gate or manufacture authority']) expect(unknown).toContain(phrase);
   expect(sectionOf('## Context before verdicts')).toContain('creates no new project or configuration file');
-  expect(sectionOf('## Verdicts and Strength')).toContain('**Weak**, **Indifferent** or **Unknown**');
+  expect(sectionOf('## Verdicts and strength')).toContain('**Weak**, **Indifferent** or **Unknown**');
   for (const phrase of ['SMARTS grants no approval.', 'non-SMARTS considerations',
     'Interactive reconciliation needs an explicit user choice.']) expect(smarts).toContain(phrase);
   expect(smarts).not.toMatch(/Indifferent when[^.]*uncertain/);

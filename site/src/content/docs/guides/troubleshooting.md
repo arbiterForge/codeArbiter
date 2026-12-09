@@ -18,7 +18,7 @@ be trusted through `/hooks`; start a fresh thread after approving a changed set.
 For a defect in **your application**, use [Investigate and fix a defect](/guides/investigate-and-fix/).
 Doctor diagnoses codeArbiter installation and enforcement; it is not an application root-cause analysis.
 
-## Run the Check
+## Run the check
 
 Open the project where the problem appears and run the host-native command:
 
@@ -29,9 +29,9 @@ $ca-doctor
 
 Doctor prints a result for each check and exits 0 if all pass, non-zero otherwise. Fix failures in the order reported: later failures are often downstream of the first.
 
-## What Doctor Checks
+## What doctor checks
 
-### Interpreter Health
+### Interpreter health
 
 Doctor confirms that the interpreter selected by the active adapter resolves. Claude Code carries
 its documented `python3`/`python` fallback shape. Codex uses OS-specific hook handlers and reports a
@@ -41,19 +41,19 @@ case, a failed interpreter row means governance is not healthy.
 
 **To fix:** add Python 3 to PATH. Verify outside Claude Code with `python3 --version` or `python --version`. At least one must succeed.
 
-### Payload Integrity
+### Payload integrity
 
 Doctor checks that the plugin payload is internally consistent and all expected files are present.
 
 **To fix:** if integrity fails, reinstall or update the plugin.
 
-### Stale-Cache Detection
+### Stale-cache detection
 
 Cached payload data and settings paths can lag behind a plugin update. Doctor detects outdated entries and reports which ones are stale.
 
 **To fix:** run `/ca:doctor` after every plugin update and follow the remediation it prints.
 
-### Repo Activation
+### Repo activation
 
 Doctor reads `.codearbiter/CONTEXT.md` and checks three things:
 
@@ -84,13 +84,13 @@ If the file is absent, run `/ca:init` to scaffold it.
   <figcaption>Use the same three-state classification when reading doctor output.</figcaption>
 </figure>
 
-### Live-Fire Hook Probe
+### Live-fire hook probe
 
 Doctor runs a hook invocation to confirm a hook binary actually executes end-to-end, not just that an interpreter binary is on PATH. A passing interpreter check alongside a failing probe points to a registration or permissions problem with the hook files themselves.
 
 **To fix:** reinstall the plugin to repair hook registration.
 
-### Statusline Wiring
+### Statusline wiring
 
 **Claude Code only.** Codex has no statusline surface; do not treat that absence as a failed check.
 
@@ -133,14 +133,14 @@ Pi has several distinct silent-inactivity states that look alike but have differ
 
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
-| Nothing enforces, no orchestrator persona | `.codearbiter/CONTEXT.md` missing or `arbiter: enabled` not set | Run `/ca-init`, per [Repo Activation](#repo-activation) above |
+| Nothing enforces, no orchestrator persona | `.codearbiter/CONTEXT.md` missing or `arbiter: enabled` not set | Run `/ca-init`, per [Repo activation](#repo-activation) above |
 | Repo is enabled but still dormant | Pi project trust not granted | Grant Pi project trust for the repo, then start a fresh session |
 | Trust was just granted but still dormant | Trust was granted in the current session, not a fresh one | Start a new session after granting trust: the parent registers repository-aware dispatch only on a fresh session that reports the trust decision |
 | Mutating calls fail, or an interpreter breadcrumb appears | Python 3 not on `PATH` | Add Python 3 to `PATH`; `ca-pi` blocks mutating calls rather than failing silently when the interpreter is missing |
 | `/ca-<name>` doesn't do anything | Wrong invocation syntax | Pi uses `/ca-<name>` generated aliases with `/skill:ca-<name>` as the host-native fallback. This differs from Codex's `$ca-<name>` convention |
 | Doctor reports an unsupported version | Pi CLI is not %%fact=pi.supported%% | Install Pi %%fact=pi.supported%%, the supported version for this release line; see [Compatibility](/getting-started/compatibility/) |
 
-## Symptom Reference
+## Symptom reference
 
 | Symptom | Likely cause | Suggested check |
 |---------|--------------|-----------------|

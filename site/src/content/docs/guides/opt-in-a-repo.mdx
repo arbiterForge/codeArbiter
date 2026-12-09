@@ -104,7 +104,7 @@ explains the substantial greenfield interview and its three documents. [Understa
 project](/guides/understand-an-existing-project/) explains scout extraction, source evidence and
 the gap interview. Brownfield extraction does not invent the greenfield plan set.
 
-## 1. Scaffold the State Store
+## 1. Scaffold the state store
 
 Open the target repository in one supported host and invoke its native command:
 
@@ -116,7 +116,7 @@ Open the target repository in one supported host and invoke its native command:
 
 `/ca:init` creates `.codearbiter/` at the repo root and routes to the right context builder for your situation. If the directory already exists, it will not overwrite what is there.
 
-## 2. Complete the Context Build
+## 2. Complete the context build
 
 `/ca:init` routes based on whether the repository has existing code:
 
@@ -131,7 +131,7 @@ Brownfield derives context from scout reports and asks you to resolve or explici
 The resulting context files supply later planning, review and enforcement with project facts.
 Do not mark a stub initialized just because the activation flag exists.
 
-## 3. Confirm the Activation Flag
+## 3. Confirm the activation flag
 
 Open `.codearbiter/CONTEXT.md` and confirm the leading frontmatter. A fresh scaffold writes these
 first five lines; `stage` and `context-format` record the maturity stage and the context format:
@@ -148,7 +148,7 @@ A file with no frontmatter at all is silently dormant. A frontmatter block that 
 Once the flag is present and the block is closed, the next supported-host session opens with the
 orchestrator active and every gate armed.
 
-## 4. Restart and Prove Enforcement
+## 4. Restart and prove enforcement
 
 Close the current session and open a fresh one in the same repository. The first response should
 include the codeArbiter startup briefing: stage, blocking questions, in-flight tasks, and a pointer
@@ -166,7 +166,7 @@ Doctor's harmless H-03 probe should be blocked. If the briefing is absent or the
 the repository is not proven active. Follow [Troubleshooting](/guides/troubleshooting/) before
 starting governed work.
 
-## Common Stops
+## Common stops
 
 | Symptom | Meaning | Recovery |
 |---|---|---|

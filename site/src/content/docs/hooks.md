@@ -36,7 +36,7 @@ decision into its structured hook result. Pi wraps its native tools and sends no
 the bridge. Every surface checks the same repository activation state; see
 [Enforcement & Security](/enforcement/) for the activation contract and fail posture.
 
-## Trace One Live Decision
+## Trace one live decision
 
 Use a disposable repository or the quickstart's live-fire probe. Do not manufacture a destructive
 case in active work just to exercise a gate.

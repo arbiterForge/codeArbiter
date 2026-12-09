@@ -281,8 +281,9 @@ header.header {
   vertical-align: top;
 }
 
+/* A column header is a label: signal blue informs, and gold stays for decisions and gates. */
 .sl-markdown-content th {
-  color: var(--ca-brand-bright);
+  color: var(--ca-info);
   background: rgb(17 24 33 / 94%);
   font: 700 0.68rem/1.35 var(--ca-font-mono);
   letter-spacing: 0.09em;
@@ -298,7 +299,7 @@ header.header {
 }
 
 .sl-markdown-content tbody tr:hover {
-  background: rgb(240 185 47 / 4.5%);
+  background: color-mix(in srgb, var(--ca-info) 5%, transparent);
 }
 
 .sl-markdown-content tr:last-child > :is(th, td) {
@@ -342,10 +343,12 @@ details.ca-source pre {
   color: var(--ca-ink);
 }
 
+/* A kicker labels what follows. Labels inform, so they take signal blue; gold stays for decisions,
+ * gates and primary actions (DESIGN-SYSTEM.md, principle 5). */
 .ca-eyebrow,
 .ca-kicker {
   margin: 0;
-  color: var(--ca-brand);
+  color: var(--ca-info);
   font-family: var(--ca-font-mono);
   font-size: var(--ca-text-xs);
   font-weight: 700;
@@ -498,11 +501,12 @@ details.ca-source pre {
   display: inline-flex;
   vertical-align: -0.2em;
   margin-inline-end: 0.35rem;
-  color: var(--ca-brand-bright);
+  color: var(--ca-info);
 }
 
+/* The level and time label informs, so it is signal blue like the site's other labels. */
 .ca-page-context__meta {
-  color: var(--ca-brand);
+  color: var(--ca-info);
   font-family: var(--ca-font-mono);
   font-size: 0.7rem;
   font-weight: 700;
@@ -557,14 +561,16 @@ details.ca-source pre {
   border-block-start: 1px solid var(--ca-line);
 }
 
+/* A list marker is structure, so it takes steel; gold would spend the colour of a decision on
+ * every bullet. */
 .sl-markdown-content > ol > li::marker {
-  color: var(--ca-brand);
+  color: var(--ca-steel);
   font-family: var(--ca-font-mono);
   font-weight: 750;
 }
 
 .sl-markdown-content > ul > li::marker {
-  color: var(--ca-brand);
+  color: var(--ca-steel);
 }
 
 /* Novice-to-power-user curriculum */
@@ -593,7 +599,7 @@ details.ca-source pre {
   place-items: center;
   border: 1px solid color-mix(in srgb, var(--ca-brand) 35%, var(--ca-line));
   border-radius: 0.8rem;
-  color: var(--ca-brand-bright);
+  color: var(--ca-info);
   background: var(--ca-brand-wash);
 }
 
@@ -707,7 +713,7 @@ details.ca-source pre {
 }
 
 .ca-reference-map a > span {
-  color: var(--ca-brand);
+  color: var(--ca-info);
   font-family: var(--ca-font-mono);
   font-size: var(--ca-text-xs);
   font-weight: 750;
@@ -770,7 +776,7 @@ details.ca-source pre {
   padding: 0.3rem 0.55rem;
   border: 1px solid var(--ca-line-strong);
   border-radius: var(--ca-radius-pill);
-  color: var(--ca-brand-bright);
+  color: var(--ca-info);
   font-family: var(--ca-font-mono);
   font-size: 0.69rem;
   font-weight: 750;
@@ -1104,6 +1110,13 @@ details.ca-source pre {
 }
 
 @media (forced-colors: active) {
+  /* Forced colours replace the palette, so a component that maps its own tokens to system colours
+   * gets the text colour for signal blue and steel too: its labels and markers stay legible. */
+  :root {
+    --ca-info: CanvasText;
+    --ca-steel: CanvasText;
+  }
+
   .main-pane h1#_top {
     background: none;
     color: CanvasText;

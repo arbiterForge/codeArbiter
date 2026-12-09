@@ -12,7 +12,7 @@ journey:
 Detail behind the [Compatibility](/getting-started/compatibility/) requirements matrix: Git layouts
 and runtimes, the structured HTML workflow, and what codeArbiter depends on.
 
-## Git Runtime Boundary
+## Git runtime boundary
 
 Hook registration and linked-worktree metadata are supported when one native runtime owns the
 checkout and continues to use it with that runtime's Git, Python, and hook shell.
@@ -47,7 +47,7 @@ capability, not a parsed version string, and never retries a proof read without 
 Missing committed objects still block verification: the verifier neither fetches them nor
 substitutes current working-tree bytes.
 
-## Structured HTML Workflow Prerequisites
+## Structured HTML workflow prerequisites
 
 New full feature and sprint work requires both the installation-pinned native
 artifact helper and the installed host's production authority adapters. A native
@@ -70,7 +70,7 @@ verification and review gate remain required. See the
 [artifact workflow contract](https://github.com/arbiterForge/codeArbiter/blob/main/core/surface/includes/artifacts.md)
 for the current boundaries.
 
-## Third-Party Dependencies
+## Third-party dependencies
 
 The Python hook core imports only the Python standard library. It requires no `pip install` or
 third-party Python packages (ADR-0004).
