@@ -96,6 +96,9 @@ These require explicit per-finding acknowledgement and a heavier log entry. The 
 
 4. Only after steps 1 through 3 does the bypass record. For H-09b / H-10b, recording the bypass means running `security-pass.py`, which writes a digest-bound gate-pass marker covering the specific sensitive lines approved. The commit gate then allows the commit for those exact lines.
 
+<!-- The section's earlier anchor, kept so existing links still land here. -->
+<div id="the-audit-trail-is-permanent"></div>
+
 ## The audit trail is append-only
 
 `overrides.log` is append-only, like the other audit logs (`triage.log`, `sprint-log.md` and `decisions/decision-log.md`). H-05 refuses the agent's writes that could change past lines: a Write, which replaces the file; a patch or MultiEdit, which cannot prove a pure append; an Edit that does not extend the log's real last lines, including one with `replace_all` or an empty `old_string`; and the common shell rewrites that spell the log's path. The shell side is a string check, so it reads a command only as written.
