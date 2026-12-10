@@ -1,13 +1,13 @@
 ---
 title: Provenance & Context Drift
-description: "Follow a repository claim back to its recorded source, distinguish changed bytes from incorrect meaning, and choose re-scout, re-baseline or defer without hiding uncertainty."
+description: "Follow a repository claim back to its recorded source, find the claims a change may have outdated, and choose refresh, re-baseline or defer without hiding uncertainty."
 journey:
   level: Power user
   time: "12 minutes"
-  outcome: "Explain why a context claim may be stale, what the recorded hashes establish, and how the correct maintenance path preserves that distinction."
+  outcome: "Explain why a context claim may be stale, what each knowledge format records about its sources, and how the correct maintenance path keeps changed bytes apart from a wrong claim."
   prerequisites:
-    - A repository with provenance-tracked context
-  proof: "You can identify the backing path, explain its changed or missing status, and justify a disposition without treating silence as fresh evidence."
+    - A repository with recorded context
+  proof: "You can name the records a change may have outdated, explain what the format's check establishes, and justify a disposition without treating silence as fresh evidence."
 ---
 
 import ContextExplorer from '../../../components/ContextExplorer.astro';
@@ -20,94 +20,167 @@ package uses one module system, the tests run through one command, or authentica
 one entry point. Code changes can invalidate those statements even though the document still
 looks complete.
 
-**Provenance records where a claim came from. Drift detection identifies recorded source bytes
-that no longer match. Neither one proves that the claim was correct in the first place.**
+**Each knowledge format records where a claim came from, and its check finds the claims whose
+sources changed. Neither one proves that a claim was correct in the first place.**
 
-HTML-knowledge repositories record this per claim instead: each source-observed record cites
-its files, each document keeps the commit it was last checked against, and `knowledge.py stale`
-lists exactly the records whose cited files changed since then. That check is advisory and never
-blocks a commit. The rest of this page describes the Markdown-format provenance records.
+New projects keep their context as HTML knowledge: `init` writes `context-format: html`, and the
+documents live in `.codearbiter/context/`. A repository initialized with `--format markdown`, or
+one not yet converted, keeps Markdown documents with provenance records in
+`.codearbiter/.provenance/`. `knowledge.py format` says which a repository uses. The rule is the
+same in both; the records and the checks differ, so each section below takes HTML knowledge
+first and the Markdown format second.
 
-This is not a promise that every sentence has a provenance record. The mechanism covers the
-entries actually recorded under `.codearbiter/.provenance/`, and routine drift alarms consider
-only entries whose `drift_trigger` is explicitly `true`.
+This is not a promise that every sentence has a recorded source. A claim from an interview cites
+none, and neither format's check can test a claim that cites nothing.
 
-<ConceptScene scenario="tour-memory" lead="codeArbiter keeps its memory in the repository, not in the model. This tour shows why. The rest of this page shows how a written claim records the files it came from, and how a change to those files is flagged." />
+<ConceptScene scenario="tour-drift" />
 
 ## Follow one claim back to its source
 
-A derived document and its provenance record have different jobs. The document teaches the
-project's conventions. The JSON record identifies the document, its creation date, whether it
-came from an interview, and the backing entries. An entry can name a repository-relative path,
-its recorded Git content hash, claims and their source lines, and whether changes should trigger
-a drift alarm.
+In HTML knowledge a claim is a typed record with a stated basis: `user-reported`,
+`source-observed`, `inferred`, `proposed` or `unknown`. A `source-observed` record cites what it
+read through `source_refs`, which name entries in the document's sources, and a record can be
+scoped to the paths it describes. A document can also keep a baseline: the commit at which its
+records were last checked. A new or converted document starts without one and gets one the first
+time `knowledge.py rebaseline` runs for it. Read and change the records only through
+`knowledge.py`; never edit the HTML by hand.
 
-For example, a claim in `tech-stack.md` might be backed by `package.json`. If the package changes
-from module syntax to commonjs, the old hash differs and the old statement may now be wrong.
-If only whitespace changes, the hash also differs, but the statement might still hold. **The
-hash tells you to inspect the relationship; it does not choose the interpretation.**
+For example, the tech-stack document might hold this record:
+
+```text
+FACT-003  The service uses CommonJS modules
+  basis   source-observed
+  scope   src/**
+  cites   SRC-002  package.json
+```
+
+If `package.json` changes from CommonJS to ES modules, the claim may now be wrong. If only its
+whitespace changes, the file still changed, but the claim still holds. **A changed source tells
+you which claims to recheck; it does not decide whether they still hold.**
+
+In the Markdown format a JSON provenance record sits beside the document, in one of two schemas.
+A legacy v1 record lists entries: each names a repository-relative path, its Git content hash when
+one was recorded, the claims it backs with their source lines where recorded, and whether a change
+should raise a drift alarm (`drift_trigger`). Routine drift alarms consider only entries whose `drift_trigger` is explicitly
+`true`. A managed v2 record, the kind the context writer creates, holds the document's own SHA-256
+digest and, for each claim, its evidence: a source path with that file's SHA-256 digest, or a set
+of scope paths with a digest of their membership.
+
+## What happens when source changes
+
+In HTML knowledge, `knowledge.py stale` lists, for each document, the records whose scoped paths
+or cited sources changed since the document's baseline: in commits since then, and in
+uncommitted, staged and untracked files. A record nothing changed under is not listed. A document
+with no baseline, which is how every new or converted document starts, is reported as having none,
+not as stale, and none of its records are checked. Its JSON looks like this, trimmed:
+
+```json
+{
+  "head": "…",
+  "documents": [
+    {
+      "artifact_id": "CTX-TECH-STACK",
+      "baseline": "…",
+      "stale": [
+        { "record": "FACT-003", "title": "The service uses CommonJS modules", "changed_paths": ["package.json"] }
+      ]
+    }
+  ],
+  "note": "Advisory: listed records cite or govern changed paths. Check them; unlisted records are unaffected."
+}
+```
+
+The list is advisory: it never blocks work or rewrites a record. Its note that unlisted records
+are unaffected holds only for a document with a baseline. Session start does not run it;
+it points to the knowledge and to `knowledge.py relevant`, which reads the records scoped to the
+paths in hand. So run the context-check route, or `stale` itself, after a merge you did not
+author, after an external edit, or before relying on a record whose sources may have moved.
+
+In the Markdown format, session start treats the two schemas differently. For legacy v1 records
+it hashes the existing, confined source paths marked as drift triggers; a mismatch is reported as
+`changed`, and a genuinely absent path can be reported as `missing`, in one advisory drift line.
+For managed v2 records it hashes nothing: a coverage line counts the records and says that their
+identities and meaning are unchecked at startup, and points to the context-check route. Neither is
+a blocking decision or a rewritten document.
+
+Read a drift line as an invitation to investigate. No drift line can also mean no recorded
+sources, no eligible trigger, or an unreadable or malformed record; the startup helper degrades
+to silence on those, and when it cannot hash every trigger it prints
+`context coverage: unknown (partial hash)` instead. A blank startup result is therefore **not** a
+certificate that all repository knowledge is current. One malformed record does not discard the
+remaining valid records, but the ordinary startup path does not promise a per-record warning.
+
+A Markdown provenance record also decides what a read can add. When a legacy entry's recorded hash
+still matches the file, the read hook can add the claim as a pointer; when the file changed, the
+claim is suppressed rather than offered as current knowledge. A managed record is never checked at
+read time: when it cites the file, the hook adds a pointer saying the record is unverified there,
+and to run the context-check route.
 
 <ContextExplorer id="provenance-observations" initial="fresh" />
 
-The comparison above is actual helper output over a disposable example, not a claim that an
-installed agent examined your repository. Switch between fresh and changed source to see why a
-stale provenance pointer disappears rather than being injected as current knowledge.
+The comparison above is actual helper output over a disposable Markdown example, not a claim that
+an installed agent examined your repository. Switch between fresh and changed source to see why a
+stale provenance pointer disappears rather than being injected as current knowledge. HTML
+knowledge adds no read-time pointer of this kind; an agent reads its records with
+`knowledge.py relevant`.
 
 <details>
   <summary>Inspect the static relationship map</summary>
   <figure class="ca-diagram">
     <img src={`${baseUrl}/diagrams/provenance-drift-flow.svg`} alt="Changed recorded source can suppress stale read advice. Commit-time re-scout and manual per-document disposition remain distinct paths." width="1128" height="580" loading="lazy" />
-    <figcaption>The full reading explanation remains in this page. This map describes source-defined relationships, not a captured host run.</figcaption>
+    <figcaption>The Markdown format's relationships. The full reading explanation remains in this page. This map describes source-defined relationships, not a captured host run.</figcaption>
   </figure>
 </details>
 
-## What happens when source changes
-
-At SessionStart, the shared provenance helper loads usable records and hashes the existing,
-confined source paths marked as drift triggers. A mismatch is reported as `changed`; a genuinely
-absent path can be reported as `missing`. It produces a concise advisory drift line, not a blocking
-decision or a rewritten document.
-
-Read that line as an invitation to investigate. No line can also mean no recorded sources, no
-eligible trigger, an unreadable or malformed record, or a hashing failure. The startup helper
-intentionally degrades to silence on those failures. A blank startup result is therefore **not** a
-certificate that all repository knowledge is current. One malformed record does not discard the
-remaining valid records, but the ordinary startup path does not promise a per-record warning.
-
-Greenfield context may be interview-derived before source exists. An empty entry set does not
-make an interview answer false; it means this source-hash mechanism cannot yet validate it. Do
-not invent code citations merely to remove that distinction. See
+Greenfield context may come from an interview before any source exists. Such a claim cites no
+source, so neither check can validate it, and that does not make it false: in HTML knowledge its
+basis says `user-reported`, and in the Markdown format its entry set is empty. Do not invent code
+citations merely to remove that distinction. See
 [Plan a new project](/guides/plan-a-new-project/) and
 [Understand existing code](/guides/understand-an-existing-project/).
 
 ## Choose the correct disposition
 
-**Re-scout when meaning may have changed.** The incremental scout reads the changed paths and
-checks the dependent claims. If a claim no longer holds, review the proposed document change
-before the new baseline is recorded. This is a scoped update, not a reason to rescan the entire
-repository or rewrite its architecture.
+**Refresh when meaning may have changed.** Reinspect only the changed paths that the listed claims
+rely on. In HTML knowledge, `update` a record whose claim changed, `add` a newly observed one and
+`retire` one that no longer holds, each with its basis; an unchanged claim needs no write. In the
+Markdown format the incremental scout re-scouts the changed paths and checks the dependent claims,
+and you review the proposed document change before the new baseline is recorded. Either way this
+is a scoped update, not a reason to rescan the entire repository or rewrite its architecture.
 
-**Re-baseline when you can justify keeping the claim.** This updates matching source hashes
-without changing the claim text. A cosmetic change can justify it after inspection. A missing
-source is not silently replaced: the helper preserves its old hash when there is no current one.
-Do not use re-baselining as a warning-dismissal button.
+**Re-baseline when you can justify keeping the claim.** In HTML knowledge,
+`knowledge.py rebaseline <doc>` moves the whole document's baseline to the current commit, so run
+it only once every listed record in that document has been checked. The baseline is a commit, so
+an uncommitted change stays listed after a re-baseline: commit the change, then re-baseline. In
+the Markdown format, re-baselining a legacy v1 record updates matching source hashes without
+changing the claim text, and a missing source is not silently replaced: the helper preserves its
+old hash when there is no current one. A managed v2 record has no re-baseline of its own: the
+context writer updates the document and its record together, through a preview you inspect and
+then apply, with each kept claim bound to current evidence. Do not use re-baselining as a
+warning-dismissal button.
 
-**Defer when the work should remain open.** The manual workflow leaves the document and mismatch
-alone so the next session can surface them. Record an owner and reopen condition when the work
-needs to survive this conversation, but do not pretend the defer operation creates a dedicated
-persistent debt record automatically. A defer is not a fresh result.
+**Defer when the work should remain open.** Leave the document's baseline, or the Markdown
+mismatch, alone so the next check lists it again. Record an owner and reopen condition when the
+work needs to survive this conversation, but do not pretend the defer operation creates a
+dedicated persistent debt record automatically. A defer is not a fresh result.
 
 The choice belongs to the relationship between this document and these sources. One document can
-be safely re-baselined while another needs new claims. A global reset of all hashes would erase
-that distinction.
+be safely re-baselined while another needs new claims. A global reset of all baselines or hashes
+would erase that distinction.
 
 ## The commit path and manual audit are different
 
-During commit-gate Phase 5.5, **before the commit lands**, maintenance selects claims whose
-recorded sources intersect staged paths. Legacy v1 records use `heal_worklist`; managed v2
-pairs use `v2_heal_worklist` with a current bounded source and document snapshot. An empty
-legacy worklist does not establish v2 freshness. Reinspect only selected claims. Unknown
-evidence defers that document's automatic update without blocking independent commit work.
+In an HTML-knowledge repository the commit gate heals nothing: there are no provenance records,
+and it never blocks on knowledge freshness or rewrites a record. Records whose sources the commit
+changes stay listed by `stale` until a context refresh checks them and re-baselines their document
+after the commit.
+
+In the Markdown format, during commit-gate Phase 5.5, **before the commit lands**, maintenance
+selects claims whose recorded sources intersect staged paths. Legacy v1 records use
+`heal_worklist`; managed v2 pairs use `v2_heal_worklist` with a current bounded source and document
+snapshot. An empty legacy worklist does not establish v2 freshness. Reinspect only selected
+claims. Unknown evidence defers that document's automatic update without blocking independent
+commit work.
 
 If claims still hold, a managed pair uses native preview/apply for its selected owned fields,
 retaining document bytes and updating inspected source evidence. The writer rechecks source
@@ -116,45 +189,52 @@ it never writes v2 records. Stage the resulting paths explicitly with the requir
 re-scan. Changed claims enter normal diff review. Auto-heal does not silently rewrite conclusions
 or require another approval for maintenance already authorized by the commit request.
 
-The manual context-check route is for drift outside that particular commit path: a merge you did
-not author, an external edit, or a recorded source you are not staging now. Its compatibility
-entry remains available as `/ca:context-check`, `$ca-context-check`, or `/ca-context-check`,
-depending on the host. The catalog also advertises the canonical status-drift route; inspect the
-installed command reference rather than inventing a new command.
+The manual context-check route is for drift outside that commit path: a merge you did not author,
+an external edit, a recorded source you are not staging now, or any change at all in HTML
+knowledge. In HTML knowledge it runs `stale`, reports the listed records, refreshes the ones you
+select and rebaselines the documents it checked. Its compatibility entry remains available as
+`/ca:context-check`, `$ca-context-check`, or `/ca-context-check`, depending on the host. The
+catalog also advertises the canonical status-drift route; inspect the installed command reference
+rather than inventing a new command.
 
 For an audit-only request, the owner reports first and waits for a selected disposition. A
 direct request to refresh named documents or full context already authorizes that selection;
 it does not need repeated per-document permission. Inspection may be direct or use optional
-scoped agents. The writer previews selected changes and rechecks the source and target identities
-before applying the document/provenance pair; supported missing/v1 provenance can be explicitly
-adopted while its prior bytes are retained. Unowned content and initialization state stay intact. It **does not stage or commit**. Any revised provenance or document rides a later
-user-authorized commit. See the [context-check reference](/reference/skills/context-check/)
-and [commit gate](/reference/commands/commit/).
+scoped agents. In the Markdown format the writer previews selected changes and rechecks the
+source and target identities before applying the document/provenance pair, and supported
+missing/v1 provenance can be explicitly adopted while its prior bytes are retained. Unowned
+content and initialization state stay intact. The route **does not stage or commit**. Any revised
+knowledge rides a later user-authorized commit. See the
+[context-check reference](/reference/skills/context-check/) and
+[commit gate](/reference/commands/commit/).
 
 ## Inspect a real repository without changing its history
 
-Start by confirming the checkout, branch and current work. Read the affected document and its
-provenance JSON. Check that the named path exists inside this repository, the record has the
-expected shape, and the reported change concerns that path. Ask for the source diff and the
-claim it could invalidate. A number of commits since a change is not part of the hash-comparison
-report unless separately established from Git history.
+Start by confirming the checkout, branch and current work. In HTML knowledge, read the listed
+records by exact ID with `knowledge.py read <doc> <ID>`, and the sources they cite; in the Markdown
+format, read the affected document and its provenance JSON, and check that the named path exists
+inside this repository, the record has the expected shape, and the reported change concerns that
+path. Ask for the source diff and the claim it could invalidate. A number of commits since a
+change is not part of either report unless separately established from Git history.
 
 Before accepting a re-baseline, explain why the statement remains true. Before accepting new
 text, inspect the supporting source and preserve unresolved questions. After either action,
-repeat the audit and inspect the actual file diff. A re-scouted document should have the intended
-claim and source relationship; a deferred document should still have its unresolved mismatch.
+repeat the audit and inspect the actual file diff. A refreshed document should have the intended
+claim and source relationship; a deferred document should still be listed.
 
-Do not delete markers, clear provenance directories or edit protected authority to manufacture a
-clean result. If a helper is missing or a record cannot be interpreted, preserve its path and the
-observed diagnostic, then use [Troubleshooting](/guides/troubleshooting/). Redact secrets and
-private source content before sharing a diagnostic.
+Do not delete markers, clear provenance directories, edit HTML knowledge by hand or edit protected
+authority to manufacture a clean result. If a helper is missing or a record cannot be interpreted,
+preserve its path and the observed diagnostic, then use [Troubleshooting](/guides/troubleshooting/).
+Redact secrets and private source content before sharing a diagnostic.
 
 ## Freshness is one layer, not the whole authority model
 
-A source hash, an ADR acceptance record, a typed artifact's normative identity, and a fresh test
-result answer different questions. Updating provenance does not approve a feature, verify an ADR,
-or accept a task. Conversely, a passing feature test does not refresh an unrelated project claim.
+A source hash, a knowledge document's baseline, an ADR acceptance record, a typed artifact's
+normative identity, and a fresh test result answer different questions. Updating provenance or a
+baseline does not approve a feature, verify an ADR, or accept a task. Conversely, a passing
+feature test does not refresh an unrelated project claim.
 
-[Just-in-time context](/concepts/jit-context-injection/) explains how a fresh claim can contribute
-a pointer at a read. [Artifacts](/concepts/artifacts/) explains which records govern a change,
-and [Auditability](/concepts/auditability/) explains how to examine their evidence later.
+[Just-in-time context](/concepts/jit-context-injection/) explains how a fresh Markdown provenance
+claim can contribute a pointer at a read. [Artifacts](/concepts/artifacts/) explains which records
+govern a change, and [Auditability](/concepts/auditability/) explains how to examine their evidence
+later.

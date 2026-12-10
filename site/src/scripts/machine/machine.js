@@ -560,7 +560,13 @@ B['hook-bus'] = (k) => {
   const jb = k.sub(); jb.g.position.copy(polar(R.bus, 326)); jb.g.rotation.y = rad(326);
   jb.box(1.8, 1.1, 1.1, 'steel2', 0, 0, 0, 0.12); jb.box(1.2, 0.5, 0.06, 'screen', 0, 0.35, 0.56, 0.02);
   for (const a of [0, 15, 345, 331, 52, 72, 88, 103, 118, 200]) k.tubeAbs([polar(R.bus, a, 0.36), polar(24.4, a, 0.55), polar(26.3, a, 0.95)], 0.045, m, 8);
-  return { anchor: polar(R.bus, 326, 1.6), tick(t) { m.emissiveIntensity = 0.5 + 0.35 * Math.sin(t * 1.6); } };
+  // pulse(): a hook ran on an event, such as the read hook before a file opens
+  let fl = 0;
+  return {
+    anchor: polar(R.bus, 326, 1.6),
+    pulse() { fl = 1; },
+    tick(t, dt = 0) { fl = Math.max(0, fl - dt * 1.4); m.emissiveIntensity = 0.5 + 0.35 * Math.sin(t * 1.6) + fl * 1.8; },
+  };
 };
 B.compaction = (k) => {
   k.box(2.7, 0.6, 2.5, 'steel', 0, 0, 0);

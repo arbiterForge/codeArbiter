@@ -959,7 +959,8 @@ export async function mountMachine(hostEl, model, options = {}) {
       const [tool, verdict, tagName, ...rest] = v.split(';');
       // the message the gate prints for this tool: a Write to an ADR is refused by pre-write.py, a shell write by pre-bash.py
       const msgKey = tool === 'write' && tagName === 'H-11' ? 'H-11w' : { 'H-01': 'H-01p', 'H-02': 'H-02', 'H-03': 'H-03a', 'H-05': 'H-05', 'H-11': 'H-11', 'H-14': 'H-14', 'H-18': 'H-18', 'H-20': 'H-20c', 'H-10b': 'H-10b' }[tagName];
-      if (S.motion) fxLater(() => G.story.playCall({ tool, verdict, tag: tagName, cmd: rest.join(';'), msg: msgKey ? MSG[msgKey]('main') : '' }, { shake: true, from: 'parser' }));
+      // a read's step can name what the read hook points to for that file
+      if (S.motion) fxLater(() => G.story.playCall({ tool, verdict, tag: tagName, cmd: rest.join(';'), msg: msgKey ? MSG[msgKey]('main') : '', pointer: st.pointer }, { shake: true, from: 'parser' }));
       else if (verdict === 'block') { api(tool === 'write' ? 'guard-write' : 'guard-bash').block?.(); }
     }
     else if (k === 'sample') { api('sampler').sample?.(); G.fx.pulseStream(); }
@@ -1039,6 +1040,7 @@ export async function mountMachine(hostEl, model, options = {}) {
       G.resetLabelSizes();
       G.M.parts.get('hosts')?.api.setHost?.(Object.keys(HOSTS).indexOf(h));
       G.M.parts.get('ca-statusline')?.api.setAvailable?.(!HOSTS[h].omits.includes('statusline'));
+      G.story?.setHost?.({ readTool: HOSTS[h].readTool, name: HOSTS[h].name });
     }
     labelClasses();
     if (S.ins) renderInspector();
@@ -1147,7 +1149,7 @@ export async function mountMachine(hostEl, model, options = {}) {
     later(4900, () => G.story.playGen('The tests pass.'));
     later(8700, () => { caption(2); const c = polar(20, 82, 2); G.shot([c.x, c.y, c.z], 60, 30, 44, 2.6); });
     // labelled tool calls: what each one does is written on it
-    later(9300, () => G.story.playCall({ tool: 'read', cmd: 'src/auth/session.ts', verdict: 'allow' }, { speed: 32 }));
+    later(9300, () => G.story.playCall({ tool: 'read', cmd: 'src/auth/session.ts', verdict: 'allow', pointer: 'Security policy governs this file' }, { speed: 32 }));
     later(10100, () => G.story.playCall({ tool: 'bash', cmd: 'npm test', verdict: 'allow' }, { speed: 32 }));
     later(10900, () => G.story.playCall({ tool: 'write', cmd: 'src/auth/session.ts', verdict: 'allow' }, { speed: 32 }));
     later(12800, () => { caption(3); const c = part('guard-bash').sphere.center; G.shot([c.x, 2.4, c.z], 100, 26, 20, 2.2); });
@@ -1238,7 +1240,7 @@ export async function mountMachine(hostEl, model, options = {}) {
   }
 
   /* start */
-  if (G) { G.M.parts.get('hosts')?.api.setHost?.(Object.keys(HOSTS).indexOf(S.host)); G.M.parts.get('ca-statusline')?.api.setAvailable?.(!HOSTS[S.host].omits.includes('statusline')); }
+  if (G) { G.M.parts.get('hosts')?.api.setHost?.(Object.keys(HOSTS).indexOf(S.host)); G.M.parts.get('ca-statusline')?.api.setAvailable?.(!HOSTS[S.host].omits.includes('statusline')); G.story?.setHost?.({ readTool: HOSTS[S.host].readTool, name: HOSTS[S.host].name }); }
   labelClasses();
   const linked = !!options.route;
   if (!G) { S.drawer = true; S.tab = 'parts'; }

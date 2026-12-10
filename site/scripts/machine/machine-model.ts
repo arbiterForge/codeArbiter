@@ -72,6 +72,8 @@ export interface TourStep {
   title: string;
   text: string;
   fx?: string;
+  /** For a read sent with `call:read;…`: what the read hook names for that file. */
+  pointer?: string;
 }
 
 export interface MachineTour {
@@ -176,7 +178,7 @@ export interface GateSite {
 
 export interface MachineModel extends Omit<MachineData, "claims"> {
   version: string;
-  hosts: { name: HostName; label: string; commandForm: string; omits: string[] }[];
+  hosts: { name: HostName; label: string; commandForm: string; omits: string[]; readTool: boolean }[];
   gates: Record<string, { kind: "block" | "remind"; sites: GateSite[] }>;
   claims: MachineClaim[];
 }
@@ -219,7 +221,7 @@ function partTexts(part: MachinePart): string[] {
     ...(part.how ?? []), ...(part.route ?? []).map((stop) => stop[2])].filter((t): t is string => typeof t === "string");
 }
 
-const stepTexts = (steps: TourStep[] = []) => steps.flatMap((step) => [step.title, step.text]);
+const stepTexts = (steps: TourStep[] = []) => steps.flatMap((step) => [step.title, step.text, ...(step.pointer ? [step.pointer] : [])]);
 
 /** Every disagreement between the curated model and the plugin sources, as one sentence each. */
 export function validateMachine(data: MachineData, sources: MachineSources): string[] {
@@ -346,7 +348,7 @@ export function loadMachine(repoRoot = REPO_ROOT): MachineModel {
     ...data,
     glossary: linkSiteGlossary(data.glossary, siteGlossaryTerms(sources.read("site/src/content/docs/glossary.md"))),
     version: sources.version,
-    hosts: sources.hosts.map((host) => ({ name: host.name, label: HOST_LABELS[host.name], commandForm: host.commandForm, omits: data.layout.hostOmissions[host.name] ?? [] })),
+    hosts: sources.hosts.map((host) => ({ name: host.name, label: HOST_LABELS[host.name], commandForm: host.commandForm, omits: data.layout.hostOmissions[host.name] ?? [], readTool: host.capabilities.read_tool === true })),
     gates,
   };
 }

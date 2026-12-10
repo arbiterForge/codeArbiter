@@ -665,7 +665,9 @@
       {
         "at": "hook-bus",
         "title": "The read hook runs first",
-        "text": "On Claude Code the read fires a PreToolUse event, and codeArbiter’s `pre-read.py` runs before the file is opened. It never blocks a read."
+        "text": "On Claude Code the read fires a PreToolUse event, and codeArbiter’s `pre-read.py` runs before the file is opened. Pi sends its reads to the same hook; Codex has no Read tool, so it has no read hook. The hook never blocks a read.",
+        "fx": "call:read;allow;;src/auth/session.ts",
+        "pointer": "Security policy governs this file"
       },
       {
         "at": "vault",
@@ -693,6 +695,49 @@
         "state": "gate",
         "title": "Advice, not permission",
         "text": "The pointer names what to read. It approves no change: an edit to the session code still meets the write guard and every gate that applies."
+      }
+    ]
+  },
+  {
+    "id": "tour-drift",
+    "title": "When the code moves under a claim",
+    "summary": "A recorded claim cites the files it came from. When one changes, codeArbiter can list the claims to recheck; you decide what each one needs.",
+    "steps": [
+      {
+        "at": "vault",
+        "title": "A claim with its sources",
+        "text": "A context claim can record where it came from. In HTML knowledge, the default for new projects, a source-observed record cites the files it read, and its document can keep the commit at which its records were last checked. The Markdown format records source evidence instead: a Git hash per path in a legacy v1 record, SHA-256 evidence for each claim’s sources in a managed v2 one."
+      },
+      {
+        "at": "repo",
+        "title": "The code moves",
+        "text": "A commit, a merge or an edit changes a file that a claim relies on. The document still reads as complete, because nothing in it changed."
+      },
+      {
+        "at": "session-start",
+        "title": "Startup does not certify",
+        "text": "In the Markdown format, session start hashes a legacy record’s drift-trigger sources and prints one advisory line when one changed; for managed records it only counts them and says their identities are unchecked. In HTML knowledge it points to the knowledge instead. Either way, no warning is not proof that every claim is current."
+      },
+      {
+        "at": "tool-bash",
+        "title": "List what to recheck",
+        "text": "`knowledge.py stale` lists each record whose scoped paths or cited sources changed since its document was last checked, uncommitted edits included. In a document with a baseline, a record it does not list had no change under its scope or cited sources. New and converted documents start without one, and until their first re-baseline none of their records are checked. The list is advice and blocks nothing."
+      },
+      {
+        "at": "operator",
+        "title": "You choose the disposition",
+        "text": "Refresh a listed claim whose meaning changed, or keep one you can justify. Defer a document whose work should stay open: it keeps its old baseline, so the next check lists its records again. A changed file says what to recheck. It never decides whether the claim still holds."
+      },
+      {
+        "at": "vault",
+        "state": "pass",
+        "title": "Record the check",
+        "text": "Update, add or retire the affected records, each with its basis, then re-baseline the document once every record it listed was checked. The baseline is a commit, so an uncommitted change stays listed until it is committed and the document re-baselined."
+      },
+      {
+        "at": "ca-commit",
+        "title": "The commit gate’s part",
+        "text": "In the Markdown format, the commit gate rechecks the claims whose sources a commit stages, before the commit lands. In HTML knowledge it heals nothing and never blocks on freshness: a record whose sources the commit changed stays listed until a refresh checks it and re-baselines the document."
       }
     ]
   }
