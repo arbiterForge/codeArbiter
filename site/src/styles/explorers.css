@@ -913,8 +913,10 @@
 
 .ca-history__jump {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--ca-space-2);
   align-items: center;
+  min-inline-size: 0;
 }
 
 .ca-history__jump label {
@@ -926,7 +928,9 @@
 }
 
 .ca-history__jump select {
-  max-inline-size: 16rem;
+  /* At 320px the label and a 16rem list do not fit on one line, so the list may shrink and wrap. */
+  min-inline-size: 0;
+  max-inline-size: min(16rem, 100%);
   padding: 0.35rem 0.6rem;
   border: 1px solid var(--ca-line-strong);
   border-radius: var(--ca-radius-sm);

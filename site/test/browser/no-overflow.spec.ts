@@ -2,7 +2,8 @@ import { chromium, expect, test } from '@playwright/test';
 
 // Headless Chrome hides scrollbars, so the page-width checks elsewhere cannot see content that
 // fits the window but not the page once a desktop scrollbar takes its width. This sweep runs the
-// main layouts with real scrollbars at phone, tablet, laptop and desktop widths.
+// main layouts with real scrollbars at phone, tablet, laptop and desktop widths, from 320px, the
+// width WCAG's reflow criterion measures at.
 const PAGES = [
   '/',
   '/overview/',
@@ -26,8 +27,9 @@ const PAGES = [
   '/enforcement/',
   '/product-tour/',
   '/getting-started/install/',
+  '/changelog/',
 ];
-const WIDTHS = [360, 768, 1024, 1440];
+const WIDTHS = [320, 360, 768, 1024, 1440];
 
 test('no page is wider than the window, with real scrollbars', async ({ baseURL }) => {
   test.setTimeout(240_000);

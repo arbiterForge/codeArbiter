@@ -186,7 +186,7 @@ it('explains SMARTS depths, Unknown and authority', () => {
     'and no table', 'dispatches no grader or scout', 'does not authorize anything by itself',
     'SMARTS: no material solution choice',
     'only after the root cause is confirmed']) expect(depths).toContain(phrase);
-  const unknown = sectionOf('### Unknown is not indifferent');
+  const unknown = sectionOf('### Unknown is not Indifferent');
   for (const phrase of ['**Indifferent** is a finding', '**Unknown** is an admission', 'names its missing observation',
     'decision-critical', 'never quietly becomes Indifferent', 'blocks a strong recommendation',
     'cannot bypass a hard gate or manufacture authority']) expect(unknown).toContain(phrase);

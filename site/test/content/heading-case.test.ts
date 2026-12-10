@@ -22,6 +22,8 @@ const NAMES = new Set([
   "SessionStart", "PreToolUse", "PostToolUse", "PreCompact", "UserPromptSubmit", "Dependabot", "CodeQL",
   "CodeRabbit", "Semgrep", "Gitleaks", "OSV", "SLSA", "Sigstore", "Cosign", "Kubernetes", "Helm", "Terraform",
   "AWS", "Azure", "GCP",
+  // SMARTS verdicts are named states, as the SMARTS page sets them in bold: "Unknown is not Indifferent".
+  "Strong", "Adequate", "Weak", "Indifferent", "Unknown",
 ]);
 
 /** Names of more than one word, whose later words keep their capitals only together. */
