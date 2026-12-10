@@ -18,6 +18,10 @@ through `knowledge.py` and work records through `work.py`, never by hand, and ke
 directory is and its two context formats, start with
 [The .codearbiter/ Directory](/codearbiter-directory/).
 
+Each entry says whether to edit the file by hand. Where it names a guard, the guard governs the
+agent's tools: it refuses the agent's writes, not yours, so "no" is advice for you and a rule for
+the agent.
+
 ## CONTEXT.md
 
 The activation contract. Its leading YAML frontmatter carries two load-bearing keys:
@@ -293,9 +297,9 @@ appear here as a resolved decision; they stop and surface to the user instead.
 
 **Writers:** `/ca:sprint`. **Readers:** `/ca:status`, `/ca:audit`, the staleness-warn check (a
 sprint marked active for over 30 minutes with no matching log activity gets a WARN).
-**Editable by hand?** No. One of the four append-only audit logs (H-05): a shell truncation/
-rewrite aimed at it is blocked, and a Write/Edit must be a verifiable tail-anchored append, never
-an overwrite or an empty-`old_string` edit passed off as one.
+**Editable by hand?** No. It is one of the six append-only audit logs (H-05): the agent's shell
+truncations and rewrites that name it are refused, and its Write or Edit must be a verifiable
+tail-anchored append, never an overwrite or an empty-`old_string` edit passed off as one.
 **Delete it:** the sprint decision trail for past runs is gone; a `/ca:sprint` in progress that
 depended on it for staleness-warn context loses that signal, though the sprint itself can still
 recreate the file on its next append.
@@ -326,8 +330,9 @@ minus the integer baseline stored in `last-checkpoint`. The count skips blank li
 
 **Writers:** `/ca:override`, the mode-plane flip (`prompt-submit.py`, `MODE:` entry/exit lines).
 **Readers:** statusline, `/ca:status`,
-`/ca:audit`, the CONFIRM-09 staleness-warn check. **Editable by hand?** No. H-05 guarded, same as
-`sprint-log.md`: append-only, tail-anchored edits only, no truncation or rewrite.
+`/ca:audit`, the CONFIRM-09 staleness-warn check. **Editable by hand?** No. The same H-05
+contract as `sprint-log.md`: append-only, so the agent may add tail-anchored lines but not truncate
+or rewrite it.
 **Delete it:** the entire override history is gone (a genuine loss, since this is the one
 mechanical record that a bypass happened at all). codeArbiter keeps functioning; the audit trail
 does not recover.
@@ -338,7 +343,7 @@ The append-only record of every small-lane classification `/ca:feature` makes (t
 reasoning behind routing a change to the lighter lane instead of the full spec-to-plan pipeline).
 
 **Writers:** `/ca:feature` (small-lane triage step). **Readers:** `/ca:audit`.
-**Editable by hand?** No: H-05 guarded, same append-only contract as the other three logs.
+**Editable by hand?** No: the same append-only H-05 contract as the other audit logs.
 **Delete it:** the small-lane classification history is gone, and `/ca:audit` has nothing to
 report for that period.
 
@@ -353,7 +358,7 @@ changing the calling hook's exit code. This sink must never itself cause a gate 
 
 **Writers:** every hook, via the shared `_log_gate_event()` helper in `_hooklib.py`.
 **Readers:** none ship yet as of this writing. It's a durable record for manual inspection or a
-future consumer. **Editable by hand?** No: H-05 guarded, same append-only contract.
+future consumer. **Editable by hand?** No: the same append-only H-05 contract.
 **Delete it:** past gate decisions are gone from the durable record; hooks keep blocking/reminding
 exactly as before (the log is a side effect of a gate decision, never a precondition for one), and
 a fresh file is created on the next event.

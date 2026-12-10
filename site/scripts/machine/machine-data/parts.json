@@ -999,7 +999,7 @@
     "kind": "Record",
     "name": "Append-only audit logs",
     "tagline": "Overrides, triage, gate events, sprint and decision logs.",
-    "what": "Five logs are append-only: `overrides.log`, `triage.log`, `gate-events.log`, `sprint-log.md` and `decisions/decision-log.md`. Lines can be added, never rewritten or deleted; the guards block truncation and overwrites (H-05). Mode switches, overrides, sprint decisions and gate events therefore stay durable and attributable long after the session ends.",
+    "what": "Six logs are append-only: `overrides.log`, `triage.log`, `gate-events.log`, `sprint-log.md`, `decisions/decision-log.md` and `decisions/adr-lifecycle.jsonl`. H-05 refuses the agent's overwrites, truncations and edits that do not append; its shell check reads a command only as written. The logs live in your repository, so overrides, mode switches, triage, sprint and SMARTS decisions, ADR lifecycle events and gate events stay attributable in its history long after the session ends.",
     "machine": "A ledger printer whose paper only moves forward.",
     "hooks": [
       "H-05"
@@ -2505,7 +2505,7 @@
         "Work proceeds only within that boundary. The statusline counts overrides since the last checkpoint."
       ]
     ],
-    "simple": "A signed exception. Where a rule allows it, you can bypass a gate once, and your name and reason go into the permanent log."
+    "simple": "A signed exception. Where a rule allows it, you can bypass a gate once, and your name and reason go into the append-only override log."
   },
   "ca-standup": {
     "zone": "lanes",
