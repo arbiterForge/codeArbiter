@@ -405,8 +405,8 @@
       {
         "at": "skill-tdd",
         "state": "fail",
-        "title": "Red first, per task",
-        "text": "Each task starts with failing tests for its criterion."
+        "title": "Test first",
+        "text": "Test-first work observes the missing behavior for a criterion, then adds it. A criterion counts as covered only when its check passes."
       },
       {
         "at": "authors",
@@ -421,8 +421,8 @@
       },
       {
         "at": "reviewer-fleet",
-        "title": "Independent review",
-        "text": "After per-task proof and fresh verification, independent reviewers check the combined scope once."
+        "title": "Review where it is warranted",
+        "text": "A review of the combined diff runs when risk or size warrants it, and the new dependency calls the dependency reviewer. There is no fixed reviewer count."
       },
       {
         "at": "receipts",
@@ -555,8 +555,8 @@
       {
         "at": "confirm",
         "state": "ask",
-        "title": "Unknowns become questions",
-        "text": "When a fact or requirement is unknown, the agent writes a numbered `[CONFIRM-NN]` question instead of guessing."
+        "title": "Your decisions become questions",
+        "text": "When a material decision that is yours cannot be settled from evidence, the agent writes a numbered `[CONFIRM-NN]` question instead of guessing. A fact it can check, it checks."
       },
       {
         "at": "router",

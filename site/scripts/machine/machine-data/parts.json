@@ -1201,10 +1201,10 @@
     "tier": "core",
     "args": "[--stage N] [--greenfield | --brownfield] | --check",
     "tagline": "Create or inspect the repository’s governed state.",
-    "what": "{{init}} scaffolds the `.codearbiter/` store and starts the right onboarding. In an existing codebase (brownfield), qualified read-only scouts inspect bounded source and you approve each proposed context document. In a new project (greenfield), a six-layer architect interview records answers and draft ADRs to disk. {{init --check}} only reports. After finalization, run {{doctor}} before treating the repository as governed.",
+    "what": "{{init}} scaffolds the `.codearbiter/` store, whose `CONTEXT.md` carries `arbiter: enabled`, and routes to the populator that fills it. In an existing codebase (brownfield), the agent inspects bounded source, directly or with optional scoped agents, and the installed writer fills the context documents, with no per-document approval. In a new project (greenfield), an interview across six areas records your answers, and each architectural choice you decide becomes an ADR. Either route ends by recording the initialized marker; open questions do not block it. {{init --check}} only reports. Scaffolding does not prove the hooks enforce on your host, so run {{doctor}} for a live probe.",
     "machine": "The foundation block at the start of the ring, with two chutes: brownfield and greenfield.",
-    "stops": "Each document preview and the finalization have their own approval. A stub alone is not ready.",
-    "produces": "An initialized, activated `.codearbiter/` record.",
+    "stops": "{{init}} refuses if `.codearbiter/CONTEXT.md` already exists. A stub is not ready: a lane that needs project context stops at pre-flight until the populator has run.",
+    "produces": "An activated `.codearbiter/` store, then its context documents and the initialized marker once the populator runs.",
     "aliases": "Compatibility routes: {{decompose}} is {{init --greenfield}}; {{create-context}} is {{init --brownfield}}.",
     "source": [
       "plugins/ca/commands/init.md",
@@ -1226,27 +1226,32 @@
       [
         "ca-init",
         "run",
-        "{{init --check}} only reports. A plain {{init}} scaffolds the store."
+        "{{init --check}} only reports. A plain {{init}} scaffolds the store, and refuses if one already exists."
       ],
       [
         "vault",
         "run",
-        "`.codearbiter/` is created beside your code."
+        "`.codearbiter/` is created beside your code, with a stub `CONTEXT.md` that is not yet initialized."
+      ],
+      [
+        "activation",
+        "run",
+        "The stub carries `arbiter: enabled`, so the guards act from the scaffold onward."
       ],
       [
         "subagents",
         "run",
-        "Brownfield: qualified read-only scouts inspect bounded source and return closed reports."
+        "Brownfield: the agent inspects bounded source, directly or with optional scoped agents, and the installed writer fills the context documents."
       ],
       [
         "confirm",
         "ask",
-        "You approve each proposed document. Greenfield runs a six-layer interview instead, saving drafts to disk."
+        "Greenfield runs an interview across six areas instead. Either way, only a decision that is yours and that evidence cannot settle becomes a question."
       ],
       [
-        "activation",
-        "gate",
-        "Finalization has its own approval. CONTEXT.md is locked as initialized with `arbiter: enabled`."
+        "vault",
+        "pass",
+        "The populator records the initialized marker in `CONTEXT.md`; open questions do not block it."
       ],
       [
         "ca-doctor",
@@ -1254,7 +1259,7 @@
         "Run {{doctor}}: a harmless live-fire probe proves the guards are enforcing."
       ]
     ],
-    "simple": "Sets a repository up for governance: creates the record folder, learns the existing code (or interviews you about a new project) and switches the guards on."
+    "simple": "Sets a repository up for governance: creates the record folder, which switches the guards on, then learns the existing code or interviews you about a new project."
   },
   "ca-feature": {
     "zone": "lanes",
@@ -2003,9 +2008,9 @@
     "family": "review",
     "tier": "advanced",
     "tagline": "A periodic whole-codebase sweep.",
-    "what": "{{checkpoint}} runs the reviewer fleet across the whole codebase, architecture-drift reviewer included to compare the code with accepted ADRs, triages the findings and writes a dated, non-overwriting report to `.codearbiter/checkpoints/`. It is informational, not a promotion or merge gate.",
+    "what": "{{checkpoint}} runs the reviewer fleet across the whole codebase, architecture-drift reviewer included to compare the code with accepted ADRs, triages the findings and has a separate writer save a dated, non-overwriting report to `.codearbiter/checkpoints/`. It then saves the current override count to `last-checkpoint`, so the overrides-since-checkpoint count starts again. It is informational, not a promotion or merge gate.",
     "machine": "A radar dish that sweeps the whole floor.",
-    "produces": "A dated checkpoint report.",
+    "produces": "A dated checkpoint report and a new override baseline in `last-checkpoint`.",
     "source": [
       "plugins/ca/commands/checkpoint.md",
       "plugins/ca/agents/architecture-drift-reviewer.md"
@@ -2039,7 +2044,12 @@
       [
         "evidence-shelf",
         "run",
-        "A dated report is written to `.codearbiter/checkpoints/`. It is informational, not a merge gate."
+        "A separate writer saves a dated report to `.codearbiter/checkpoints/`, never overwriting one. It is informational, not a merge gate."
+      ],
+      [
+        "audit-ledger",
+        "run",
+        "The current override count is saved to `last-checkpoint`, so the overrides-since-checkpoint count starts again from zero."
       ]
     ],
     "simple": "A periodic health check of the whole codebase, saved as a dated report."
