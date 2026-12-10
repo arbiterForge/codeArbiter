@@ -53,6 +53,20 @@ async function settled(page: Page): Promise<string[]> {
   return unfocusable();
 }
 
+test('a captioned diagram that scrolls keeps its caption as its name, and says it scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  await page.goto('/enforcement/');
+  const figure = page.locator('.sl-markdown-content figure.ca-diagram', { has: page.locator('figcaption') }).first();
+  await expect(figure).toHaveAttribute('tabindex', '0');
+  const caption = (await figure.locator(':scope > figcaption').innerText()).trim();
+  await expect(figure).toHaveAccessibleName(caption);
+  await expect(figure).toHaveAccessibleDescription('Scrolls sideways.');
+  // At a width where it fits, everything the script added is gone again.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(figure).not.toHaveAttribute('tabindex', /.*/);
+  for (const attribute of ['aria-labelledby', 'aria-describedby', 'aria-label']) await expect(figure).not.toHaveAttribute(attribute, /.*/);
+});
+
 const RUNS: Array<[name: string, width: number, routes: () => string[]]> = [
   ['every page', 390, pages],
   ['one page of each kind', 1280, () => DESKTOP],
