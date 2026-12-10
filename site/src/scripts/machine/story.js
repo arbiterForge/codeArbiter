@@ -6,7 +6,9 @@
 // The session is illustrative: token splits, probabilities and attention weights are invented to show the
 // mechanism, and the commands and results are an example, not a recording.
 import * as THREE from './three.js';
-import { polar, getGlow } from './machine.js';
+import { polar, getGlow, R } from './machine.js';
+
+const R_BUS = R.bus; // the hook bus ring
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -16,7 +18,8 @@ const firstSentence = (m) => { const i = m.search(/[.)](\s|$)/); return i > 0 &&
 
 /* ------------------------------------------------------------ the scripted sessions */
 // ['you', text] ['gen', text] ['call', {...}] ['ask', question, answer] ['wait', s] ['clear']
-// call: { tool: bash|write|read|mcp, cmd, verdict: allow|block, tag, msg, result, remind, taint }
+// call: { tool: bash|write|read|mcp, cmd, verdict: allow|block, tag, msg, result, remind, taint, pointer }
+// pointer: the note the read hook adds for this file; without one the hook adds none, which is not proof that nothing governs it
 function sessions(MSG) {
   return [
     ['clear', 'Fix a failing test'],
@@ -81,6 +84,7 @@ const ALT = {
 const FILL = ['the', 'a', 'it', 'and', 'to', 'now', 'then'];
 
 export function createStory({ scene, camera, M, fx, C, tokenize, tokId, esc, frameSVG, MSG }) {
+  let host = { readTool: true, name: 'Claude Code' };
   const part = (id) => M.parts.get(id);
   const api = (id) => part(id)?.api || {};
   const A = (id, dy = 0.5) => part(id).anchor.clone().add(V(0, dy, 0));
@@ -101,7 +105,8 @@ export function createStory({ scene, camera, M, fx, C, tokenize, tokId, esc, fra
   const ROUTE = {
     bash: { arm: 'tool-bash', gate: 'guard-bash', out: () => [polar(31.5, 73, 3.4), repo()] },
     write: { arm: 'tool-write', gate: 'guard-write', out: () => [polar(31.5, 88, 3.4), repo()] },
-    read: { arm: 'tool-read', gate: null, out: () => [polar(30, 66, 7), repo()] },
+    // A read has no guard, but it passes the hook bus: on Claude Code the read hook runs before the file opens.
+    read: { arm: 'tool-read', gate: null, hook: () => polar(R_BUS, 61, 0.9), out: () => [polar(30, 66, 7), repo()] },
     mcp: { arm: 'tool-mcp', gate: null, out: () => [polar(25, 109, 3.8), polar(31.2, 109, 2.2), polar(41, 109, 7)] },
   };
   const BACK = (from, tool) => {
@@ -422,11 +427,25 @@ export function createStory({ scene, camera, M, fx, C, tokenize, tokId, esc, fra
     phase('act', 'The harness reads the call and runs the tool.');
     lampOn('tool-parser', C.blue); later(1.6, () => lampOff('tool-parser'));
     const pts = o.from === 'router' ? [A('tool-router', 0.6), A(route.arm)] : [P.parserTop, P.parser1, P.parser2, P.parser, A('tool-router', 0.6), A(route.arm)];
+    const hi = route.hook ? pts.push(route.hook()) - 1 : -1;
     const gi = route.gate ? pts.push(A(route.gate, 0.2)) - 1 : -1;
     const blocked = c.verdict === 'block';
     if (!blocked || !route.gate) pts.push(...route.out());
     let arrived = false, stoppedAt = null;
     const events = {};
+    // The read hook adds a short note naming what governs the file, or nothing. It never blocks a read.
+    // A host with no Read tool (Codex) registers no read hook, so its reads pass the bus untouched.
+    if (hi > 0) events[hi] = () => {
+      if (!host.readTool) {
+        phase('check', `${host.name} has no Read tool, so no read hook runs and no note is added.`);
+        tag('hook-bus', 'info', `No read hook <span>${esc(host.name)} has no Read tool</span>`, { at: polar(R_BUS, 61, 3.1), life: 3.6 });
+        return undefined;
+      }
+      phase('check', 'The read hook runs before the file opens. It can add a note; it never blocks a read.');
+      api('hook-bus').pulse?.();
+      tag('hook-bus', 'info', `Read hook <b>pre-read.py</b> <span>${c.pointer ? esc(c.pointer) : 'no note added'}</span>`, { at: polar(R_BUS, 61, 3.1), life: 3.6 });
+      return undefined;
+    };
     if (gi > 0) events[gi] = (p) => {
       phase('check', 'A guard checks the action before it runs.');
       if (blocked) {
@@ -438,7 +457,8 @@ export function createStory({ scene, camera, M, fx, C, tokenize, tokId, esc, fra
       api(route.gate).open?.(); fx.ripple(route.gate, C.green); tag(route.gate, 'allow', 'Allowed');
       return undefined;
     };
-    pod(pts, { label: `${c.tool} · ${c.cmd}`, kind: 'call', speed: o.speed || 26, events, holds: gi > 0 ? { [gi]: 0.55 } : {}, onEnd: () => { arrived = true; } });
+    const holds = { ...(hi > 0 ? { [hi]: 0.6 } : {}), ...(gi > 0 ? { [gi]: 0.55 } : {}) };
+    pod(pts, { label: `${c.tool} · ${c.cmd}`, kind: 'call', speed: o.speed || 26, events, holds, onEnd: () => { arrived = true; } });
     for (let w = 0; !arrived && w < 300; w++) yield 0.1;
     if (!stoppedAt && c.remind) {
       api('advisory-lamps').state?.('gate'); lampOn('advisory-lamps', C.gold); fx.ripple('advisory-lamps', C.gold);
@@ -537,6 +557,8 @@ export function createStory({ scene, camera, M, fx, C, tokenize, tokId, esc, fra
   return {
     get active() { return active; },
     set speed(v) { speed = v; }, // for tests
+    // the selected host: whether it has a Read tool for the read hook to run on, and its name
+    setHost({ readTool, name }) { host = { readTool: readTool !== false, name: name || host.name }; },
     jump(n) { epi = n; if (active) { stopAll(); main = { it: runSteps(EPIS[epi % EPIS.length]), wait: 0.2 }; } }, // for tests
     setActive(on) {
       if (on === active) return;

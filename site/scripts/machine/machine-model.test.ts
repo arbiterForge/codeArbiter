@@ -36,6 +36,10 @@ describe("the committed machine model", () => {
     expect(machine.gates["H-02"].sites.some((site) => site.message.startsWith("Force-push is prohibited"))).toBe(true);
     expect(machine.gates["H-10"].kind).toBe("remind");
     expect(machine.hosts.map((host) => host.name)).toEqual(["claude", "codex", "pi"]);
+    // Whether a read hook can run comes from core/hosts.json, not from the viewer: Codex has no Read tool.
+    const hostsJson = JSON.parse(readFileSync(join(REPO_ROOT, "core", "hosts.json"), "utf8")) as { hosts: { name: string; capabilities: { read_tool: boolean } }[] };
+    expect(machine.hosts.map((host) => [host.name, host.readTool])).toEqual(hostsJson.hosts.map((host) => [host.name, host.capabilities.read_tool]));
+    expect(machine.hosts.find((host) => host.name === "codex")!.readTool).toBe(false);
   });
 });
 
