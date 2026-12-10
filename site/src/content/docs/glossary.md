@@ -168,8 +168,9 @@ project [stage](#stage) or a decomposition [layer](#layer). See
 
 The record of which sources back a context claim, used to find the claims whose sources have since
 changed. HTML knowledge keeps it in each record's cited sources and each document's baseline
-commit; Markdown-format context keeps it in `.provenance/` records, with a Git hash for each source
-path. See [Provenance and Context Drift](/concepts/provenance-drift/).
+commit; Markdown-format context keeps it in `.provenance/` records, where a legacy v1 record stores
+a Git hash for each source path and a managed v2 record stores SHA-256 evidence for each claim's
+sources. See [Provenance and Context Drift](/concepts/provenance-drift/).
 
 ## SMARTS
 

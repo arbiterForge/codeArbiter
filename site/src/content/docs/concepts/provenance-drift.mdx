@@ -57,11 +57,13 @@ If `package.json` changes from CommonJS to ES modules, the claim may now be wron
 whitespace changes, the file still changed, but the claim still holds. **A changed source tells
 you which claims to recheck; it does not decide whether they still hold.**
 
-In the Markdown format the document teaches the conventions, and a JSON provenance record beside
-it identifies the document, its creation date, whether it came from an interview, and its backing
-entries. An entry names a repository-relative path, its recorded Git content hash, the claims and
-their source lines, and whether a change should raise a drift alarm (`drift_trigger`). Routine
-drift alarms consider only entries whose `drift_trigger` is explicitly `true`.
+In the Markdown format a JSON provenance record sits beside the document, in one of two schemas.
+A legacy v1 record lists entries: each names a repository-relative path, its recorded Git content
+hash, the claims and their source lines, and whether a change should raise a drift alarm
+(`drift_trigger`). Routine drift alarms consider only entries whose `drift_trigger` is explicitly
+`true`. A managed v2 record, the kind the context writer creates, holds the document's own SHA-256
+digest and, for each claim, its evidence: a source path with that file's SHA-256 digest, or a set
+of scope paths with a digest of their membership.
 
 ## What happens when source changes
 
@@ -92,20 +94,25 @@ it points to the knowledge and to `knowledge.py relevant`, which reads the recor
 paths in hand. So run the context-check route, or `stale` itself, after a merge you did not
 author, after an external edit, or before relying on a record whose sources may have moved.
 
-In the Markdown format, at session start the shared provenance helper loads usable records and
-hashes the existing, confined source paths marked as drift triggers. A mismatch is reported as
-`changed`; a genuinely absent path can be reported as `missing`. It produces a concise advisory
-drift line, not a blocking decision or a rewritten document.
+In the Markdown format, session start treats the two schemas differently. For legacy v1 records
+it hashes the existing, confined source paths marked as drift triggers; a mismatch is reported as
+`changed`, and a genuinely absent path can be reported as `missing`, in one advisory drift line.
+For managed v2 records it hashes nothing: a coverage line counts the records and says that their
+identities and meaning are unchecked at startup, and points to the context-check route. Neither is
+a blocking decision or a rewritten document.
 
-Read that line as an invitation to investigate. No line can also mean no recorded sources, no
-eligible trigger, an unreadable or malformed record, or a hashing failure. The startup helper
-intentionally degrades to silence on those failures. A blank startup result is therefore **not** a
+Read a drift line as an invitation to investigate. No drift line can also mean no recorded
+sources, no eligible trigger, or an unreadable or malformed record; the startup helper degrades
+to silence on those, and when it cannot hash every trigger it prints
+`context coverage: unknown (partial hash)` instead. A blank startup result is therefore **not** a
 certificate that all repository knowledge is current. One malformed record does not discard the
 remaining valid records, but the ordinary startup path does not promise a per-record warning.
 
-A Markdown provenance entry also decides what a read can add. When its recorded hash still
-matches the file, the read hook can add the claim as a pointer; when the file changed, the claim
-is suppressed rather than offered as current knowledge.
+A Markdown provenance record also decides what a read can add. When a legacy entry's recorded hash
+still matches the file, the read hook can add the claim as a pointer; when the file changed, the
+claim is suppressed rather than offered as current knowledge. A managed record is never checked at
+read time: when it cites the file, the hook adds a pointer saying the record is unverified there,
+and to run the context-check route.
 
 <ContextExplorer id="provenance-observations" initial="fresh" />
 
@@ -141,10 +148,14 @@ is a scoped update, not a reason to rescan the entire repository or rewrite its 
 
 **Re-baseline when you can justify keeping the claim.** In HTML knowledge,
 `knowledge.py rebaseline <doc>` moves the whole document's baseline to the current commit, so run
-it only once every listed record in that document has been checked. In the Markdown format
-re-baselining updates matching source hashes without changing the claim text, and a missing source
-is not silently replaced: the helper preserves its old hash when there is no current one. Do not
-use re-baselining as a warning-dismissal button.
+it only once every listed record in that document has been checked. The baseline is a commit, so
+an uncommitted change stays listed after a re-baseline: commit the change, then re-baseline. In
+the Markdown format, re-baselining a legacy v1 record updates matching source hashes without
+changing the claim text, and a missing source is not silently replaced: the helper preserves its
+old hash when there is no current one. A managed v2 record has no re-baseline of its own: the
+context writer updates the document and its record together, through a preview you inspect and
+then apply, with each kept claim bound to current evidence. Do not use re-baselining as a
+warning-dismissal button.
 
 **Defer when the work should remain open.** Leave the document's baseline, or the Markdown
 mismatch, alone so the next check lists it again. Record an owner and reopen condition when the
