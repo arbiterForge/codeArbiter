@@ -17,6 +17,7 @@ const LABELS: Array<[selector: string, path: string]> = [
   ['.ca-reader-journey__number', '/guides/autonomous-sprints/'],
   ['.ca-concept-nav header > span', '/concepts/'],
   ['.ca-execution-map__number', '/concepts/'],
+  ['.ca-execution-map__role', '/concepts/gated-lanes/'],
   ['.ca-smarts-comparison dt > span', '/concepts/smarts/'],
   ['.ca-decision-routes__role', '/concepts/smarts/'],
   ['.ca-checkpoint-map__role', '/concepts/checkpoints/'],
@@ -111,13 +112,15 @@ test('frame titles are muted, never gold', async ({ page }) => {
   }
 });
 
-test('list markers are steel, not gold', async ({ page }) => {
-  await page.goto('/enforcement/');
-  const markers = await page.locator('.sl-markdown-content > ul > li').evaluateAll((items) =>
-    items.slice(0, 3).map((item) => getComputedStyle(item, '::marker').color));
-  expect(markers.length).toBeGreaterThan(0);
-  const golden = await golds(page);
-  for (const marker of markers) expect(golden).not.toContain(marker);
+test('list markers are steel, on bulleted and numbered lists', async ({ page }) => {
+  for (const [path, list] of [['/enforcement/', 'ul'], ['/guides/overriding-a-gate/', 'ol']] as const) {
+    await page.goto(path);
+    const markers = await page.locator(`.sl-markdown-content > ${list} > li`).evaluateAll((items) =>
+      items.slice(0, 3).map((item) => getComputedStyle(item, '::marker').color));
+    expect(markers.length, `${path} has a ${list}`).toBeGreaterThan(0);
+    const [steel] = await computed(page, ['var(--ca-steel)']);
+    for (const marker of markers) expect(marker, `${path} ${list} marker`).toBe(steel);
+  }
 });
 
 test('gold still marks decisions and actions: the proofs on the route and the links in prose', async ({ page }) => {
