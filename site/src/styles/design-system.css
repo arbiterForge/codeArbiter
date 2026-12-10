@@ -597,10 +597,10 @@ details.ca-source pre {
   height: 3.25rem;
   flex: none;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--ca-brand) 35%, var(--ca-line));
+  border: 1px solid color-mix(in srgb, var(--ca-info) 35%, var(--ca-line));
   border-radius: 0.8rem;
   color: var(--ca-info);
-  background: var(--ca-brand-wash);
+  background: color-mix(in srgb, var(--ca-info) 8%, transparent);
 }
 
 .ca-learning-stage__head h3 {

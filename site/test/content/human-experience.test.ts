@@ -64,7 +64,8 @@ describe("human-operable product window", () => {
   });
 
   it("keeps the audit-trail section's earlier anchor, so links made before its rename still land", () => {
-    const guide = read("src/content/docs/guides/overriding-a-gate.md");
+    // A Windows checkout may give the guide CRLF line endings.
+    const guide = read("src/content/docs/guides/overriding-a-gate.md").replace(/\r\n?/g, "\n");
     // The heading was "The audit trail is permanent"; the anchor sits directly above its successor.
     expect(guide).toMatch(/<div id="the-audit-trail-is-permanent"><\/div>\n\n## The audit trail is append-only\n/);
   });

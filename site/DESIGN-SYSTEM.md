@@ -26,8 +26,9 @@ into a custom layout.
    explains sequence and is removed under `prefers-reduced-motion`. `SITE-OVERHAUL.md` records the
    owner's 2026-11-26 choice of this bolder identity over the October overhaul's quieter style.
    `test/browser/gold-labels.spec.ts` checks each kind of label on a page that has it, and every
-   kicker and eyebrow on every page, for signal blue itself: a component's own paragraph rule can
-   grey a label as easily as gild it.
+   element on every page whose class contains `kicker` or `eyebrow`, for signal blue itself: a
+   component's own paragraph rule can grey a label as easily as gild it. A label under another
+   class name is checked only where its kind is listed in the test.
 
 ## SMARTS decisions
 
@@ -245,9 +246,10 @@ build estimates it from the text a cell cannot break and gives a column of sente
 few words a line. Every simple table stacks at 30rem and below, so a phone in portrait reads rows. The
 estimate reaches the stylesheet as `--ca-stack-below`, in rem, and the shell's font size turns
 the container query's 40em into that width. So a table of short names keeps its columns on a
-laptop, and a table of long identifiers stacks before it would scroll. A long identifier, path or
-URL in a cell may wrap after a separator (`_`, `/`, `|`, `=` or `-`) through `<wbr>`, which adds
-no character: copied text, search and screen readers are unchanged.
+laptop, and a table of long identifiers stacks before it would scroll. In a body cell's inline
+code, a token of 14 or more characters, such as an identifier, path or URL, may wrap after a
+separator (`_`, `/`, `|`, `=` or `-`) through `<wbr>`, which adds no character: copied text and
+search are unchanged. Prose wraps as it always does.
 
 A stacked row puts each label above its value on a phone, and beside it from 30rem, where the
 row reads as a definition list. The original cell nodes exist once. Column headers retain native

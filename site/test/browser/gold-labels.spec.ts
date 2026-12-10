@@ -17,6 +17,7 @@ const LABELS: Array<[selector: string, path: string]> = [
   ['.ca-reader-journey__number', '/guides/autonomous-sprints/'],
   ['.ca-concept-nav header > span', '/concepts/'],
   ['.ca-execution-map__number', '/concepts/'],
+  ['.ca-execution-map__role', '/concepts/gated-lanes/'],
   ['.ca-smarts-comparison dt > span', '/concepts/smarts/'],
   ['.ca-decision-routes__role', '/concepts/smarts/'],
   ['.ca-checkpoint-map__role', '/concepts/checkpoints/'],
@@ -50,7 +51,8 @@ async function computed(page: Page, values: string[]): Promise<string[]> {
 const golds = (page: Page) => computed(page, ['var(--ca-brand)', 'var(--ca-brand-bright)']);
 const signalBlue = async (page: Page) => (await computed(page, ['var(--ca-info)']))[0];
 
-/** Every built page with a kicker or an eyebrow, read from the static output the preview serves. */
+/** Every built page with a kicker or an eyebrow under any class name, read from the static output
+ * the preview serves. Components name their own: `.ca-concept-scene__kicker`, `.ca-atlas .eyebrow`. */
 function pagesWithKickers(): string[] {
   const root = join(process.cwd(), 'dist');
   const found: string[] = [];
@@ -58,7 +60,7 @@ function pagesWithKickers(): string[] {
     for (const name of readdirSync(directory)) {
       const path = join(directory, name);
       if (statSync(path).isDirectory()) walk(path);
-      else if (name === 'index.html' && /class="[^"]*\bca-(?:eyebrow|kicker)\b/.test(readFileSync(path, 'utf8'))) {
+      else if (name === 'index.html' && /class="[^"]*(?:eyebrow|kicker)/.test(readFileSync(path, 'utf8'))) {
         const route = relative(root, directory).split(sep).join('/');
         found.push(route ? `/${route}/` : '/');
       }
@@ -81,14 +83,16 @@ test('labels are signal blue, on every page that carries them', async ({ page })
   expect(wrong).toEqual([]);
 });
 
-test('every kicker and eyebrow on every page is signal blue, whatever component holds it', async ({ page }) => {
+test('every element whose class names a kicker or eyebrow is signal blue, on every page and in every component', async ({ page }) => {
+  // Most built pages carry one, such as the glossary card's kicker, so this visits well over a hundred.
+  test.setTimeout(240_000);
   const pages = pagesWithKickers();
   expect(pages.length).toBeGreaterThan(10);
   const wrong: string[] = [];
   for (const path of pages) {
     await page.goto(path);
     const blue = await signalBlue(page);
-    const off = await page.locator('.ca-kicker, .ca-eyebrow').evaluateAll((labels, colour) => labels
+    const off = await page.locator('[class*="kicker"], [class*="eyebrow"]').evaluateAll((labels, colour) => labels
       .filter((label) => getComputedStyle(label).color !== colour)
       .map((label) => label.textContent?.trim().slice(0, 40)), blue);
     wrong.push(...off.map((text) => `${path}: ${text}`));
@@ -108,13 +112,15 @@ test('frame titles are muted, never gold', async ({ page }) => {
   }
 });
 
-test('list markers are steel, not gold', async ({ page }) => {
-  await page.goto('/enforcement/');
-  const markers = await page.locator('.sl-markdown-content > ul > li').evaluateAll((items) =>
-    items.slice(0, 3).map((item) => getComputedStyle(item, '::marker').color));
-  expect(markers.length).toBeGreaterThan(0);
-  const golden = await golds(page);
-  for (const marker of markers) expect(golden).not.toContain(marker);
+test('list markers are steel, on bulleted and numbered lists', async ({ page }) => {
+  for (const [path, list] of [['/enforcement/', 'ul'], ['/guides/overriding-a-gate/', 'ol']] as const) {
+    await page.goto(path);
+    const markers = await page.locator(`.sl-markdown-content > ${list} > li`).evaluateAll((items) =>
+      items.slice(0, 3).map((item) => getComputedStyle(item, '::marker').color));
+    expect(markers.length, `${path} has a ${list}`).toBeGreaterThan(0);
+    const [steel] = await computed(page, ['var(--ca-steel)']);
+    for (const marker of markers) expect(marker, `${path} ${list} marker`).toBe(steel);
+  }
 });
 
 test('gold still marks decisions and actions: the proofs on the route and the links in prose', async ({ page }) => {

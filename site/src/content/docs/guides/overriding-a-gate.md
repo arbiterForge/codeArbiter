@@ -101,7 +101,7 @@ These require explicit per-finding acknowledgement and a heavier log entry. The 
 
 ## The audit trail is append-only
 
-`overrides.log` is append-only, like the other audit logs (`triage.log`, `sprint-log.md` and `decisions/decision-log.md`). H-05 refuses the agent's writes that could change past lines: a Write, which replaces the file; a patch or MultiEdit, which cannot prove a pure append; an Edit that does not extend the log's real last lines, including one with `replace_all` or an empty `old_string`; and the common shell rewrites that spell the log's path. The shell side is a string check, so it reads a command only as written.
+`overrides.log` is append-only, like the other audit logs (`triage.log`, `gate-events.log`, `sprint-log.md`, `decisions/decision-log.md` and `decisions/adr-lifecycle.jsonl`). H-05 refuses the agent's writes that could change past lines: a Write, which replaces the file; a patch or MultiEdit, which cannot prove a pure append; an Edit with `replace_all` or an empty `old_string`, which it refuses outright; an Edit that does not extend the log's real last lines; and the common shell rewrites that spell the log's path. The shell side is a string check, so it reads a command only as written.
 
 These guards govern the agent, not the file. The log lives in your repository, its history is your Git history, and it is part of the governance record that `/ca:audit` assembles on demand.
 

@@ -4,18 +4,38 @@
  * complex table keeps its scroll shell. A keyboard reader can scroll only what can take focus
  * (WCAG 2.1.1), and not every browser makes a scroller focusable by itself. So while one of these
  * regions scrolls, it gets `tabindex="0"` and a name that says what it is; when it fits again, both
- * go. Expressive Code does the same for code blocks. Without JavaScript the region still scrolls,
- * by pointer, touch or the browser's own scroller focus.
+ * go. A figure with a caption is named by its caption, as Firefox and Safari already name it, and
+ * the scrolling is said in its description, so focus never replaces the caption with a generic
+ * name. Expressive Code does the same for code blocks. Without JavaScript the region still
+ * scrolls, by pointer, touch or the browser's own scroller focus.
  */
 
 const REGIONS = '.sl-markdown-content :is(.ca-diagram, .ca-table-shell)';
 
 let observer: ResizeObserver | undefined;
 
-/** The name the region announces on focus, unless the author named it. */
+/** The name the region announces on focus when nothing else names it. */
 function nameFor(region: HTMLElement): string {
   return region.matches('.ca-table-shell') ? 'Table, scrolls sideways' : 'Diagram, scrolls sideways';
 }
+
+const HINT = 'ca-scroll-hint';
+let captions = 0;
+
+/** One hidden sentence that a captioned figure's description points to. */
+function hint(): string {
+  if (!document.getElementById(HINT)) {
+    const sentence = document.createElement('span');
+    sentence.id = HINT;
+    sentence.hidden = true;
+    sentence.textContent = 'Scrolls sideways.';
+    document.body.append(sentence);
+  }
+  return HINT;
+}
+
+/** Marks what this script added, so it removes exactly that when the region fits again. */
+const ADDED = 'caScrollAdded';
 
 function update(region: HTMLElement) {
   const scrolls = region.scrollWidth > region.clientWidth + 1;
@@ -24,14 +44,28 @@ function update(region: HTMLElement) {
   // name, and a group is one that adds no landmark.
   const shell = region.matches('.ca-table-shell');
   if (scrolls && !marked) {
+    const added: string[] = [];
     region.tabIndex = 0;
-    if (shell && !region.hasAttribute('role')) region.setAttribute('role', 'group');
-    if (!region.hasAttribute('aria-label')) region.setAttribute('aria-label', nameFor(region));
+    if (shell && !region.hasAttribute('role')) { region.setAttribute('role', 'group'); added.push('role'); }
+    const caption = region.matches('figure') ? region.querySelector(':scope > figcaption') : null;
+    if (!region.hasAttribute('aria-label') && !region.hasAttribute('aria-labelledby')) {
+      if (caption) {
+        // Name the figure by its caption and say the scrolling in its description.
+        if (!caption.id) caption.id = `ca-scroll-caption-${++captions}`;
+        region.setAttribute('aria-labelledby', caption.id);
+        added.push('aria-labelledby');
+        if (!region.hasAttribute('aria-describedby')) { region.setAttribute('aria-describedby', hint()); added.push('aria-describedby'); }
+      } else {
+        region.setAttribute('aria-label', nameFor(region));
+        added.push('aria-label');
+      }
+    }
+    region.dataset[ADDED] = added.join(' ');
     region.dataset.caScrollRegion = 'true';
   } else if (!scrolls && marked) {
     region.removeAttribute('tabindex');
-    if (shell && region.getAttribute('role') === 'group') region.removeAttribute('role');
-    if (region.getAttribute('aria-label') === nameFor(region)) region.removeAttribute('aria-label');
+    for (const attribute of (region.dataset[ADDED] ?? '').split(' ').filter(Boolean)) region.removeAttribute(attribute);
+    delete region.dataset[ADDED];
     delete region.dataset.caScrollRegion;
   }
 }

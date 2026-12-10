@@ -4,7 +4,7 @@ related: [conflict, audit]
 use_when: "A gate is standing in the way of a change you have decided is correct and you want the bypass recorded."
 avoid_when: "Work that clears every gate on its own, or a contradiction between two sources, which is `/ca:conflict`."
 asks: "A specific reason naming the gate and why. A vague reason is rejected, and a security-critical stop also needs you to acknowledge the specific finding in your own words."
-produces: "One permanent line in `.codearbiter/overrides.log` with your identity, the gate and the reason, written before the action proceeds."
+produces: "One line appended to the append-only `.codearbiter/overrides.log` with your identity, the gate and the reason, written before the action proceeds."
 gates:
   - gate: single-confirm log
     when: a routine gate is bypassed (lint, style, a non-security review finding)
@@ -18,7 +18,7 @@ gates:
 
 The sanctioned, logged escape hatch. A routine gate — a lint rule, a style check, a non-security
 review finding — can be bypassed with a one-line confirm: the reason is validated, your identity is
-read from `git config user.email`, and a permanent line is appended to
+read from `git config user.email`, and a line is appended to the append-only
 `.codearbiter/overrides.log` before the action proceeds. A security-critical stop takes a heavier
 path instead: the specific finding is named verbatim, you acknowledge that finding in your own
 words (a bare "yes" is declined), and a `SECURITY-OVERRIDE`-tagged line is logged before the bypass
