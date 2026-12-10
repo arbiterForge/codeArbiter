@@ -40,9 +40,10 @@ none, and neither format's check can test a claim that cites nothing.
 In HTML knowledge a claim is a typed record with a stated basis: `user-reported`,
 `source-observed`, `inferred`, `proposed` or `unknown`. A `source-observed` record cites what it
 read through `source_refs`, which name entries in the document's sources, and a record can be
-scoped to the paths it describes. Each document also keeps a baseline: the commit at which its
-records were last checked. Read and change the records only through `knowledge.py`; never edit
-the HTML by hand.
+scoped to the paths it describes. A document can also keep a baseline: the commit at which its
+records were last checked. A new or converted document starts without one and gets one the first
+time `knowledge.py rebaseline` runs for it. Read and change the records only through
+`knowledge.py`; never edit the HTML by hand.
 
 For example, the tech-stack document might hold this record:
 
@@ -58,9 +59,9 @@ whitespace changes, the file still changed, but the claim still holds. **A chang
 you which claims to recheck; it does not decide whether they still hold.**
 
 In the Markdown format a JSON provenance record sits beside the document, in one of two schemas.
-A legacy v1 record lists entries: each names a repository-relative path, its recorded Git content
-hash, the claims and their source lines, and whether a change should raise a drift alarm
-(`drift_trigger`). Routine drift alarms consider only entries whose `drift_trigger` is explicitly
+A legacy v1 record lists entries: each names a repository-relative path, its Git content hash when
+one was recorded, the claims it backs with their source lines where recorded, and whether a change
+should raise a drift alarm (`drift_trigger`). Routine drift alarms consider only entries whose `drift_trigger` is explicitly
 `true`. A managed v2 record, the kind the context writer creates, holds the document's own SHA-256
 digest and, for each claim, its evidence: a source path with that file's SHA-256 digest, or a set
 of scope paths with a digest of their membership.
@@ -69,9 +70,9 @@ of scope paths with a digest of their membership.
 
 In HTML knowledge, `knowledge.py stale` lists, for each document, the records whose scoped paths
 or cited sources changed since the document's baseline: in commits since then, and in
-uncommitted, staged and untracked files. A record nothing changed under is not listed, and a
-document with no baseline is reported as having none, not as stale. Its JSON looks like this,
-trimmed:
+uncommitted, staged and untracked files. A record nothing changed under is not listed. A document
+with no baseline, which is how every new or converted document starts, is reported as having none,
+not as stale, and none of its records are checked. Its JSON looks like this, trimmed:
 
 ```json
 {
@@ -89,7 +90,8 @@ trimmed:
 }
 ```
 
-The list is advisory: it never blocks work or rewrites a record. Session start does not run it;
+The list is advisory: it never blocks work or rewrites a record. Its note that unlisted records
+are unaffected holds only for a document with a baseline. Session start does not run it;
 it points to the knowledge and to `knowledge.py relevant`, which reads the records scoped to the
 paths in hand. So run the context-check route, or `stale` itself, after a merge you did not
 author, after an external edit, or before relying on a record whose sources may have moved.
@@ -170,7 +172,8 @@ would erase that distinction.
 
 In an HTML-knowledge repository the commit gate heals nothing: there are no provenance records,
 and it never blocks on knowledge freshness or rewrites a record. Records whose sources the commit
-changes stay listed by `stale` until a context refresh checks them.
+changes stay listed by `stale` until a context refresh checks them and re-baselines their document
+after the commit.
 
 In the Markdown format, during commit-gate Phase 5.5, **before the commit lands**, maintenance
 selects claims whose recorded sources intersect staged paths. Legacy v1 records use

@@ -178,7 +178,7 @@ export interface GateSite {
 
 export interface MachineModel extends Omit<MachineData, "claims"> {
   version: string;
-  hosts: { name: HostName; label: string; commandForm: string; omits: string[] }[];
+  hosts: { name: HostName; label: string; commandForm: string; omits: string[]; readTool: boolean }[];
   gates: Record<string, { kind: "block" | "remind"; sites: GateSite[] }>;
   claims: MachineClaim[];
 }
@@ -348,7 +348,7 @@ export function loadMachine(repoRoot = REPO_ROOT): MachineModel {
     ...data,
     glossary: linkSiteGlossary(data.glossary, siteGlossaryTerms(sources.read("site/src/content/docs/glossary.md"))),
     version: sources.version,
-    hosts: sources.hosts.map((host) => ({ name: host.name, label: HOST_LABELS[host.name], commandForm: host.commandForm, omits: data.layout.hostOmissions[host.name] ?? [] })),
+    hosts: sources.hosts.map((host) => ({ name: host.name, label: HOST_LABELS[host.name], commandForm: host.commandForm, omits: data.layout.hostOmissions[host.name] ?? [], readTool: host.capabilities.read_tool === true })),
     gates,
   };
 }

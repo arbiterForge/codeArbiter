@@ -323,7 +323,7 @@
     "kind": "Harness",
     "name": "Read and search tools",
     "tagline": "Read, Grep and Glob: how the agent observes.",
-    "what": "Read, search and list tools let the agent look at files without changing them. A good agent reads before it writes, and most of its tool calls are observation. In an enabled repository on Claude Code or Pi, codeArbiter’s read hook runs when a file is read, not on a search, and can add a short note naming what governs the file: the security policy, an accepted ADR, a spec or a context record. It never blocks a read.",
+    "what": "Read, search and list tools let the agent look at files without changing them. A good agent reads before it writes, and most of its tool calls are observation. In an enabled repository on Claude Code or Pi, codeArbiter’s read hook runs when a file is read, not on a search, and can add a short note naming what governs the file: the security policy, an accepted ADR, a spec or, in Markdown context, a context claim. It never blocks a read.",
     "machine": "The sensor arm. No guard stands in front of it: a read passes the hook bus, where the read hook can add its note, and goes on to the files.",
     "related": [
       "tool-router",

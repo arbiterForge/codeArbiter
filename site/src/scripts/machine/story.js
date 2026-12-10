@@ -19,7 +19,7 @@ const firstSentence = (m) => { const i = m.search(/[.)](\s|$)/); return i > 0 &&
 /* ------------------------------------------------------------ the scripted sessions */
 // ['you', text] ['gen', text] ['call', {...}] ['ask', question, answer] ['wait', s] ['clear']
 // call: { tool: bash|write|read|mcp, cmd, verdict: allow|block, tag, msg, result, remind, taint, pointer }
-// pointer: what the read hook names for this file; a read without one shows that nothing governs it
+// pointer: the note the read hook adds for this file; without one the hook adds none, which is not proof that nothing governs it
 function sessions(MSG) {
   return [
     ['clear', 'Fix a failing test'],
@@ -84,6 +84,7 @@ const ALT = {
 const FILL = ['the', 'a', 'it', 'and', 'to', 'now', 'then'];
 
 export function createStory({ scene, camera, M, fx, C, tokenize, tokId, esc, frameSVG, MSG }) {
+  let host = { readTool: true, name: 'Claude Code' };
   const part = (id) => M.parts.get(id);
   const api = (id) => part(id)?.api || {};
   const A = (id, dy = 0.5) => part(id).anchor.clone().add(V(0, dy, 0));
@@ -433,10 +434,16 @@ export function createStory({ scene, camera, M, fx, C, tokenize, tokId, esc, fra
     let arrived = false, stoppedAt = null;
     const events = {};
     // The read hook adds a short note naming what governs the file, or nothing. It never blocks a read.
+    // A host with no Read tool (Codex) registers no read hook, so its reads pass the bus untouched.
     if (hi > 0) events[hi] = () => {
+      if (!host.readTool) {
+        phase('check', `${host.name} has no Read tool, so no read hook runs and no note is added.`);
+        tag('hook-bus', 'info', `No read hook <span>${esc(host.name)} has no Read tool</span>`, { at: polar(R_BUS, 61, 3.1), life: 3.6 });
+        return undefined;
+      }
       phase('check', 'The read hook runs before the file opens. It can add a note; it never blocks a read.');
       api('hook-bus').pulse?.();
-      tag('hook-bus', 'info', `Read hook <b>pre-read.py</b> <span>${c.pointer ? esc(c.pointer) : 'nothing governs this file'}</span>`, { at: polar(R_BUS, 61, 3.1), life: 3.6 });
+      tag('hook-bus', 'info', `Read hook <b>pre-read.py</b> <span>${c.pointer ? esc(c.pointer) : 'no note added'}</span>`, { at: polar(R_BUS, 61, 3.1), life: 3.6 });
       return undefined;
     };
     if (gi > 0) events[gi] = (p) => {
@@ -550,6 +557,8 @@ export function createStory({ scene, camera, M, fx, C, tokenize, tokId, esc, fra
   return {
     get active() { return active; },
     set speed(v) { speed = v; }, // for tests
+    // the selected host: whether it has a Read tool for the read hook to run on, and its name
+    setHost({ readTool, name }) { host = { readTool: readTool !== false, name: name || host.name }; },
     jump(n) { epi = n; if (active) { stopAll(); main = { it: runSteps(EPIS[epi % EPIS.length]), wait: 0.2 }; } }, // for tests
     setActive(on) {
       if (on === active) return;

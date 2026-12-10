@@ -15,6 +15,7 @@ export function setModel(model) {
   HOSTS = Object.fromEntries(model.hosts.map((host) => [host.name, {
     name: host.label,
     omits: host.omits,
+    readTool: host.readTool === true,
     fmt: (name) => host.commandForm.replace('{name}', name),
   }]));
   META = { version: `codeArbiter ${model.version}`, checked: model.provenance.reviewedAt.date, repo: 'https://github.com/arbiterForge/codeArbiter' };

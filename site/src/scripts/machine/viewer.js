@@ -1040,6 +1040,7 @@ export async function mountMachine(hostEl, model, options = {}) {
       G.resetLabelSizes();
       G.M.parts.get('hosts')?.api.setHost?.(Object.keys(HOSTS).indexOf(h));
       G.M.parts.get('ca-statusline')?.api.setAvailable?.(!HOSTS[h].omits.includes('statusline'));
+      G.story?.setHost?.({ readTool: HOSTS[h].readTool, name: HOSTS[h].name });
     }
     labelClasses();
     if (S.ins) renderInspector();
@@ -1239,7 +1240,7 @@ export async function mountMachine(hostEl, model, options = {}) {
   }
 
   /* start */
-  if (G) { G.M.parts.get('hosts')?.api.setHost?.(Object.keys(HOSTS).indexOf(S.host)); G.M.parts.get('ca-statusline')?.api.setAvailable?.(!HOSTS[S.host].omits.includes('statusline')); }
+  if (G) { G.M.parts.get('hosts')?.api.setHost?.(Object.keys(HOSTS).indexOf(S.host)); G.M.parts.get('ca-statusline')?.api.setAvailable?.(!HOSTS[S.host].omits.includes('statusline')); G.story?.setHost?.({ readTool: HOSTS[S.host].readTool, name: HOSTS[S.host].name }); }
   labelClasses();
   const linked = !!options.route;
   if (!G) { S.drawer = true; S.tab = 'parts'; }
