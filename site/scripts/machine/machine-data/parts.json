@@ -29,7 +29,7 @@
     "kind": "You",
     "name": "[CONFIRM-NN] decision lever",
     "tagline": "Numbered questions only you can answer.",
-    "what": "When a requirement or decision is genuinely unknown, the agent does not guess. It records a numbered question such as `[CONFIRM-07]` in `.codearbiter/open-questions.md`, and work that depends on the answer pauses. Your answer is written back to the record, so a later session, or another host, inherits it instead of guessing again.",
+    "what": "When a material decision that is yours cannot be settled from evidence, the agent does not guess. It records a numbered question such as `[CONFIRM-07]` in `.codearbiter/open-questions.md`; work that depends on the answer pauses, and independent work continues. Ordinary method choices never become numbered questions. Your answer is written back to the record, so a later session, or another host, inherits it instead of guessing again.",
     "machine": "A gold lever on your console. Gold marks a decision point, and this lever can only be pulled from your side.",
     "stops": "Dependent work stays paused until the answer is recorded. Resolving a `[CONFIRM-NN]` by guessing breaks a hard rule.",
     "produces": "An answered, dated entry in `open-questions.md`.",
@@ -44,7 +44,7 @@
       "ca-adr",
       "vault"
     ],
-    "simple": "When the agent hits a question only you can answer, it writes the question down with a number and waits, instead of guessing and building the wrong thing."
+    "simple": "When the agent hits a question only you can answer, it writes the question down with a number, and the work that depends on it waits instead of guessing and building the wrong thing."
   },
   "approval-key": {
     "zone": "you",
@@ -440,7 +440,7 @@
     "tagline": "Fresh model sessions for focused tasks.",
     "what": "A subagent is a separate model session with its own clean context window, started with a bounded task. It returns a result rather than its whole transcript. Subagents keep the main context small, allow parallel work and provide independence: a reviewer that never saw the author’s reasoning cannot simply agree with it.",
     "machine": "The docking ring with detachable pods. Each pod leaves with one task and returns with one report.",
-    "watch": "Independence exists only if each subagent receives its own bounded input. codeArbiter treats “the reviewer saw it” from a coordinator as a claim, and asks for a receipt bound to the reviewer’s actual delivery.",
+    "watch": "Independence exists only if each subagent receives its own bounded input. codeArbiter treats “the reviewer saw it” from a coordinator as a claim; where a review must be attested, it asks for a receipt bound to the reviewer’s actual delivery.",
     "source": [
       "plugins/ca/skills/dispatching-parallel-agents/SKILL.md",
       "plugins/ca/skills/subagent-driven-development/SKILL.md",
@@ -749,8 +749,8 @@
     "kind": "Skill",
     "name": "Spec and plan",
     "tagline": "brainstorming, writing-plans and executing-plans.",
-    "what": "Full-lane work starts with an agreed outcome. `brainstorming` shapes a specification with explicit acceptance criteria and keeps material decisions visible. `writing-plans` covers every criterion with tasks, dependencies and checks. `executing-plans` coordinates the batches and pauses only for real decisions. Specs and plans are stored in `.codearbiter/`, so intent survives the session.",
-    "machine": "The drafting table. Work arrives as a sketch and leaves as an approved blueprint.",
+    "what": "Full-lane work starts from the outcome you asked for, which is its authorization. `brainstorming` shapes a specification with explicit acceptance criteria and keeps material decisions visible. `writing-plans` covers every criterion with tasks, dependencies and checks. `executing-plans` coordinates the batches and pauses only for a real decision or a pause you asked for. Neither document waits for a separate approval. Specs and plans are stored in `.codearbiter/`, so intent survives the session.",
+    "machine": "The drafting table. Work arrives as a sketch and leaves as a blueprint.",
     "stops": "Unknowns become `[CONFIRM-NN]` questions, not guesses. A sprint needs one real approval of its spec and plan pair, which the agent never issues to itself.",
     "source": [
       "plugins/ca/skills/brainstorming/",
@@ -769,8 +769,8 @@
     "zone": "skills",
     "kind": "Skill",
     "name": "TDD press",
-    "tagline": "Red first, then green, then proof.",
-    "what": "The `tdd` skill owns verification for features, fixes and refactors. Phase 1 states the obligations and how each will be checked. Phase 2 establishes the baseline: for a fix or new behavior, a test observed failing for the right reason. Only then is code written. Phase 4 verifies every obligation, Phase 5 checks coverage against the project’s maturity threshold, and Phase 6 runs lint and hands observed evidence to the commit owner.",
+    "tagline": "Red first where it applies, then green, then proof.",
+    "what": "The `tdd` skill owns verification for features, fixes and refactors. Phase 1 states the obligations and how each will be checked. Phase 2 establishes the baseline: for a fix, a regression observed failing for the right reason before any repair; for test-first feature work, the missing behavior observed before it is added; for a refactor, characterization tests observed passing. Phase 4 verifies every obligation, Phase 5 checks coverage against the project’s maturity threshold, and Phase 6 runs lint and hands observed evidence to the commit owner.",
     "machine": "A press with a lamp that must show red before it may show green.",
     "how": [
       "Phase 1: obligations and verification approach",
@@ -792,14 +792,14 @@
       "ca-feature",
       "ca-refactor"
     ],
-    "simple": "Prove it is broken, then fix it. A test must fail first, for the right reason; only then is code written; then the test must pass. Red, then green."
+    "simple": "Prove it is broken, then fix it. For a bug, a test must fail first, for the right reason, before the fix is written, then pass. New behavior is built test-first where that works, and nothing counts as covered until its check passes."
   },
   "authors": {
     "zone": "skills",
     "kind": "Agent",
     "name": "Author agents",
     "tagline": "backend-author, frontend-author and infra-author.",
-    "what": "Author agents write the code, test-first. A fresh author is dispatched per task with its own bounded context: the task, its paths, constraints and observed evidence. `backend-author` handles APIs and services, `frontend-author` handles UI and calls the design-quality reviewer on user-facing output, and `infra-author` handles IaC, containers and CI. Each dispatches a specialist reviewer when it touches auth, crypto, secrets, migrations or dependencies.",
+    "what": "Author agents write code under the `tdd` skill. The agent delegates to one when isolation, parallel work or specialist knowledge helps, and works directly when a focused change is clearer; a fresh author per task is not required. A delegated author gets bounded input: the objective, its paths, criterion IDs, constraints and observed state. `backend-author` handles APIs and services, `frontend-author` handles UI and calls the design-quality reviewer on user-facing output, and `infra-author` handles IaC, containers and CI. Each dispatches a specialist reviewer when it touches auth, crypto, secrets, migrations or dependencies.",
     "machine": "Three robot arms on one base. Each picks up one task, builds it and sets it down.",
     "stops": "Failing tests and lint errors block the author’s handoff.",
     "source": [
@@ -812,7 +812,7 @@
       "subagents",
       "reviewer-fleet"
     ],
-    "simple": "Specialist builders for back end, front end and infrastructure. Each task gets a fresh one, with just the information that task needs."
+    "simple": "Specialist builders for back end, front end and infrastructure. The agent hands one a task when that helps, with just the information the task needs."
   },
   "security-skills": {
     "zone": "skills",
@@ -839,7 +839,7 @@
     "kind": "Agent",
     "name": "Reviewer fleet",
     "tagline": "Independent, read-only reviewers chosen by the paths you touched.",
-    "what": "Reviewers are read-only agents with fixed specialties: security, auth-crypto, dependency, migration, coverage, architecture drift and design quality. A path matrix decides who is dispatched: auth, middleware or CI paths call security; a lockfile calls dependency; a migration calls migration; any source change calls coverage. Each reviewer receives its own bounded context, not the author’s notes.",
+    "what": "Reviewers are read-only agents with fixed specialties: security, auth-crypto, dependency, migration, coverage, architecture drift and design quality. In {{review}}, a path matrix decides who is dispatched: auth, middleware or CI paths call security; a lockfile calls dependency; a migration calls migration; any source change calls coverage. In a build lane, review follows the change’s risk and size, and an author or the commit gate calls a specialist for a sensitive path. Each reviewer receives its own bounded context, not the author’s notes.",
     "machine": "A row of scanner towers. Each looks for one kind of problem, and only the towers the diff needs switch on.",
     "stops": "CRITICAL or HIGH findings block the current change. A predicted fleet or a missing result is not a completed review.",
     "source": [
@@ -879,7 +879,7 @@
     "kind": "Skill",
     "name": "SMARTS evaluator",
     "tagline": "Six lenses for material engineering choices.",
-    "what": "SMARTS is codeArbiter’s design rubric: Scalable, Maintainable, Available, Reliable, Testable and Securable. Each option gets a verdict and evidence per lens, then a recommendation labeled strong, moderate or tied. It runs at three depths: a quick scan, a full comparison table, and a delegated decision during a sprint, logged with a confidence flag. Before scoring, it checks whether your recorded intent (a decision, an ADR, the approved spec) already answers the question.",
+    "what": "SMARTS is codeArbiter’s design rubric: Scalable, Maintainable, Available, Reliable, Testable and Securable. Each option gets a verdict and evidence per lens, then a recommendation labeled strong, moderate or tied. It runs at three depths: a quick scan, a full comparison table, and a delegated decision during a sprint, logged with its reason. In a sprint and when shaping a spec, it first checks whether your recorded intent (a decision, an ADR, a spec) already answers the question.",
     "machine": "A six-faced prism. A choice goes in and comes out split into six readable lenses.",
     "watch": "SMARTS recommends; it does not decide. The rubric grants no authority on its own.",
     "source": [
@@ -1040,7 +1040,7 @@
     "kind": "Record",
     "name": "Fresh evidence and receipts",
     "tagline": "Predicted is not observed; claimed is not received.",
-    "what": "codeArbiter separates what someone says happened from evidence that it happened. A previously green suite or a predicted review is not current evidence. Verification must be fresh for the exact change, and an independent review needs a receipt bound to the actual reviewer, the input it received and the current head. A coordinator reporting “reviewed” is a claim.",
+    "what": "codeArbiter separates what someone says happened from evidence that it happened. A result counts only while the inputs it checked are unchanged: an earlier pass on the same inputs is reused, and a check on changed inputs is run again. A task marked done is reported progress, not a passing check, and a coordinator reporting “reviewed” is a claim. Where a claim must be attested, its receipt is bound to the actual producer, the input it received and the exact head.",
     "machine": "A rack of stamped receipts. Each stamp carries the commit it belongs to.",
     "source": [
       "plugins/ca/includes/fresh-verification.md",
@@ -1053,7 +1053,7 @@
       "reasoning",
       "subagents"
     ],
-    "simple": "Proof that something actually happened, tied to the exact version of the code. “It passed earlier” or “someone reviewed it” is not enough."
+    "simple": "Proof that something actually happened, tied to the code it checked. “It passed earlier” counts only if nothing it checked has changed since, and “someone reviewed it” is a claim, not proof."
   },
   "repo": {
     "zone": "world",
@@ -1201,10 +1201,10 @@
     "tier": "core",
     "args": "[--stage N] [--greenfield | --brownfield] | --check",
     "tagline": "Create or inspect the repository’s governed state.",
-    "what": "{{init}} scaffolds the `.codearbiter/` store and starts the right onboarding. In an existing codebase (brownfield), qualified read-only scouts inspect bounded source and you approve each proposed context document. In a new project (greenfield), a six-layer architect interview records answers and draft ADRs to disk. {{init --check}} only reports. After finalization, run {{doctor}} before treating the repository as governed.",
+    "what": "{{init}} scaffolds the `.codearbiter/` store, whose `CONTEXT.md` carries `arbiter: enabled`, and routes to the populator that fills it. In an existing codebase (brownfield), the agent inspects bounded source, directly or with optional scoped agents, and the installed writer fills the context documents, with no per-document approval. In a new project (greenfield), an interview across six areas records your answers, and each architectural choice you decide becomes an ADR. Either route ends by recording the initialized marker; open questions do not block it. {{init --check}} only reports. Scaffolding does not prove the hooks enforce on your host, so run {{doctor}} for a live probe.",
     "machine": "The foundation block at the start of the ring, with two chutes: brownfield and greenfield.",
-    "stops": "Each document preview and the finalization have their own approval. A stub alone is not ready.",
-    "produces": "An initialized, activated `.codearbiter/` record.",
+    "stops": "{{init}} refuses if `.codearbiter/CONTEXT.md` already exists. A stub is not ready: a lane that needs project context stops at pre-flight until the populator has run.",
+    "produces": "An activated `.codearbiter/` store, then its context documents and the initialized marker once the populator runs.",
     "aliases": "Compatibility routes: {{decompose}} is {{init --greenfield}}; {{create-context}} is {{init --brownfield}}.",
     "source": [
       "plugins/ca/commands/init.md",
@@ -1226,27 +1226,32 @@
       [
         "ca-init",
         "run",
-        "{{init --check}} only reports. A plain {{init}} scaffolds the store."
+        "{{init --check}} only reports. A plain {{init}} scaffolds the store, and refuses if one already exists."
       ],
       [
         "vault",
         "run",
-        "`.codearbiter/` is created beside your code."
+        "`.codearbiter/` is created beside your code, with a stub `CONTEXT.md` that is not yet initialized."
+      ],
+      [
+        "activation",
+        "run",
+        "The stub carries `arbiter: enabled`, so the guards act from the scaffold onward."
       ],
       [
         "subagents",
         "run",
-        "Brownfield: qualified read-only scouts inspect bounded source and return closed reports."
+        "Brownfield: the agent inspects bounded source, directly or with optional scoped agents, and the installed writer fills the context documents."
       ],
       [
         "confirm",
         "ask",
-        "You approve each proposed document. Greenfield runs a six-layer interview instead, saving drafts to disk."
+        "Greenfield runs an interview across six areas instead. Either way, only a decision that is yours and that evidence cannot settle becomes a question."
       ],
       [
-        "activation",
-        "gate",
-        "Finalization has its own approval. CONTEXT.md is locked as initialized with `arbiter: enabled`."
+        "vault",
+        "pass",
+        "The populator records the initialized marker in `CONTEXT.md`; open questions do not block it."
       ],
       [
         "ca-doctor",
@@ -1254,7 +1259,7 @@
         "Run {{doctor}}: a harmless live-fire probe proves the guards are enforcing."
       ]
     ],
-    "simple": "Sets a repository up for governance: creates the record folder, learns the existing code (or interviews you about a new project) and switches the guards on."
+    "simple": "Sets a repository up for governance: creates the record folder, which switches the guards on, then learns the existing code or interviews you about a new project."
   },
   "ca-feature": {
     "zone": "lanes",
@@ -1264,10 +1269,10 @@
     "tier": "core",
     "args": "\"description\"",
     "tagline": "New behavior: spec, plan, test-first build.",
-    "what": "{{feature}} is the entry to new behavior. It clarifies the outcome and takes one of two lanes. Small lane: you confirm one to three acceptance criteria inline, the triage is logged, and the change goes straight to test-first work. Full lane: you approve a specification and a plan; the work runs in batches with a fresh author per task, proof per criterion and an independent quality review of the combined scope. It ends with an authorized commit and the PR outcome you select.",
+    "what": "{{feature}} is the entry to new behavior. Your request authorizes the work: it clarifies the outcome, asks only about decisions that are yours, and takes one of two lanes. Small lane: the agent states one to three acceptance criteria inline, logs the triage and goes straight to test-first work. Full lane: it writes a specification and a plan that covers each criterion, with no separate approval of either, then builds in batches, directly or through author agents, and records which checks passed and which are still pending. Either lane ends at the commit gate once you authorize the commit, then at the pull request outcome you choose.",
     "machine": "The main assembly line: a sketch station, a blueprint station, then the build press.",
-    "stops": "No guessed unknowns. No implementation before an observed failing test. Batch checkpoints. No resuming across mixed artifact formats.",
-    "produces": "Full lane: spec, plan, accepted code and tests, evidence and a PR outcome. Small lane: an inline mini-spec, code, tests and evidence.",
+    "stops": "Stops for a decision only you can make, and at any pause you asked for. A criterion counts as covered only when its check passed. No commit without your authorization. A mixed or duplicate spec and plan pair stops a resume.",
+    "produces": "Full lane: a spec, a plan, a work item, code and tests, check results and a PR outcome. Small lane: an inline mini-spec, a triage line, a work item, code, tests and check results.",
     "source": [
       "plugins/ca/commands/feature.md",
       "plugins/ca/skills/brainstorming/",
@@ -1303,17 +1308,17 @@
       [
         "confirm",
         "ask",
-        "Unknowns become `[CONFIRM-NN]` questions. You approve the spec, then the plan."
+        "A consequential decision that is yours is asked once. Neither the spec nor the plan waits for a separate approval."
       ],
       [
         "skill-tdd",
         "fail",
-        "Each task starts with a test observed failing for the right reason."
+        "Test-first work observes the missing behavior before adding it, and a criterion is covered only when its check passes."
       ],
       [
         "authors",
         "run",
-        "A fresh author per task builds against its own bounded context."
+        "The agent builds each batch itself or hands it to an author agent with bounded input; a fresh agent per task is not required."
       ],
       [
         "guard-write",
@@ -1323,12 +1328,12 @@
       [
         "reviewer-fleet",
         "run",
-        "After per-task proof, an independent quality review covers the combined scope."
+        "When risk or the size of the change warrants it, a review covers the combined diff; a specialist joins for a security, dependency or migration concern."
       ],
       [
         "receipts",
-        "pass",
-        "Acceptance is recorded against the exact current head."
+        "run",
+        "A finished batch is recorded as done: implemented, with its checks reported as run or pending, not assumed."
       ],
       [
         "ca-commit",
@@ -1341,7 +1346,7 @@
         "The lane ends with the PR outcome you select."
       ]
     ],
-    "simple": "For building something new. Agree what it should do, plan it, then build it test-first with independent review, ending in a commit and a pull request you approve."
+    "simple": "For building something new. Your request is the go-ahead: the agent settles what it should do, plans it and builds it test-first, ending in a commit you authorize and the pull request outcome you choose."
   },
   "ca-sprint": {
     "zone": "lanes",
@@ -1350,11 +1355,11 @@
     "family": "change",
     "tier": "core",
     "args": "[\"goal\"] [--farm]",
-    "tagline": "An approved plan, executed autonomously, with every decision logged.",
-    "what": "{{sprint}} executes an approved plan without pausing between batches. You approve the spec and plan pair once; the agent never issues that approval to itself. Inside the agreed scope, SMARTS governs the method choices the agent makes on your behalf, and each one is appended to `sprint-log.md` with a confidence flag. A failing test is fixed and rerun, not turned into a permission question. Security boundaries, irreversible operations, gate bypasses, merges and unresolved product decisions remain real stops.",
+    "tagline": "Your goal, planned and built autonomously, with material decisions logged.",
+    "what": "{{sprint}} runs autonomous work from your request, which sets its scope. The agent maintains a spec and a plan, asking only about consequential choices that are yours, with no separate approval of either. It then works through the tasks in dependency order without pausing between batches, chooses ordinary in-scope methods itself, uses SMARTS for a genuinely difficult trade-off, and appends material decisions to `sprint-log.md` with their reason and a confidence flag. A failing test is fixed and rerun, not turned into a permission question. Your stops, security, secrets and migration controls, irreversible operations and unresolved product decisions remain real stops, and your request alone grants no override, merge or publication.",
     "machine": "An automated line with a ticker tape. The tape is `sprint-log.md`.",
-    "stops": "The initial approval is never self-issued. By default a sprint ends with an open PR; it merges only under an explicit grant from you, after exact-head checks and review.",
-    "produces": "Accepted implementation, the sprint decision log, an open PR and an honest summary of what actually ran.",
+    "stops": "Stops at your stop or denial, an unauthorized irreversible operation, a host denial, a product decision only you can make, and a security, secrets, migration or publication control. By default a sprint ends with an open PR; it merges only under an explicit grant from you, after exact-head hosted checks and applicable review.",
+    "produces": "The implementation, its work items, entries in the sprint decision log, an open PR by default and an honest summary of what actually ran and what is still unverified.",
     "source": [
       "plugins/ca/SPRINT.md",
       "plugins/ca/skills/subagent-driven-development/",
@@ -1379,8 +1384,8 @@
       ],
       [
         "spec-plan",
-        "ask",
-        "You approve the spec and plan pair once. The agent never approves it for you."
+        "run",
+        "Missing outcomes are clarified and the plan is maintained. A consequential choice is asked once; neither waits for an approval."
       ],
       [
         "subagents",
@@ -1389,13 +1394,13 @@
       ],
       [
         "smarts",
-        "gate",
-        "In-scope method choices are scored with SMARTS, after checking your recorded intent."
+        "run",
+        "Ordinary methods follow your intent and recorded decisions; a genuinely difficult trade-off is scored with SMARTS."
       ],
       [
         "audit-ledger",
         "run",
-        "Each delegated decision is appended to `sprint-log.md` with a confidence flag."
+        "Material decisions are appended to `sprint-log.md` with their reason and a confidence flag."
       ],
       [
         "skill-tdd",
@@ -1405,7 +1410,7 @@
       [
         "reviewer-fleet",
         "run",
-        "Independent review covers the accepted scope."
+        "Review fits the change’s subject and risk, with no fixed reviewer count; a finding is fixed and its proof rerun."
       ],
       [
         "ca-commit",
@@ -1418,7 +1423,7 @@
         "The sprint ends with an open PR and a summary. It does not merge on its own authority."
       ]
     ],
-    "simple": "Hands-off mode for an approved plan. The agent works through the tasks on its own, writes down every judgement call and stops at anything risky."
+    "simple": "Hands-off mode. Your request sets the scope; the agent plans the work, works through the tasks on its own, writes down its material decisions and stops at real risks and at decisions only you can make."
   },
   "ca-fix": {
     "zone": "lanes",
@@ -1426,12 +1431,12 @@
     "cmd": "fix",
     "family": "change",
     "tier": "core",
-    "args": "\"bug description\"",
+    "args": "\"what's happening vs. what should happen\"",
     "tagline": "Prove the bug with a failing test, then make the smallest fix.",
     "what": "{{fix}} starts from a confirmed defect: a current reproduction or supported causal evidence. A named regression test must be observed failing for the correct defect before any code changes. Then the author makes the minimal fix, `tdd` completes its phases and the proof comes back. If the cause is unknown, one bounded internal debug step can diagnose it and hand back to the same fix.",
     "machine": "A regression press. Its lamp must show red before the press may move.",
     "stops": "No repair from intent alone. A setup, import or unrelated failure is not proof of the target defect.",
-    "produces": "A minimal correction with failing-before and passing-after evidence.",
+    "produces": "A minimal correction with failing-before and passing-after evidence, tracked under one fix work item.",
     "source": [
       "plugins/ca/commands/fix.md",
       "plugins/ca/skills/tdd/SKILL.md"
@@ -1498,7 +1503,7 @@
     "tier": "core",
     "args": "\"surface and motivation\"",
     "tagline": "Restructure behind proof that behavior did not change.",
-    "what": "{{refactor}} changes structure, not behavior. It names the scope, proves parity coverage with pre-existing tests (backfilling through `tdd` where coverage is missing), restructures, and verifies that the unchanged tests still pass. If the diff starts changing behavior, the work belongs in {{feature}} or {{fix}}.",
+    "what": "{{refactor}} changes structure, not behavior. It names the scope, proves parity coverage with pre-existing tests (backfilling through `tdd` where coverage is missing), restructures, and verifies that the baseline parity tests still pass with their assertions unchanged. If the diff starts changing behavior, the work belongs in {{feature}} or {{fix}}.",
     "machine": "A parity jig: two identical blocks on a balance beam that must stay level.",
     "stops": "No parity proof, no refactor.",
     "produces": "A restructured implementation with behavioral parity evidence.",
@@ -1524,7 +1529,7 @@
       [
         "skill-tdd",
         "gate",
-        "Parity is proven with pre-existing tests; missing coverage is backfilled test-first."
+        "Parity is proven with pre-existing tests. Missing coverage is backfilled with characterization tests that pass against the current code before the restructure."
       ],
       [
         "authors",
@@ -1534,7 +1539,7 @@
       [
         "skill-tdd",
         "pass",
-        "The unchanged pre-existing tests still pass."
+        "The baseline parity tests still pass with their assertions unchanged."
       ],
       [
         "ca-commit",
@@ -1740,7 +1745,7 @@
         "Only an already-authorized fix can continue from a confirmed code defect."
       ]
     ],
-    "simple": "Detective work on an unknown problem. It finds and reports the cause, but does not change any code itself."
+    "simple": "Detective work on an unknown problem. It reports what the evidence shows, which can be a cause, no problem or an unresolved result, and does not change any code itself."
   },
   "ca-commit": {
     "zone": "lanes",
@@ -1750,7 +1755,7 @@
     "tier": "core",
     "args": "",
     "tagline": "The nine-phase commit gate.",
-    "what": "{{commit}} runs the full commit gate: nine phases, each a blocking gate. It needs an explicit instruction to commit, refuses `main`, `master` and any other protected branch, splits mixed changes so each commit has one type, runs focused tests, lint and a secrets scan over every staged file, proves the behavior with current command output, reviews the whole diff, stages each path by name and writes a Conventional Commits message.",
+    "what": "{{commit}} runs the full commit gate: nine phases, each a blocking gate. It needs an explicit instruction to commit, and it never commits on `main`, `master` or another protected branch; under an authorized scope it creates or selects a safe feature branch. It splits mixed changes so each commit has one type, establishes current focused test and lint results, reusing those whose inputs are unchanged, runs a secrets scan over every staged file, proves the behavior with current command output, reviews the whole diff, stages each path by name and writes a Conventional Commits message.",
     "machine": "A nine-ring airlock. The change passes one ring at a time, and any ring can seal the lock.",
     "how": [
       "Permission",
@@ -1763,7 +1768,7 @@
       "Message",
       "Commit"
     ],
-    "stops": "No commit on a red suite, no wildcard staging, no protected-branch commit. “Looks good” is not permission. A stale acceptance blocks before staging.",
+    "stops": "No commit on a red suite, no wildcard staging, no protected-branch commit. “Looks good” is not permission. A lint error or a secrets-scan finding also blocks.",
     "produces": "A local commit, its explicit paths and a gate report. Not a push or PR by itself.",
     "source": [
       "plugins/ca/skills/commit-gate/SKILL.md"
@@ -1831,7 +1836,7 @@
     "tier": "core",
     "args": "[\"title\"] | --watch [PR] | --cleanup",
     "tagline": "Open or finish a pull request, watch CI, clean up.",
-    "what": "{{pr}} opens a pull request once the current-head commit and acceptance check out, runs the applicable diff reviewers and clears blockers. {{pr --watch}} attaches a hosted-CI watcher that diagnoses red and offers the merge on green. {{pr --cleanup}} finishes a merged branch with proof of containment and consent per item. A merge happens only when you select it, hosted CI is green on the exact head and ADR source ancestry checks out.",
+    "what": "{{pr}} opens a pull request once the required current-head checks pass and the applicable reviews cover the diff, running any review that is missing or affected, and clears blocking findings. No acceptance receipt is needed to open it. {{pr --watch}} attaches a hosted-CI watcher that diagnoses red and offers the merge on green. {{pr --cleanup}} finishes a merged branch with proof of containment and consent per item. A merge happens only when you select it, hosted CI is green on the exact head and ADR source ancestry checks out.",
     "machine": "The shipping dock, with a crane that only you can release.",
     "stops": "Never writes to the default branch directly. No inferred merge or discard authority.",
     "produces": "An open PR, and optionally an explicitly authorized merge.",
@@ -1855,7 +1860,7 @@
       [
         "ca-pr",
         "run",
-        "Creation checks the current-head commit and acceptance."
+        "Creation checks current-head verification and review. An acceptance receipt is not required."
       ],
       [
         "reviewer-fleet",
@@ -1883,7 +1888,7 @@
         "The change reaches the default branch by pull request, never by direct push."
       ]
     ],
-    "simple": "Packages the change for review as a pull request, watches the shared tests and merges only when you say so."
+    "simple": "Packages the change for review as a pull request, can watch the shared tests when you ask and merges only when you say so."
   },
   "ca-release": {
     "zone": "lanes",
@@ -1952,7 +1957,7 @@
     "cmd": "review",
     "family": "review",
     "tier": "core",
-    "args": "[path or scope]",
+    "args": "[path | #<pr> | <pr-url>]",
     "tagline": "Run the reviewer fleet over the current diff.",
     "what": "{{review}} selects reviewers by the actual paths in the diff, gives each one its own bounded context, runs them as independent read-only units and funnels their reports through triage into one verdict. CRITICAL and HIGH findings block the current change.",
     "machine": "An inspection gantry spanning the line.",
@@ -1971,7 +1976,7 @@
       [
         "operator",
         "run",
-        "You run {{review}} on the current diff or a path."
+        "You run {{review}} on the current diff, a path or an inbound pull request."
       ],
       [
         "ca-review",
@@ -2003,9 +2008,9 @@
     "family": "review",
     "tier": "advanced",
     "tagline": "A periodic whole-codebase sweep.",
-    "what": "{{checkpoint}} runs the reviewer fleet across the whole codebase, architecture-drift reviewer included to compare the code with accepted ADRs, triages the findings and writes a dated, non-overwriting report to `.codearbiter/checkpoints/`. It is informational, not a promotion or merge gate.",
+    "what": "{{checkpoint}} runs the reviewer fleet across the whole codebase, architecture-drift reviewer included to compare the code with accepted ADRs, triages the findings and has a separate writer save a dated, non-overwriting report to `.codearbiter/checkpoints/`. It then saves the current override count to `last-checkpoint`, so the overrides-since-checkpoint count starts again. It is informational, not a promotion or merge gate.",
     "machine": "A radar dish that sweeps the whole floor.",
-    "produces": "A dated checkpoint report.",
+    "produces": "A dated checkpoint report and a new override baseline in `last-checkpoint`.",
     "source": [
       "plugins/ca/commands/checkpoint.md",
       "plugins/ca/agents/architecture-drift-reviewer.md"
@@ -2039,7 +2044,12 @@
       [
         "evidence-shelf",
         "run",
-        "A dated report is written to `.codearbiter/checkpoints/`. It is informational, not a merge gate."
+        "A separate writer saves a dated report to `.codearbiter/checkpoints/`, never overwriting one. It is informational, not a merge gate."
+      ],
+      [
+        "audit-ledger",
+        "run",
+        "The current override count is saved to `last-checkpoint`, so the overrides-since-checkpoint count starts again from zero."
       ]
     ],
     "simple": "A periodic health check of the whole codebase, saved as a dated report."
@@ -2558,9 +2568,9 @@
     "cmd": "audit",
     "family": "operate",
     "tier": "advanced",
-    "args": "[range]",
+    "args": "[<from-ref> <to-ref> | --since-checkpoint | --since <date>]",
     "tagline": "Assemble a dated governance packet.",
-    "what": "{{audit}} reads the source governance records for a window (overrides, triage, decisions, checkpoints) and assembles a dated, non-overwriting evidence packet. It quotes audit lines exactly and changes nothing at the source.",
+    "what": "{{audit}} reads the governance record for a window (commits, overrides, triage, decisions, sprint auto-decisions, open questions and checkpoint findings) and assembles a dated, non-overwriting evidence packet. It quotes audit lines exactly and changes nothing at the source.",
     "machine": "A records press that binds pages into a packet.",
     "produces": "A dated governance evidence packet.",
     "source": [

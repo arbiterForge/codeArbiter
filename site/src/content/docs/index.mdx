@@ -81,7 +81,7 @@ import heroArt from '../../assets/hero-gates.webp';
 <section class="ca-section ca-guarantees" aria-labelledby="ca-guarantees-title">
   <div class="ca-section-heading">
     <h2 id="ca-guarantees-title">What changes when codeArbiter is active.</h2>
-    <p>Ask for the outcome. codeArbiter routes it to the lane that owns it, applies the gates the change needs, and ships through a pull request you approve. <a href="./concepts/gated-lanes/">How gated lanes work</a>.</p>
+    <p>Ask for the outcome. codeArbiter routes it to the lane that owns it, applies the gates the change needs, and ships through a pull request that merges only when you authorize it. <a href="./concepts/gated-lanes/">How gated lanes work</a>.</p>
   </div>
 
   <ul class="ca-feature-grid" data-ca-layout="peers" role="list">
@@ -116,21 +116,21 @@ import heroArt from '../../assets/hero-gates.webp';
       <span class="ca-lane-card__icon"><ArbiterIcon name="feature" size="1.35rem" /></span>
       <code>/ca:feature</code>
       <h3>Build a capability</h3>
-      <p>Turn an idea into an approved spec, test-first implementation, and reviewed PR.</p>
+      <p>Turn an idea into a spec, a plan and a test-first build, delivered through a pull request.</p>
       <LaneRoute lane="ca-feature" />
     </a>
     <a class="ca-lane-card ca-panel" href="./reference/commands/fix/">
       <span class="ca-lane-card__icon"><ArbiterIcon name="fix" size="1.35rem" /></span>
       <code>/ca:fix</code>
       <h3>Repair a defect</h3>
-      <p>Start from a reproduction, prove the regression, and make the smallest verified fix.</p>
+      <p>Start from a confirmed defect, prove it with a failing regression test, and make the smallest verified fix.</p>
       <LaneRoute lane="ca-fix" />
     </a>
     <a class="ca-lane-card ca-panel" href="./guides/autonomous-sprints/">
       <span class="ca-lane-card__icon"><ArbiterIcon name="sprint" size="1.35rem" /></span>
       <code>/ca:sprint</code>
       <h3>Run autonomously</h3>
-      <p>Approve the target once, then let SMARTS-scored decisions drive the plan to a PR.</p>
+      <p>Set the goal once; the agent plans and builds on its own, logs its material decisions and opens a PR.</p>
       <LaneRoute lane="ca-sprint" />
     </a>
     <a class="ca-lane-card ca-panel" href="./guides/adding-a-dependency/">
@@ -144,7 +144,7 @@ import heroArt from '../../assets/hero-gates.webp';
       <span class="ca-lane-card__icon"><ArbiterIcon name="decision" size="1.35rem" /></span>
       <code>/ca:adr</code>
       <h3>Record a decision</h3>
-      <p>Capture a numbered, user-attributed decision with its governed paths and supersession chain.</p>
+      <p>Capture a numbered decision attributed to you, with any paths it governs and any earlier decision it supersedes.</p>
       <LaneRoute lane="ca-adr" />
     </a>
     <a class="ca-lane-card ca-panel" href="./reference/">

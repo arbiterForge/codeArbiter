@@ -51,7 +51,10 @@ function update(region: HTMLElement) {
     if (!region.hasAttribute('aria-label') && !region.hasAttribute('aria-labelledby')) {
       if (caption) {
         // Name the figure by its caption and say the scrolling in its description.
-        if (!caption.id) caption.id = `ca-scroll-caption-${++captions}`;
+        if (!caption.id) {
+          caption.id = `ca-scroll-caption-${++captions}`;
+          region.dataset.caScrollCaption = caption.id;
+        }
         region.setAttribute('aria-labelledby', caption.id);
         added.push('aria-labelledby');
         if (!region.hasAttribute('aria-describedby')) { region.setAttribute('aria-describedby', hint()); added.push('aria-describedby'); }
@@ -65,6 +68,13 @@ function update(region: HTMLElement) {
   } else if (!scrolls && marked) {
     region.removeAttribute('tabindex');
     for (const attribute of (region.dataset[ADDED] ?? '').split(' ').filter(Boolean)) region.removeAttribute(attribute);
+    // The caption id this script generated goes too; an author's own id stays.
+    const generated = region.dataset.caScrollCaption;
+    if (generated) {
+      const caption = region.querySelector(':scope > figcaption');
+      if (caption?.id === generated) caption.removeAttribute('id');
+      delete region.dataset.caScrollCaption;
+    }
     delete region.dataset[ADDED];
     delete region.dataset.caScrollRegion;
   }

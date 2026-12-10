@@ -71,9 +71,9 @@ One entry per registered script: its event, matcher, gates and fail posture.
   - **H-01:** no direct commit/push to `main` or `master` (case-insensitive), including a detached HEAD on a protected tip and protected refspecs (`HEAD:main`, `:main`, `refs/heads/main`, `--all`/`--mirror`). The branch is resolved against the repository the git command actually targets (a `git -C <dir>` composes repeated `-C` the way git does), not the session's project dir.
   - **H-02:** no force-push (`--force`, `--force-with-lease`, `--force-if-includes`, `-f`, `+refspec`).
   - **H-03:** no wildcard staging (flag forms `-A`/`--all`/`-u`/`.`; argument forms globs, directories, pathspec magic).
-  - **H-05:** append-only audit logs. Shell truncation/rewrite verbs aimed at `overrides.log`/`triage.log`/`sprint-log.md`/`gate-events.log` are blocked. The protected name set is centralized (`_hooklib.AUDIT_LOG_BASENAMES`) so the shell, Write, and Edit flanks cannot drift.
+  - **H-05:** append-only audit logs. The common shell truncation and rewrite verbs that spell one of the six logs (`overrides.log`, `triage.log`, `gate-events.log`, `sprint-log.md`, `decisions/decision-log.md`, `decisions/adr-lifecycle.jsonl`) are blocked; the check reads a command only as written. The protected name set is centralized (`_hooklib.AUDIT_LOG_BASENAMES`) so the shell, Write, and Edit flanks cannot drift.
   - **H-09b / H-10b:** crypto/secret commit gate. A commit introducing a sensitive line is blocked unless the `security-gate-passed` marker covers those exact lines (per-line digest coverage bound to the file path, with no time window). Scans the staged diff plus the worktree diff for `-a`, in-command `git add`, or a `git commit <pathspec>`.
-  - **H-11:** ADRs only via `/ca:adr`. Shell redirects/verbs into `.codearbiter/decisions/` are blocked; reads pass.
+  - **H-11:** ADRs only via `/ca:adr`. Shell redirects and verbs into `.codearbiter/decisions/` are blocked, except on its two audit logs, which H-05 governs instead; reads pass.
   - **H-14:** migration review. A commit staging a migration is blocked unless `migration-gate-passed` covers that file's content digest.
   - **H-18:** the activation switch is protected. A shell write that would flip `.codearbiter/CONTEXT.md` off (`arbiter: disabled` or broken frontmatter) is blocked, so the gates cannot be silenced from inside the repo they govern.
   - **H-19:** gate-pass markers are cooperative attestation on the governed path. Common shell,
@@ -92,8 +92,8 @@ One entry per registered script: its event, matcher, gates and fail posture.
 - **Event:** `PreToolUse`, matcher `Write`.
 - **Script:** `pre-write.py`.
 - **What it enforces:**
-  - **H-05:** a Write is a full overwrite, so any Write to an audit log (`overrides.log`/`triage.log`/`sprint-log.md`/`gate-events.log`) is blocked (append with Edit or `>>`).
-  - **H-11:** a Write to any `.md` under `decisions/` is blocked unless a fresh `adr-authoring-active` marker is present (set by `/ca:adr`).
+  - **H-05:** a Write is a full overwrite, so any Write to one of the six audit logs (`overrides.log`, `triage.log`, `gate-events.log`, `sprint-log.md`, `decisions/decision-log.md`, `decisions/adr-lifecycle.jsonl`) is blocked (append with one tail-anchored Edit or `>>`).
+  - **H-11:** a Write to an ADR, any `.md` under `decisions/` other than the `decision-log.md` audit log, is blocked unless a fresh `adr-authoring-active` marker is present (set by `/ca:adr`).
   - **H-18 / H-19:** a Write that would disable the `CONTEXT.md` activation switch, or a Write to a `.codearbiter/.markers/` gate-pass token, is blocked (the same integrity rules pre-bash enforces on the shell flank).
   - **H-21:** a host write envelope that cannot be decomposed into guardable per-file operations is blocked. Retry as a plain supported patch or split the operation; an opaque envelope never passes uninspected.
 - **Why:** Closes the Write flank of the audit-trail, ADR-authoring, activation-switch, gate-marker, and opaque-envelope integrity rules.
@@ -107,7 +107,7 @@ One entry per registered script: its event, matcher, gates and fail posture.
 - **Script:** `pre-edit.py`.
 - **What it enforces:**
   - **H-05:** on an audit log, MultiEdit is blocked outright (cannot express a verifiable append), an Edit with an empty `old_string` is blocked (it can never be a pure append), a `replace_all` Edit is rejected outright, and an Edit is admitted only as a strict **tail append**: `new_string` must equal the current content plus an appended tail, with `old_string` occurring exactly once. This closes the earlier hole where a mid-file insertion or a multi-site suffix rewrite passed as an "append".
-  - **H-11:** the same fresh `adr-authoring-active` marker requirement for `decisions/` `.md` files.
+  - **H-11:** the same fresh `adr-authoring-active` marker requirement for ADRs, the `.md` files under `decisions/` other than `decision-log.md`.
   - **H-18 / H-19:** the same activation-switch and gate-marker protections as the Write flank.
   - **H-21:** an edit operation that cannot be normalized into guarded per-file operations is blocked and must be retried in a supported, decomposable form.
 - **Why:** Closes the Edit/MultiEdit flank; an append-only log accepts only verifiable tail appends, and an opaque target set is never assumed safe.

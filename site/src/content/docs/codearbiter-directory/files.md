@@ -54,7 +54,7 @@ The default scaffold has no legacy task board; `--format markdown` creates legac
     width="900"
     height="430"
   />
-  <figcaption>`CONTEXT.md` is classified on each activation check; the file does not carry hidden activation state.</figcaption>
+  <figcaption><code>CONTEXT.md</code> is classified on each activation check; the file does not carry hidden activation state.</figcaption>
 </figure>
 
 **Writers:** `/ca:init` (scaffold), `/ca:decompose` and `/ca:create-context` (populate + lock).
@@ -156,17 +156,22 @@ statusline or `/ca:status` reads zero; a future skill that needs to raise one re
 ## decisions/
 
 One numbered, dated, user-attributed file per Architecture Decision Record (`0001-*.md`,
-`0002-*.md`, …), plus `decision-log.md`, an append-only ledger that mirrors every ADR as one
-entry. `/ca:adr` is the only sanctioned author; both the shell flank (redirects, `cp`, `sed -i`
-targeting `decisions/`) and the Write/Edit flank are guarded (H-11) so an ADR can't be
-fabricated, edited after the fact, or slipped in outside the command. Status moves through
+`0002-*.md`, …), plus two append-only ledgers: `decision-log.md`, which records every ADR as one
+entry along with SMARTS arbitration entries, and `adr-lifecycle.jsonl`, which records each ADR
+acceptance binding. `/ca:adr` is the only sanctioned author of an ADR; both the shell flank
+(redirects, `cp`, `sed -i` targeting `decisions/`) and the Write/Edit flank are guarded (H-11) so an
+ADR can't be fabricated, edited after the fact, or slipped in outside the command. The two ledgers
+are among the six append-only audit logs that H-05 guards instead. Status moves through
 `proposed -> accepted -> superseded | rejected`; a superseding decision never rewrites the prior
 file. It appends a new numbered ADR whose own text names what it supersedes, and a new
 `decision-log.md` entry does the same.
 
-**Writers:** `/ca:adr` (via the `decision-lifecycle` skill) only. **Readers:** `/ca:adr-status`,
-`/ca:reconcile`, and `post-write-edit.py`'s H-12 advisory (a file matching an ADR's `governs:`
-glob gets a reminder on every future touch). **Editable by hand?** No: guarded.
+**Writers:** `/ca:adr` (via the `decision-lifecycle` skill) for ADRs and their log entries;
+`decision-variance` and the grader append SMARTS entries to `decision-log.md`; the ADR acceptance
+helper appends each binding to `adr-lifecycle.jsonl`. **Readers:** `/ca:adr-status`,
+`/ca:reconcile`, `/ca:pr` (ADR source ancestry), and `post-write-edit.py`'s H-12 advisory (a file
+matching an ADR's `governs:` glob gets a reminder on every future touch). **Editable by hand?** No:
+ADRs are guarded by H-11 and the two ledgers by H-05.
 **Delete it:** the project's decision history is gone; `governs:` reminders for any ADR that used
 to cover a file stop firing, and `/ca:adr-status` has nothing to report.
 

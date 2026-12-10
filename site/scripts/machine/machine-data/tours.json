@@ -306,7 +306,7 @@
         "at": "router",
         "fx": "route:ca-fix",
         "title": "Routed",
-        "text": "With the rules in context, the router selects the fix lane: regression test first, minimal fix, focused proof, full verification."
+        "text": "With the rules in context, the router selects the fix lane: regression test first, minimal fix, focused proof, then the remaining tdd checks."
       },
       {
         "at": "ca-fix",
@@ -317,7 +317,7 @@
         "at": "skill-tdd",
         "state": "fail",
         "title": "Red first",
-        "text": "A named regression test is written and observed failing for the right reason. An import error or an unrelated failure does not count."
+        "text": "A named regression test is written or reused and observed failing for the right reason. An import error or an unrelated failure does not count."
       },
       {
         "at": "authors",
@@ -353,7 +353,7 @@
       {
         "at": "ca-pr",
         "title": "Pull request",
-        "text": "{{pr}} runs the applicable reviewers on the exact diff, clears blockers and opens the PR."
+        "text": "{{pr}} checks that the applicable reviews cover the exact diff, runs any that are missing or affected, clears blockers and opens the PR."
       },
       {
         "at": "remote-ci",
@@ -405,8 +405,8 @@
       {
         "at": "skill-tdd",
         "state": "fail",
-        "title": "Red first, per task",
-        "text": "Each task starts with failing tests for its criterion."
+        "title": "Test first",
+        "text": "Test-first work observes the missing behavior for a criterion, then adds it. A criterion counts as covered only when its check passes."
       },
       {
         "at": "authors",
@@ -421,8 +421,8 @@
       },
       {
         "at": "reviewer-fleet",
-        "title": "Independent review",
-        "text": "After per-task proof and fresh verification, independent reviewers check the combined scope once."
+        "title": "Review where it is warranted",
+        "text": "A review of the combined diff runs when risk or size warrants it, and the new dependency calls the dependency reviewer. There is no fixed reviewer count."
       },
       {
         "at": "receipts",
@@ -453,7 +453,7 @@
         "at": "ca-review",
         "fx": "route:ca-review",
         "title": "Review the diff",
-        "text": "{{review}} runs over the current diff, or over a bounded path."
+        "text": "{{review}} runs over the current diff, a bounded path or an inbound pull request’s diff."
       },
       {
         "at": "reviewer-fleet",
@@ -555,8 +555,8 @@
       {
         "at": "confirm",
         "state": "ask",
-        "title": "Unknowns become questions",
-        "text": "When a fact or requirement is unknown, the agent writes a numbered `[CONFIRM-NN]` question instead of guessing."
+        "title": "Your decisions become questions",
+        "text": "When a material decision that is yours cannot be settled from evidence, the agent writes a numbered `[CONFIRM-NN]` question instead of guessing. A fact it can check, it checks."
       },
       {
         "at": "router",

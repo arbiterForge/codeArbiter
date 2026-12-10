@@ -48,7 +48,7 @@ still stops and asks. [Enforcement](/enforcement/) lists exactly what is blocked
 
 <figure class="ca-diagram">
   <img src="/diagrams/lane-flow.svg" alt="A request reaches its owning lane, clears the relevant gate and proceeds to the governed shipping boundary." loading="lazy" />
-  <figcaption>Every request reaches its owning lane, clears the gates that apply, and ends at a pull request you approve.</figcaption>
+  <figcaption>Every request reaches its owning lane, clears the gates that apply, and ends at a pull request that merges only when you authorize it.</figcaption>
 </figure>
 
 [Complete one feature](/guides/first-feature/) walks through this end to end.
