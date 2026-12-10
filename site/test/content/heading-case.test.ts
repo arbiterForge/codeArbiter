@@ -22,8 +22,9 @@ const NAMES = new Set([
   "SessionStart", "PreToolUse", "PostToolUse", "PreCompact", "UserPromptSubmit", "Dependabot", "CodeQL",
   "CodeRabbit", "Semgrep", "Gitleaks", "OSV", "SLSA", "Sigstore", "Cosign", "Kubernetes", "Helm", "Terraform",
   "AWS", "Azure", "GCP",
-  // SMARTS verdicts are named states, as the SMARTS page sets them in bold: "Unknown is not Indifferent".
-  "Strong", "Adequate", "Weak", "Indifferent", "Unknown",
+  // A SMARTS verdict named mid-heading keeps its capital, as in "Unknown is not Indifferent". Only the one
+  // a heading needs is listed, so the others still read as ordinary words elsewhere.
+  "Indifferent",
 ]);
 
 /** Names of more than one word, whose later words keep their capitals only together. */

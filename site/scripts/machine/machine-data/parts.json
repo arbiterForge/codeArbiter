@@ -1431,12 +1431,12 @@
     "cmd": "fix",
     "family": "change",
     "tier": "core",
-    "args": "\"bug description\"",
+    "args": "\"what's happening vs. what should happen\"",
     "tagline": "Prove the bug with a failing test, then make the smallest fix.",
     "what": "{{fix}} starts from a confirmed defect: a current reproduction or supported causal evidence. A named regression test must be observed failing for the correct defect before any code changes. Then the author makes the minimal fix, `tdd` completes its phases and the proof comes back. If the cause is unknown, one bounded internal debug step can diagnose it and hand back to the same fix.",
     "machine": "A regression press. Its lamp must show red before the press may move.",
     "stops": "No repair from intent alone. A setup, import or unrelated failure is not proof of the target defect.",
-    "produces": "A minimal correction with failing-before and passing-after evidence.",
+    "produces": "A minimal correction with failing-before and passing-after evidence, tracked under one fix work item.",
     "source": [
       "plugins/ca/commands/fix.md",
       "plugins/ca/skills/tdd/SKILL.md"
@@ -1503,7 +1503,7 @@
     "tier": "core",
     "args": "\"surface and motivation\"",
     "tagline": "Restructure behind proof that behavior did not change.",
-    "what": "{{refactor}} changes structure, not behavior. It names the scope, proves parity coverage with pre-existing tests (backfilling through `tdd` where coverage is missing), restructures, and verifies that the unchanged tests still pass. If the diff starts changing behavior, the work belongs in {{feature}} or {{fix}}.",
+    "what": "{{refactor}} changes structure, not behavior. It names the scope, proves parity coverage with pre-existing tests (backfilling through `tdd` where coverage is missing), restructures, and verifies that the baseline parity tests still pass with their assertions unchanged. If the diff starts changing behavior, the work belongs in {{feature}} or {{fix}}.",
     "machine": "A parity jig: two identical blocks on a balance beam that must stay level.",
     "stops": "No parity proof, no refactor.",
     "produces": "A restructured implementation with behavioral parity evidence.",
@@ -1529,7 +1529,7 @@
       [
         "skill-tdd",
         "gate",
-        "Parity is proven with pre-existing tests; missing coverage is backfilled test-first."
+        "Parity is proven with pre-existing tests. Missing coverage is backfilled with characterization tests that pass against the current code before the restructure."
       ],
       [
         "authors",
@@ -1539,7 +1539,7 @@
       [
         "skill-tdd",
         "pass",
-        "The unchanged pre-existing tests still pass."
+        "The baseline parity tests still pass with their assertions unchanged."
       ],
       [
         "ca-commit",
@@ -1745,7 +1745,7 @@
         "Only an already-authorized fix can continue from a confirmed code defect."
       ]
     ],
-    "simple": "Detective work on an unknown problem. It finds and reports the cause, but does not change any code itself."
+    "simple": "Detective work on an unknown problem. It reports what the evidence shows, which can be a cause, no problem or an unresolved result, and does not change any code itself."
   },
   "ca-commit": {
     "zone": "lanes",
@@ -1755,7 +1755,7 @@
     "tier": "core",
     "args": "",
     "tagline": "The nine-phase commit gate.",
-    "what": "{{commit}} runs the full commit gate: nine phases, each a blocking gate. It needs an explicit instruction to commit, refuses `main`, `master` and any other protected branch, splits mixed changes so each commit has one type, runs focused tests, lint and a secrets scan over every staged file, proves the behavior with current command output, reviews the whole diff, stages each path by name and writes a Conventional Commits message.",
+    "what": "{{commit}} runs the full commit gate: nine phases, each a blocking gate. It needs an explicit instruction to commit, and it never commits on `main`, `master` or another protected branch; under an authorized scope it creates or selects a safe feature branch. It splits mixed changes so each commit has one type, establishes current focused test and lint results, reusing those whose inputs are unchanged, runs a secrets scan over every staged file, proves the behavior with current command output, reviews the whole diff, stages each path by name and writes a Conventional Commits message.",
     "machine": "A nine-ring airlock. The change passes one ring at a time, and any ring can seal the lock.",
     "how": [
       "Permission",
@@ -1768,7 +1768,7 @@
       "Message",
       "Commit"
     ],
-    "stops": "No commit on a red suite, no wildcard staging, no protected-branch commit. “Looks good” is not permission. A stale acceptance blocks before staging.",
+    "stops": "No commit on a red suite, no wildcard staging, no protected-branch commit. “Looks good” is not permission. A lint error or a secrets-scan finding also blocks.",
     "produces": "A local commit, its explicit paths and a gate report. Not a push or PR by itself.",
     "source": [
       "plugins/ca/skills/commit-gate/SKILL.md"
@@ -1836,7 +1836,7 @@
     "tier": "core",
     "args": "[\"title\"] | --watch [PR] | --cleanup",
     "tagline": "Open or finish a pull request, watch CI, clean up.",
-    "what": "{{pr}} opens a pull request once the current-head commit and acceptance check out, runs the applicable diff reviewers and clears blockers. {{pr --watch}} attaches a hosted-CI watcher that diagnoses red and offers the merge on green. {{pr --cleanup}} finishes a merged branch with proof of containment and consent per item. A merge happens only when you select it, hosted CI is green on the exact head and ADR source ancestry checks out.",
+    "what": "{{pr}} opens a pull request once the required current-head checks pass and the applicable reviews cover the diff, running any review that is missing or affected, and clears blocking findings. No acceptance receipt is needed to open it. {{pr --watch}} attaches a hosted-CI watcher that diagnoses red and offers the merge on green. {{pr --cleanup}} finishes a merged branch with proof of containment and consent per item. A merge happens only when you select it, hosted CI is green on the exact head and ADR source ancestry checks out.",
     "machine": "The shipping dock, with a crane that only you can release.",
     "stops": "Never writes to the default branch directly. No inferred merge or discard authority.",
     "produces": "An open PR, and optionally an explicitly authorized merge.",
@@ -1860,7 +1860,7 @@
       [
         "ca-pr",
         "run",
-        "Creation checks the current-head commit and acceptance."
+        "Creation checks current-head verification and review. An acceptance receipt is not required."
       ],
       [
         "reviewer-fleet",
@@ -1888,7 +1888,7 @@
         "The change reaches the default branch by pull request, never by direct push."
       ]
     ],
-    "simple": "Packages the change for review as a pull request, watches the shared tests and merges only when you say so."
+    "simple": "Packages the change for review as a pull request, can watch the shared tests when you ask and merges only when you say so."
   },
   "ca-release": {
     "zone": "lanes",
@@ -1957,7 +1957,7 @@
     "cmd": "review",
     "family": "review",
     "tier": "core",
-    "args": "[path or scope]",
+    "args": "[path | #<pr> | <pr-url>]",
     "tagline": "Run the reviewer fleet over the current diff.",
     "what": "{{review}} selects reviewers by the actual paths in the diff, gives each one its own bounded context, runs them as independent read-only units and funnels their reports through triage into one verdict. CRITICAL and HIGH findings block the current change.",
     "machine": "An inspection gantry spanning the line.",
@@ -1976,7 +1976,7 @@
       [
         "operator",
         "run",
-        "You run {{review}} on the current diff or a path."
+        "You run {{review}} on the current diff, a path or an inbound pull request."
       ],
       [
         "ca-review",
@@ -2568,9 +2568,9 @@
     "cmd": "audit",
     "family": "operate",
     "tier": "advanced",
-    "args": "[range]",
+    "args": "[<from-ref> <to-ref> | --since-checkpoint | --since <date>]",
     "tagline": "Assemble a dated governance packet.",
-    "what": "{{audit}} reads the source governance records for a window (overrides, triage, decisions, checkpoints) and assembles a dated, non-overwriting evidence packet. It quotes audit lines exactly and changes nothing at the source.",
+    "what": "{{audit}} reads the governance record for a window (commits, overrides, triage, decisions, sprint auto-decisions, open questions and checkpoint findings) and assembles a dated, non-overwriting evidence packet. It quotes audit lines exactly and changes nothing at the source.",
     "machine": "A records press that binds pages into a packet.",
     "produces": "A dated governance evidence packet.",
     "source": [
