@@ -83,7 +83,7 @@ test('labels are signal blue, on every page that carries them', async ({ page })
   expect(wrong).toEqual([]);
 });
 
-test('every kicker and eyebrow on every page is signal blue, whatever its class or component', async ({ page }) => {
+test('every element whose class names a kicker or eyebrow is signal blue, on every page and in every component', async ({ page }) => {
   // Most built pages carry one, such as the glossary card's kicker, so this visits well over a hundred.
   test.setTimeout(240_000);
   const pages = pagesWithKickers();

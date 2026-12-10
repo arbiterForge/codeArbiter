@@ -225,12 +225,13 @@ One pull request per theme, each independently reviewable and revertible.
   header now wraps.
 - Every simple table on a docs page fits its column without sideways scrolling: it stacks into
   labelled rows at and below its own width, which the build estimates from the text its cells
-  cannot break, and every simple table stacks at 30rem and below. A long identifier in a cell's
-  inline code wraps after a separator without changing its copied text, and a stacked row reads as
-  label beside value on a wider column. A browser test checks every page with a table at four widths.
+  cannot break, and every simple table stacks at 30rem and below. In a body cell's inline code, a
+  token of 14 or more characters wraps after a separator without changing its copied text, and a
+  stacked row reads as label beside value on a wider column. A browser test checks every page with a table at four widths.
 - Gold marks decisions, gates and actions; labels are signal blue and list markers steel, as
   `DESIGN-SYSTEM.md` now lists. A browser test checks each kind of label on a page that has it,
-  and every kicker and eyebrow on every page, whatever its class, for signal blue itself.
+  and every element on every page whose class contains `kicker` or `eyebrow`, for signal blue
+  itself; a label under another class name is checked only where that kind is listed.
 - A diagram or table that scrolls sideways takes keyboard focus while it scrolls, and axe checks
   every hand-written page and a sample of generated pages against WCAG 2.2 A and AA, on a phone,
   and one page of each kind on a desktop.

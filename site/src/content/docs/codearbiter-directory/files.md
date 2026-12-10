@@ -297,9 +297,10 @@ appear here as a resolved decision; they stop and surface to the user instead.
 
 **Writers:** `/ca:sprint`. **Readers:** `/ca:status`, `/ca:audit`, the staleness-warn check (a
 sprint marked active for over 30 minutes with no matching log activity gets a WARN).
-**Editable by hand?** No. It is one of the six append-only audit logs (H-05): the agent's shell
-truncations and rewrites that name it are refused, and its Write or Edit must be a verifiable
-tail-anchored append, never an overwrite or an empty-`old_string` edit passed off as one.
+**Editable by hand?** No. It is one of the six append-only audit logs (H-05). The agent's Write to
+it is refused, and an Edit must be one tail-anchored append: `replace_all` and an empty
+`old_string` are refused outright. The shell check refuses the common truncations and rewrites
+that spell the log's path, and it reads a command only as written.
 **Delete it:** the sprint decision trail for past runs is gone; a `/ca:sprint` in progress that
 depended on it for staleness-warn context loses that signal, though the sprint itself can still
 recreate the file on its next append.
@@ -331,8 +332,8 @@ minus the integer baseline stored in `last-checkpoint`. The count skips blank li
 **Writers:** `/ca:override`, the mode-plane flip (`prompt-submit.py`, `MODE:` entry/exit lines).
 **Readers:** statusline, `/ca:status`,
 `/ca:audit`, the CONFIRM-09 staleness-warn check. **Editable by hand?** No. The same H-05
-contract as `sprint-log.md`: append-only, so the agent may add tail-anchored lines but not truncate
-or rewrite it.
+contract as `sprint-log.md`: append-only, so the agent may add lines with a tail-anchored Edit,
+never a Write, and may not truncate or rewrite it.
 **Delete it:** the entire override history is gone (a genuine loss, since this is the one
 mechanical record that a bypass happened at all). codeArbiter keeps functioning; the audit trail
 does not recover.
