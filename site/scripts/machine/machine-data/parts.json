@@ -749,9 +749,9 @@
     "kind": "Skill",
     "name": "Spec and plan",
     "tagline": "brainstorming, writing-plans and executing-plans.",
-    "what": "Full-lane work starts from the outcome you asked for, which is its authorization. `brainstorming` shapes a specification with explicit acceptance criteria and keeps material decisions visible. `writing-plans` covers every criterion with tasks, dependencies and checks. `executing-plans` coordinates the batches and pauses only for a real decision or a pause you asked for. Neither document waits for a separate approval. Specs and plans are stored in `.codearbiter/`, so intent survives the session.",
+    "what": "Full-lane work starts from the outcome you asked for, which is its authorization. `brainstorming` shapes a specification with explicit acceptance criteria and keeps material decisions visible. `writing-plans` covers every criterion with tasks, dependencies and checks. `executing-plans` coordinates the batches with no routine approval pauses; it stops for a real decision, a pause you asked for, a denial, a host or security restriction, or an irreversible action outside your request. Neither document waits for a separate approval. Specs and plans are stored in `.codearbiter/`, so intent survives the session.",
     "machine": "The drafting table. Work arrives as a sketch and leaves as a blueprint.",
-    "stops": "Unknowns become `[CONFIRM-NN]` questions, not guesses. A sprint needs one real approval of its spec and plan pair, which the agent never issues to itself.",
+    "stops": "A consequential decision that is yours and that evidence cannot settle becomes a `[CONFIRM-NN]` question, not a guess; ordinary method choices do not. Neither a feature nor a sprint waits for a separate approval of its spec and plan unless you asked for a review pause.",
     "source": [
       "plugins/ca/skills/brainstorming/",
       "plugins/ca/skills/writing-plans/",
@@ -763,7 +763,7 @@
       "specs-plans",
       "confirm"
     ],
-    "simple": "Before building anything big: agree on what “done” looks like, then plan how to get there. Both are saved, so the plan survives long sessions."
+    "simple": "Before building anything big: settle what “done” looks like, then plan how to get there. Both are saved, so the plan survives long sessions."
   },
   "skill-tdd": {
     "zone": "skills",
@@ -839,7 +839,7 @@
     "kind": "Agent",
     "name": "Reviewer fleet",
     "tagline": "Independent, read-only reviewers chosen by the paths you touched.",
-    "what": "Reviewers are read-only agents with fixed specialties: security, auth-crypto, dependency, migration, coverage, architecture drift and design quality. In {{review}}, a path matrix decides who is dispatched: auth, middleware or CI paths call security; a lockfile calls dependency; a migration calls migration; any source change calls coverage. In a build lane, review follows the change’s risk and size, and an author or the commit gate calls a specialist for a sensitive path. Each reviewer receives its own bounded context, not the author’s notes.",
+    "what": "Reviewers are read-only agents with fixed specialties: security, auth-crypto, dependency, migration, coverage, architecture drift and design quality. In {{review}}, {{pr}} and {{checkpoint}}, a path matrix decides who is dispatched: auth, middleware or CI paths call security; a lockfile calls dependency; a migration calls migration; any source change calls coverage. During a build, review follows the change’s risk and size, and an author or the commit gate calls a specialist for a sensitive path; {{pr}} then applies the matrix before the pull request opens. Each reviewer receives its own bounded context, not the author’s notes.",
     "machine": "A row of scanner towers. Each looks for one kind of problem, and only the towers the diff needs switch on.",
     "stops": "CRITICAL or HIGH findings block the current change. A predicted fleet or a missing result is not a completed review.",
     "source": [
@@ -936,8 +936,8 @@
     "zone": "record",
     "kind": "Record",
     "name": "Specs and plans",
-    "tagline": "Approved intent, and how it will be carried out.",
-    "what": "Approved specifications and plans are stored under `.codearbiter/`. New full-lane work uses typed HTML artifacts produced by a native engine with independent review receipts; existing Markdown pairs continue in their own format. Because the intent is on disk, a resumed or compacted session continues the same plan rather than inventing a new one.",
+    "tagline": "Your intent, and how it will be carried out.",
+    "what": "Specifications and plans are stored under `.codearbiter/`. New full-lane work uses typed HTML artifacts written by a native engine; existing Markdown pairs continue in their own format. Neither waits for an approval or a review receipt. Because the intent is on disk, a resumed or compacted session continues the same plan rather than inventing a new one.",
     "machine": "Rolled blueprints on the archive rack.",
     "source": [
       "plugins/ca/includes/artifacts.md",
@@ -950,7 +950,7 @@
       "ca-sprint",
       "receipts"
     ],
-    "simple": "The saved blueprints: what was agreed and how it will be built. A new session picks up the same plan instead of reinventing it."
+    "simple": "The saved blueprints: what you asked for and how it will be built. A new session picks up the same plan instead of reinventing it."
   },
   "adr-tablets": {
     "zone": "record",
@@ -1201,7 +1201,7 @@
     "tier": "core",
     "args": "[--stage N] [--greenfield | --brownfield] | --check",
     "tagline": "Create or inspect the repository’s governed state.",
-    "what": "{{init}} scaffolds the `.codearbiter/` store, whose `CONTEXT.md` carries `arbiter: enabled`, and routes to the populator that fills it. In an existing codebase (brownfield), the agent inspects bounded source, directly or with optional scoped agents, and the installed writer fills the context documents, with no per-document approval. In a new project (greenfield), an interview across six areas records your answers, and each architectural choice you decide becomes an ADR. Either route ends by recording the initialized marker; open questions do not block it. {{init --check}} only reports. Scaffolding does not prove the hooks enforce on your host, so run {{doctor}} for a live probe.",
+    "what": "{{init}} scaffolds the `.codearbiter/` store, whose `CONTEXT.md` carries `arbiter: enabled`, and routes to the populator that fills it. In an existing codebase (brownfield), the agent inspects bounded source, directly or with optional scoped agents, and the installed writer fills the context documents, with no per-document approval. In a new project (greenfield), an interview across six areas records your answers, each architectural choice you decide becomes an ADR, and you confirm the synthesized capabilities, components, phases and work items before the context is written. Either route ends by recording the initialized marker; open questions do not block it. {{init --check}} only reports. Scaffolding does not prove the hooks enforce on your host, so run {{doctor}} for a live probe.",
     "machine": "The foundation block at the start of the ring, with two chutes: brownfield and greenfield.",
     "stops": "{{init}} refuses if `.codearbiter/CONTEXT.md` already exists. A stub is not ready: a lane that needs project context stops at pre-flight until the populator has run.",
     "produces": "An activated `.codearbiter/` store, then its context documents and the initialized marker once the populator runs.",
@@ -1236,7 +1236,7 @@
       [
         "activation",
         "run",
-        "The stub carries `arbiter: enabled`, so the guards act from the scaffold onward."
+        "The stub carries `arbiter: enabled`. On Claude Code and Codex the guards act from the scaffold onward; on Pi, from the next session."
       ],
       [
         "subagents",
@@ -1271,7 +1271,7 @@
     "tagline": "New behavior: spec, plan, test-first build.",
     "what": "{{feature}} is the entry to new behavior. Your request authorizes the work: it clarifies the outcome, asks only about decisions that are yours, and takes one of two lanes. Small lane: the agent states one to three acceptance criteria inline, logs the triage and goes straight to test-first work. Full lane: it writes a specification and a plan that covers each criterion, with no separate approval of either, then builds in batches, directly or through author agents, and records which checks passed and which are still pending. Either lane ends at the commit gate once you authorize the commit, then at the pull request outcome you choose.",
     "machine": "The main assembly line: a sketch station, a blueprint station, then the build press.",
-    "stops": "Stops for a decision only you can make, and at any pause you asked for. A criterion counts as covered only when its check passed. No commit without your authorization. A mixed or duplicate spec and plan pair stops a resume.",
+    "stops": "Stops for a decision only you can make, at a pause you asked for, at your denial, at a host or security restriction, and before an irreversible action your request does not cover. A criterion counts as covered only when its check passed. No commit without your authorization. A mixed or duplicate spec and plan pair stops the work.",
     "produces": "Full lane: a spec, a plan, a work item, code and tests, check results and a PR outcome. Small lane: an inline mini-spec, a triage line, a work item, code, tests and check results.",
     "source": [
       "plugins/ca/commands/feature.md",
@@ -1836,7 +1836,7 @@
     "tier": "core",
     "args": "[\"title\"] | --watch [PR] | --cleanup",
     "tagline": "Open or finish a pull request, watch CI, clean up.",
-    "what": "{{pr}} opens a pull request once the required current-head checks pass and the applicable reviews cover the diff, running any review that is missing or affected, and clears blocking findings. No acceptance receipt is needed to open it. {{pr --watch}} attaches a hosted-CI watcher that diagnoses red and offers the merge on green. {{pr --cleanup}} finishes a merged branch with proof of containment and consent per item. A merge happens only when you select it, hosted CI is green on the exact head and ADR source ancestry checks out.",
+    "what": "{{pr}} first establishes current-head verification, reusing results whose inputs are unchanged, runs any required review that is missing or affected, and opens the pull request once no blocking finding remains. No acceptance receipt is needed. {{pr --watch}} attaches a hosted-CI watcher that diagnoses red and offers the merge on green. {{pr --cleanup}} finishes a merged branch with proof of containment and consent per item. A merge happens only when you select it, hosted CI is green on the exact head and ADR source ancestry checks out.",
     "machine": "The shipping dock, with a crane that only you can release.",
     "stops": "Never writes to the default branch directly. No inferred merge or discard authority.",
     "produces": "An open PR, and optionally an explicitly authorized merge.",
@@ -1896,7 +1896,7 @@
     "cmd": "release",
     "family": "ship",
     "tier": "core",
-    "args": "[--dry-run]",
+    "args": "[target] | --dry-run",
     "tagline": "Prepare a release; publish only with authority.",
     "what": "{{release}} resolves the declared target and version policy, prepares the version bump and changelog through the ordinary commit gate on a non-default branch, opens the release PR and stops. Only after that PR merges may a qualifying hosted publisher compose the tag and publish from the exact verified default-branch commit, then read the published release back. {{release --dry-run}} only reports.",
     "machine": "A launch gantry with a hold-down clamp. The clamp is the release PR stop.",
@@ -2391,7 +2391,7 @@
     "cmd": "task",
     "family": "operate",
     "tier": "core",
-    "args": "add \"<desc>\" | start <id> | done <id>",
+    "args": "add \"<desc>\" | list | start <id> | done <id> | reopen <id>",
     "tagline": "Add, start and finish tasks through the only sanctioned writer.",
     "what": "{{task}} changes the task board through one sanctioned writer, which validates every transition. start stamps a date, done requires the task to be in progress, and a task is never deleted to complete it. A debug result alone never writes a task; a follow-up needs its own authority.",
     "machine": "A kanban board with a single pen.",
