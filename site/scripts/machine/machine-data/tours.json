@@ -388,7 +388,7 @@
       {
         "at": "spec-plan",
         "title": "Specification",
-        "text": "`brainstorming` shapes the outcome into acceptance criteria. It asks you about consequential unknowns instead of guessing."
+        "text": "`brainstorming` shapes the outcome into acceptance criteria. It checks what evidence can settle and asks you only about consequential choices that are yours."
       },
       {
         "at": "confirm",
@@ -509,7 +509,7 @@
         "at": "ca-sprint",
         "state": "run",
         "title": "Your request is the authority",
-        "text": "Your sprint request authorizes the agreed work. There is no second approval step, and the agent never invents one."
+        "text": "Your sprint request authorizes the agreed work. There is no second approval step unless you ask for one, and the agent never invents one."
       },
       {
         "at": "smarts",

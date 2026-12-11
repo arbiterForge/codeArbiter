@@ -68,10 +68,10 @@ test('a captioned diagram that scrolls keeps its caption as its name, and says i
   await expect(figure.locator(':scope > figcaption')).not.toHaveAttribute('id', /^ca-scroll-caption-/);
 });
 
-test('an uncaptioned diagram and a scrolling table shell get a name, and an author role is kept', async ({ page }) => {
+test('an uncaptioned diagram and a scrolling table shell get a name, and an author role and caption id are kept', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 900 });
   await page.goto('/enforcement/');
-  // Three wide regions the script must handle, mounted again as a page swap would mount them.
+  // Four wide regions the script must handle, mounted again as a page swap would mount them.
   await page.evaluate(() => {
     const content = document.querySelector('.sl-markdown-content')!;
     const wide = (element: HTMLElement, id: string) => {
@@ -93,23 +93,35 @@ test('an uncaptioned diagram and a scrolling table shell get a name, and an auth
     authored.className = 'ca-table-shell';
     authored.setAttribute('role', 'region');
     wide(authored, 'probe-authored');
+    // A captioned figure whose caption already has an author's id: the script names the figure by
+    // it and must leave the id in place when the figure fits again.
+    const captioned = document.createElement('figure');
+    captioned.className = 'ca-diagram';
+    const caption = document.createElement('figcaption');
+    caption.id = 'author-caption';
+    caption.textContent = 'An authored caption';
+    wide(captioned, 'probe-captioned');
+    captioned.append(caption);
     document.dispatchEvent(new Event('astro:page-load'));
   });
   await expect(page.locator('#probe-figure')).toHaveAccessibleName('Diagram, scrolls sideways');
   await expect(page.locator('#probe-shell')).toHaveAttribute('role', 'group');
   await expect(page.locator('#probe-shell')).toHaveAccessibleName('Table, scrolls sideways');
   await expect(page.locator('#probe-authored')).toHaveAttribute('role', 'region');
-  for (const id of ['#probe-figure', '#probe-shell', '#probe-authored']) await expect(page.locator(id)).toHaveAttribute('tabindex', '0');
+  await expect(page.locator('#probe-captioned')).toHaveAttribute('aria-labelledby', 'author-caption');
+  for (const id of ['#probe-figure', '#probe-shell', '#probe-authored', '#probe-captioned']) await expect(page.locator(id)).toHaveAttribute('tabindex', '0');
   // When they fit, the script removes what it added and leaves the author's role. A resize is what
   // tells the script to look again, as it would on a real page.
   await page.evaluate(() => {
-    for (const id of ['probe-figure', 'probe-shell', 'probe-authored']) (document.getElementById(id)!.firstElementChild as HTMLElement).style.width = '10px';
+    for (const id of ['probe-figure', 'probe-shell', 'probe-authored', 'probe-captioned']) (document.getElementById(id)!.firstElementChild as HTMLElement).style.width = '10px';
   });
   await page.setViewportSize({ width: 380, height: 900 });
   await expect(page.locator('#probe-shell')).not.toHaveAttribute('role', /.*/);
   await expect(page.locator('#probe-figure')).not.toHaveAttribute('aria-label', /.*/);
   await expect(page.locator('#probe-authored')).toHaveAttribute('role', 'region');
-  for (const id of ['#probe-figure', '#probe-shell', '#probe-authored']) await expect(page.locator(id)).not.toHaveAttribute('tabindex', /.*/);
+  for (const id of ['#probe-figure', '#probe-shell', '#probe-authored', '#probe-captioned']) await expect(page.locator(id)).not.toHaveAttribute('tabindex', /.*/);
+  await expect(page.locator('#probe-captioned')).not.toHaveAttribute('aria-labelledby', /.*/);
+  await expect(page.locator('#probe-captioned > figcaption')).toHaveAttribute('id', 'author-caption');
 });
 
 const RUNS: Array<[name: string, width: number, routes: () => string[]]> = [

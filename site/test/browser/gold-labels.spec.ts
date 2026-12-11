@@ -51,8 +51,9 @@ async function computed(page: Page, values: string[]): Promise<string[]> {
 const golds = (page: Page) => computed(page, ['var(--ca-brand)', 'var(--ca-brand-bright)']);
 const signalBlue = async (page: Page) => (await computed(page, ['var(--ca-info)']))[0];
 
-/** Every built page with a kicker or an eyebrow under any class name, read from the static output
- * the preview serves. Components name their own: `.ca-concept-scene__kicker`, `.ca-atlas .eyebrow`. */
+/** Every built page with an element whose class contains `kicker` or `eyebrow`, read from the static
+ * output the preview serves. Components name their own, such as `.ca-concept-scene__kicker` and
+ * `.ca-atlas .eyebrow`; a label under another class name is checked only where its kind is listed. */
 function pagesWithKickers(): string[] {
   const root = join(process.cwd(), 'dist');
   const found: string[] = [];
