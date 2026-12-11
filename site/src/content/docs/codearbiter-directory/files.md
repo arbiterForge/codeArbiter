@@ -294,11 +294,13 @@ Filed GitHub issues, if any, are unaffected.
 
 ## sprint-log.md
 
-The append-only ledger of every SMARTS-scored auto-decision an autonomous `/ca:sprint` makes on a
-non-hard-gate point, each entry carrying a confidence flag (`low` entries are the ones worth
-reviewing after the fact). Hard gates (security controls, auth/crypto/secrets, irreversible
-operations, an unresolved `[CONFIRM-NN]`, a merge to default) are never auto-decided and never
-appear here as a resolved decision; they stop and surface to the user instead.
+The append-only ledger of the material decisions an autonomous `/ca:sprint` makes on your behalf,
+each with its reason, any meaningful uncertainty and a confidence flag (`low` entries are the ones
+worth reviewing after the fact). Ordinary methods are chosen from your intent, and SMARTS scores a
+genuinely difficult trade-off. The real stops are never decided here: your denial or stop, an
+unauthorized irreversible operation, a host denial, a consequential product decision only you can
+make, and a security, secrets, migration or publication control all stop the affected work and
+surface to you.
 
 **Writers:** `/ca:sprint`. **Readers:** `/ca:status`, `/ca:audit`, the staleness-warn check (a
 sprint marked active for over 30 minutes with no matching log activity gets a WARN).

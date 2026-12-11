@@ -1267,7 +1267,7 @@
     "cmd": "feature",
     "family": "change",
     "tier": "core",
-    "args": "\"description\"",
+    "args": "\"what you want to build\"",
     "tagline": "New behavior: spec, plan, test-first build.",
     "what": "{{feature}} is the entry to new behavior. Your request authorizes the work: it clarifies the outcome, asks only about decisions that are yours, and takes one of two lanes. Small lane: the agent states one to three acceptance criteria inline, logs the triage and goes straight to test-first work. Full lane: it writes a specification and a plan that covers each criterion, with no separate approval of either, then builds in batches, directly or through author agents, and records which checks passed and which are still pending. Either lane ends at the commit gate once you authorize the commit, then at the pull request outcome you choose.",
     "machine": "The main assembly line: a sketch station, a blueprint station, then the build press.",
@@ -1555,9 +1555,9 @@
     "cmd": "chore",
     "family": "change",
     "tier": "core",
-    "args": "<docs | deps | revert> …",
+    "args": "<docs | deps | revert> <description or SHA>",
     "tagline": "Docs, dependency bumps and reverts, with gates sized to the type.",
-    "what": "{{chore}} routes non-behavioral work through gates scaled to its type. docs: prose and copy review, secret and diff checks, no TDD for prose. deps: a manifest and lockfile change, dependency review and the affected tests. revert: a named git revert, the affected tests and the referenced reason. All three still commit through the commit gate.",
+    "what": "{{chore}} routes non-behavioral work through gates scaled to its type. docs: prose and copy review, secret and diff checks, no TDD for prose. deps: a manifest and lockfile change in one commit, dependency review, the affected local tests and exhaustive hosted CI on the exact head before merge. revert: a named git revert, the affected local tests, the same hosted CI before merge and the referenced reason. All three still commit through the commit gate.",
     "machine": "A utility cart with three bins: docs, deps and revert.",
     "stops": "Behavioral work hidden inside a chore is redirected to {{feature}} or {{fix}}.",
     "produces": "Reviewed prose, a dependency bump or a named revert, then an authorized commit and PR.",
@@ -1578,7 +1578,7 @@
       [
         "ca-chore",
         "run",
-        "The type sets the gates: prose review, dependency review or a named revert."
+        "The type sets the gates: prose review, dependency review or a named revert. Behavioral work is redirected before any gate runs."
       ],
       [
         "reviewer-fleet",
@@ -1588,7 +1588,7 @@
       [
         "guard-bash",
         "pass",
-        "Affected tests and scans run. Behavioral changes are redirected."
+        "The affected tests and scans run."
       ],
       [
         "ca-commit",
@@ -1606,7 +1606,7 @@
     "tier": "core",
     "args": "\"question\" [timebox]",
     "tagline": "Explore on a disposable branch that never merges.",
-    "what": "{{spike}} answers a question by experiment. It frames the question and a timebox, works on a disposable `spike/<slug>` branch and captures findings under `.codearbiter/spikes/`. The spike branch is the one place the commit gate is exempt, and in exchange it can never be merged or opened as a PR. Production work starts fresh through {{feature}}.",
+    "what": "{{spike}} answers a question by experiment. It frames the question and a timebox and stops for your confirmation, then works on a disposable `spike/<slug>` branch and captures findings under `.codearbiter/spikes/`. The spike branch is the one place the commit gate is exempt, and in exchange it can never be merged or opened as a PR. Production work starts fresh through {{feature}}.",
     "machine": "A test bench with a sealed disposal bin.",
     "stops": "The spike branch never merges and never opens a PR.",
     "produces": "Findings, or a new feature request.",
@@ -1627,7 +1627,7 @@
       [
         "ca-spike",
         "run",
-        "The question and its bounds are framed."
+        "The question and timebox are restated, and the lane stops for your confirmation."
       ],
       [
         "branch-rails",
@@ -1653,11 +1653,11 @@
     "cmd": "add-dep",
     "family": "change",
     "tier": "core",
-    "args": "\"package\"",
+    "args": "\"package[@version]\"",
     "tagline": "Vet a package before it enters the supply chain.",
     "what": "{{add-dep}} vets a dependency before install: license, provenance, maintenance signals, known vulnerabilities and supply-chain risk, checked by the dependency reviewer against `tech-stack.md` and `security-controls.md`. It separates durable adoption from a single pinned tool run, which must not quietly become adoption.",
-    "machine": "A customs booth with a scanning arch. Every crate is inspected before it enters.",
-    "stops": "A denied license or a supply-chain concern blocks.",
+    "machine": "A customs booth with a scanning arch. Crates routed through the booth are inspected before they enter.",
+    "stops": "A denied license or an unresolved supply-chain or provenance concern blocks. A cleared install, or a one-off pinned run, waits for your confirmation of the exact command.",
     "produces": "A vetted adoption decision, or a verified one-off tool result.",
     "source": [
       "plugins/ca/commands/add-dep.md",
@@ -1687,7 +1687,7 @@
       [
         "advisory-lamps",
         "run",
-        "When the manifest changes, H-07 records that the review is owed before commit."
+        "When a manifest file is written or edited, H-07 reminds the orchestrator to dispatch the dependency reviewer before commit. The reminder does not block and is not logged."
       ],
       [
         "ca-feature",
@@ -1900,7 +1900,7 @@
     "tagline": "Prepare a release; publish only with authority.",
     "what": "{{release}} resolves the declared target and version policy, prepares the version bump and changelog through the ordinary commit gate on a non-default branch, opens the release PR and stops. Only after that PR merges may a qualifying hosted publisher compose the tag and publish from the exact verified default-branch commit, then read the published release back. {{release --dry-run}} only reports.",
     "machine": "A launch gantry with a hold-down clamp. The clamp is the release PR stop.",
-    "stops": "A mandatory stop at the release PR. No local tag fallback, no publishing a red or stale head, no implicit consent. CI success alone is not publication permission.",
+    "stops": "A mandatory stop at the release PR. Only a qualifying hosted publisher tags and publishes, from a green exact-head default-branch commit, with your explicit authorization. CI success alone is not publication permission.",
     "produces": "A release-preparation PR, then a separately authorized publication and its readback.",
     "source": [
       "plugins/ca/skills/release/SKILL.md",
@@ -1941,7 +1941,7 @@
       [
         "approval-key",
         "ask",
-        "Publication needs its own authority. CI success alone is not permission."
+        "Publication needs your explicit authorization. With a declared automatic post-CI publisher, your instruction to merge the reported release PR is that authorization. CI success alone is not permission."
       ],
       [
         "ca-release",
@@ -2088,7 +2088,7 @@
       [
         "reviewer-fleet",
         "run",
-        "A lightweight STRIDE pass runs with the applicable specialists."
+        "A lightweight STRIDE pass runs. It may dispatch the auth-crypto or security reviewer."
       ],
       [
         "spec-plan",
@@ -2106,7 +2106,7 @@
     "tier": "advanced",
     "args": "[scope-path] [--tag <label>]",
     "tagline": "A deep, resumable, multi-lens audit. Never a routine gate.",
-    "what": "{{tribunal}} is a deliberate deep audit. It estimates cost from a deterministic inventory and waits for your acknowledgement before any model is dispatched. Each applicable lens card (thirteen ship today, from appsec to typesafety) runs as a read-only reviewer, at most five at once, and findings persist immediately so an interrupted run can resume. Serious claims get an independent verify pass. Issue filing and telemetry each need separate approval.",
+    "what": "{{tribunal}} is a deliberate deep audit. It estimates cost from a deterministic inventory and waits for your acknowledgement before any model is dispatched. Each applicable lens card (thirteen ship today, from appsec to typesafety) runs as a read-only reviewer, at most five at once, and findings persist immediately so an interrupted run can resume. Serious claims get a verify attempt from a fresh disprover, and the run records how independent it was. Issue filing and telemetry each need separate approval.",
     "machine": "A ring of lenses turning around one subject.",
     "stops": "Cost acknowledgement before dispatch. Never a commit or merge gate. No automatic repair, ADR or task write.",
     "produces": "A source-bound audit run and report.",
@@ -2143,7 +2143,7 @@
       [
         "subagents",
         "run",
-        "Serious claims get a fresh, independent verify pass."
+        "Serious claims get a verify attempt from a fresh disprover, and the run records how independent it was."
       ],
       [
         "evidence-shelf",
@@ -2161,7 +2161,7 @@
     "tier": "core",
     "args": "\"title\"",
     "tagline": "Record a numbered, user-attributed architecture decision.",
-    "what": "{{adr}} writes an Architecture Decision Record. It reads the current decision context, presents the decision and its alternatives, takes your explicit choice and attribution, and writes the numbered ADR. While authoring it holds a fresh marker that lets the write gate admit the file; at any other time, writes to `decisions/` are blocked (H-11). Accepted ADRs are immutable.",
+    "what": "{{adr}} writes an Architecture Decision Record. It indexes the existing ADRs, confirms the decision you made (context, alternatives, consequences) without re-asking what you already confirmed, and writes the numbered ADR as proposed, attributed to you. While authoring it holds a fresh marker that lets the write gate admit the file; at any other time, writes to ADR files under `decisions/` are blocked (H-11), and the decision log there is append-only (H-05). Once accepted, an ADR’s content is immutable; only a user-authorized status change may follow.",
     "machine": "An engraving station. Only this station holds the stylus.",
     "stops": "A `[CONFIRM-NN]` answer is never guessed. Accepted or planned is not evidence of delivery.",
     "produces": "A durable, attributed decision.",
@@ -2188,7 +2188,7 @@
       [
         "confirm",
         "ask",
-        "The decision and its alternatives are presented. You choose, and the choice is attributed to you."
+        "You confirm the decision you made: its context, alternatives and consequences. Unknowns stay as `[CONFIRM-NN]` questions. The decision is attributed to you."
       ],
       [
         "guard-write",
@@ -2198,7 +2198,7 @@
       [
         "adr-tablets",
         "pass",
-        "A numbered, dated ADR is written. Once accepted, it is immutable."
+        "A numbered, dated ADR is written as proposed. Once accepted, its content is immutable; only a user-authorized status change may follow."
       ]
     ],
     "simple": "Writes down an architecture decision with your name on it, so the why is never lost."
@@ -2248,7 +2248,7 @@
     "tier": "advanced",
     "args": "[\"scope\"]",
     "tagline": "Resolve architectural variance with explicit, attributed choices.",
-    "what": "{{reconcile}} compares architectural records (plans, the decision log, ADRs) with the code. Restricted scouts gather cited evidence, the grader produces a SMARTS comparison and an optional decision-challenger red-teams it. You select the ruling. Report-only mode writes nothing; reconciliation mode appends only your attributed choice to the decision log.",
+    "what": "{{reconcile}} compares architectural records (plans, the decision log, ADRs) with the code. Each variance gets a SMARTS comparison. On a large pass, scouts may gather cited evidence and the grader may write the comparisons; smaller passes run inline. An optional decision-challenger may red-team an in-scope ADR. You select the ruling, and a choice you already made is not asked again. Report-only mode writes nothing; reconciliation mode appends your attributed choices to the decision log and, for a deferral you choose to persist, adds a `[CONFIRM-NN]` question to `open-questions.md`.",
     "machine": "A balance scale with the SMARTS prism at its pivot.",
     "stops": "The grader recommends and never decides. Contradictory governing rules go to the conflict protocol instead.",
     "produces": "A variance report, or an attributed architectural ruling.",
@@ -2276,12 +2276,12 @@
       [
         "subagents",
         "run",
-        "Restricted scouts gather cited evidence as paths and line numbers."
+        "On a large pass, restricted scouts gather cited evidence as paths and line numbers; smaller passes scan inline."
       ],
       [
         "smarts",
         "gate",
-        "The grader produces a SMARTS comparison; an optional challenger red-teams it."
+        "Each variance gets a SMARTS comparison, from the grader on a large pass. An optional challenger may red-team an in-scope ADR."
       ],
       [
         "confirm",
@@ -2302,7 +2302,7 @@
     "cmd": "conflict",
     "family": "decide",
     "tier": "internal",
-    "args": "\"description\"",
+    "args": "",
     "tagline": "Stop everything and surface both sides.",
     "what": "When governing rules, documents and code contradict each other, the conflict protocol stops other work, presents both sides with the conflict hierarchy and waits for you. It is an internal protocol: the orchestrator invokes it, and you rarely type it. When it is unclear whether to reconcile or stop, it stops.",
     "machine": "The red emergency stop. It halts the line until you clear it.",
@@ -2392,13 +2392,14 @@
     "family": "operate",
     "tier": "core",
     "args": "add \"<desc>\" | list | start <id> | done <id> | reopen <id>",
-    "tagline": "Add, start and finish tasks through the only sanctioned writer.",
-    "what": "{{task}} changes the task board through one sanctioned writer, which validates every transition. start stamps a date, done requires the task to be in progress, and a task is never deleted to complete it. A debug result alone never writes a task; a follow-up needs its own authority.",
+    "tagline": "Add, start, finish and reopen work through its owning store.",
+    "what": "{{task}} adds, lists, starts, completes and reopens work through the `work.py` facade, which selects the project’s one owner (native work or the legacy board) and gives new work a stable WORK-ID. start stamps a date. Queued work that is already done can be completed directly. Completion records local progress, not passed checks or delivery. A debug result alone never writes a task; a follow-up needs its own authority.",
     "machine": "A kanban board with a single pen.",
     "produces": "A task entry or a valid state transition.",
     "source": [
-      "plugins/ca/hooks/taskwrite.py",
-      "plugins/ca/hooks/_taskboardlib.py"
+      "plugins/ca/commands/task.md",
+      "plugins/ca/hooks/work.py",
+      "plugins/ca/hooks/taskwrite.py"
     ],
     "related": [
       "task-board",
@@ -2418,7 +2419,7 @@
       [
         "task-board",
         "pass",
-        "start stamps a date; done requires in progress; nothing is deleted to complete it."
+        "start stamps a date. Queued work that is already done can be completed directly."
       ]
     ],
     "simple": "Adds, starts and finishes tasks on the board through the one approved pen."
@@ -2525,10 +2526,10 @@
     "tier": "advanced",
     "args": "",
     "tagline": "Repository hygiene, confirmed one action at a time.",
-    "what": "{{standup}} inspects branches, worktrees, stashes and the working tree, reports unsafe or ambiguous residue and offers safe cleanups. You confirm each one separately; only fast-forward and permitted cleanups run. A read-only version runs as the first-of-day briefing at session start.",
+    "what": "{{standup}} inspects branches, worktrees, stashes and the working tree, reports unsafe or ambiguous residue and offers safe cleanups. Branch deletions are confirmed one by one. Stale worktrees and archival can be approved as one selection that names every item, and a yes to one action never authorizes another. Only fast-forward and permitted cleanups run. A read-only version runs as the first-of-day briefing at session start.",
     "machine": "A morning bell beside a clipboard.",
     "stops": "Dirty, stashed or unpushed work is never silently discarded.",
-    "produces": "A hygiene briefing and individually authorized cleanup results.",
+    "produces": "A hygiene briefing and the results of the cleanups you selected.",
     "source": [
       "plugins/ca/commands/standup.md",
       "plugins/ca/hooks/_standuplib.py"
@@ -2557,7 +2558,7 @@
       [
         "approval-key",
         "ask",
-        "Each cleanup is confirmed separately. Only fast-forward and permitted cleanups run."
+        "Branch deletions are confirmed one by one; worktree removal and archival take one named selection. Only fast-forward and permitted cleanups run."
       ]
     ],
     "simple": "A morning tidy-up: finds old branches and leftovers and asks before cleaning up each one."
@@ -2613,6 +2614,7 @@
     "args": "install | uninstall | status",
     "tagline": "A Claude Code statusline with a governance row.",
     "what": "{{statusline}} installs, removes or reports the optional Claude Code statusline: folder, git state, rate limits, token use, cost, context headroom, model and session age, plus a governance row in enabled repositories. It backs up and restores any previous statusline. Claude Code only.",
+    "stops": "Install edits your global settings only after your go-ahead.",
     "machine": "The LED strip along the edge of the ring.",
     "produces": "Statusline configuration or a status report.",
     "source": [
@@ -2632,7 +2634,7 @@
       [
         "ca-statusline",
         "run",
-        "A ca-owned statusline entry is installed, backing up any previous one."
+        "You see the resolved command and the line it will back up. After your go-ahead, a ca-owned entry is installed and any previous one is backed up."
       ],
       [
         "session-start",
@@ -2651,7 +2653,7 @@
     "args": "status | dry | run <path> | audit <path> | on | off",
     "preview": true,
     "tagline": "Trim transcript bulk. Live pruning is a preview.",
-    "what": "{{prune}} inspects or trims redundant transcript content so long sessions last longer before compaction. Dry-run is the default. On Claude Code it never rewrites the live transcript; gains apply after resume or compaction. Pi uses its native compaction instead. Live pruning is an opt-in Feature Forge preview enabled with `CODEARBITER_PRUNE`.",
+    "what": "{{prune}} inspects or trims redundant transcript content so long sessions last longer before compaction. Dry-run is the default, and a manual `run` refuses the live transcript. With the opt-in service on, the hook prunes the session’s transcript file when you submit a prompt and before compaction; the model sees the gains only after resume or compaction. Pi uses its native compaction instead. Live pruning is an opt-in Feature Forge preview enabled with `CODEARBITER_PRUNE`.",
     "machine": "A compactor beside the press, painted preview orange.",
     "produces": "A report, or reduced transcript bulk after resume or compaction.",
     "source": [
@@ -2676,7 +2678,7 @@
       [
         "context-window",
         "run",
-        "Redundant transcript bulk is identified. On Claude Code the live transcript is never rewritten."
+        "Redundant transcript bulk is identified. Manual runs never touch the live transcript."
       ],
       [
         "compaction",
@@ -2684,6 +2686,6 @@
         "Savings apply after resume or compaction. Pi uses native compaction instead."
       ]
     ],
-    "simple": "Finds redundant content in long session transcripts so sessions last longer before compaction. It only reports unless you opt in to the preview."
+    "simple": "Finds redundant content in long session transcripts so sessions last longer before compaction. It only reports unless you prune a copy or an old transcript with `run`, or opt in to the preview service."
   }
 }
