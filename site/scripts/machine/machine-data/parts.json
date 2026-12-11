@@ -937,7 +937,7 @@
     "kind": "Record",
     "name": "Specs and plans",
     "tagline": "Your intent, and how it will be carried out.",
-    "what": "Specifications and plans are stored under `.codearbiter/`. New full-lane work uses typed HTML artifacts written by a native engine; existing Markdown pairs continue in their own format. Neither waits for an approval or a review receipt. Because the intent is on disk, a resumed or compacted session continues the same plan rather than inventing a new one.",
+    "what": "Specifications and plans are stored under `.codearbiter/`. New full-lane work uses typed HTML artifacts written by a native engine; existing Markdown pairs continue in their own format. Neither waits for an approval or a review receipt unless you ask for a review pause. Because the intent is on disk, a resumed or compacted session continues the same plan rather than inventing a new one.",
     "machine": "Rolled blueprints on the archive rack.",
     "source": [
       "plugins/ca/includes/artifacts.md",
@@ -1236,7 +1236,7 @@
       [
         "activation",
         "run",
-        "The stub carries `arbiter: enabled`. On Claude Code and Codex the guards act from the scaffold onward; on Pi, from the next session."
+        "The stub carries `arbiter: enabled`. On Claude Code and Codex the guards act from the scaffold onward; on Pi, from the next session in a trusted project."
       ],
       [
         "subagents",

@@ -71,7 +71,7 @@ test('a captioned diagram that scrolls keeps its caption as its name, and says i
 test('an uncaptioned diagram and a scrolling table shell get a name, and an author role and caption id are kept', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 900 });
   await page.goto('/enforcement/');
-  // Three wide regions the script must handle, mounted again as a page swap would mount them.
+  // Four wide regions the script must handle, mounted again as a page swap would mount them.
   await page.evaluate(() => {
     const content = document.querySelector('.sl-markdown-content')!;
     const wide = (element: HTMLElement, id: string) => {

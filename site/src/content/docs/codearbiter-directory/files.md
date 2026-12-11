@@ -299,8 +299,8 @@ each with its reason, any meaningful uncertainty and a confidence flag (`low` en
 worth reviewing after the fact). Ordinary methods are chosen from your intent, and SMARTS scores a
 genuinely difficult trade-off. The real stops are never decided here: your denial or stop, an
 unauthorized irreversible operation, a host denial, a consequential product decision only you can
-make, and a security, secrets, migration or publication control all stop the affected work and
-surface to you.
+make, and an applicable security, secrets, migration or publication control all stop the affected
+work and surface to you.
 
 **Writers:** `/ca:sprint`. **Readers:** `/ca:status`, `/ca:audit`, the staleness-warn check (a
 sprint marked active for over 30 minutes with no matching log activity gets a WARN).
