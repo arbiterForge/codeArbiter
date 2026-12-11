@@ -295,12 +295,12 @@ Filed GitHub issues, if any, are unaffected.
 ## sprint-log.md
 
 The append-only ledger of the material decisions an autonomous `/ca:sprint` makes on your behalf,
-each with its reason, any meaningful uncertainty and a confidence flag (`low` entries are the ones
-worth reviewing after the fact). Ordinary methods are chosen from your intent, and SMARTS scores a
+each with its reason and any meaningful uncertainty. An entry flagged `confidence: low` is the one
+worth reviewing after the fact. Ordinary methods are chosen from your intent, and SMARTS scores a
 genuinely difficult trade-off. The real stops are never decided here: your denial or stop, an
 unauthorized irreversible operation, a host denial, a consequential product decision only you can
-make, and an applicable security, secrets, migration or publication control all stop the affected
-work and surface to you.
+make, and a security, secrets, migration or publication control that blocks all stop the affected
+work and surface to you; a control that passes, such as a clean migration review, does not.
 
 **Writers:** `/ca:sprint`. **Readers:** `/ca:status`, `/ca:audit`, the staleness-warn check (a
 sprint marked active for over 30 minutes with no matching log activity gets a WARN).

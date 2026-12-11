@@ -839,7 +839,7 @@
     "kind": "Agent",
     "name": "Reviewer fleet",
     "tagline": "Independent, read-only reviewers chosen by the paths you touched.",
-    "what": "Reviewers are read-only agents with fixed specialties: security, auth-crypto, dependency, migration, coverage, architecture drift and design quality. In {{review}}, {{pr}} and {{checkpoint}}, a path matrix decides who is dispatched: auth, middleware or CI paths call security; a lockfile calls dependency; a migration calls migration; any source change calls coverage. During a build, review follows the change’s risk and size, and an author or the commit gate calls a specialist for a sensitive path; {{pr}} then applies the matrix before the pull request opens. Each reviewer receives its own bounded context, not the author’s notes.",
+    "what": "Reviewers are read-only agents with fixed specialties: security, auth-crypto, dependency, migration, coverage, architecture drift and design quality. In {{review}}, {{pr}} and {{checkpoint}}, a path matrix decides who is dispatched: auth, middleware or CI paths call security; a lockfile calls dependency; a migration calls migration; a source change calls coverage, and code that may diverge from an accepted ADR calls architecture drift. {{pr}} narrows coverage to executable source and verification-contract changes, and gives a prose-only change documentation checks instead. During a build, review follows the change’s risk and size, and an author or the commit gate calls a specialist for a sensitive path. Each reviewer receives its own bounded context, not the author’s notes.",
     "machine": "A row of scanner towers. Each looks for one kind of problem, and only the towers the diff needs switch on.",
     "stops": "CRITICAL or HIGH findings block the current change. A predicted fleet or a missing result is not a completed review.",
     "source": [
@@ -980,7 +980,7 @@
     "kind": "Record",
     "name": "Task board",
     "tagline": "Work items, written by one sanctioned writer.",
-    "what": "The task board records work to do, in progress and done. It changes only through the task lane’s writer, which validates each transition under an OS lock: start stamps a date, done requires in progress, and nothing is deleted to complete it. Newer repositories keep native work items under `.codearbiter/work/`; existing Markdown boards continue in `open-tasks.md`.",
+    "what": "The task board records work to do, in progress and done. It changes only through the task lane’s writer, which validates each transition under an OS lock: start stamps a date, done accepts queued or in-progress work, and nothing is deleted to complete it. Newer repositories keep native work items under `.codearbiter/work/`; existing Markdown boards continue in `open-tasks.md`.",
     "machine": "A kanban board on the side of the archive, with a single pen chained to it.",
     "source": [
       "plugins/ca/hooks/taskwrite.py",
@@ -1246,7 +1246,7 @@
       [
         "confirm",
         "ask",
-        "Greenfield runs an interview across six areas instead. Either way, only a decision that is yours and that evidence cannot settle becomes a question."
+        "Greenfield runs an interview across six areas instead, and you confirm the records it synthesizes. Otherwise, only a decision that is yours and that evidence cannot settle becomes a question."
       ],
       [
         "vault",
@@ -2106,7 +2106,7 @@
     "tier": "advanced",
     "args": "[scope-path] [--tag <label>]",
     "tagline": "A deep, resumable, multi-lens audit. Never a routine gate.",
-    "what": "{{tribunal}} is a deliberate deep audit. It estimates cost from a deterministic inventory and waits for your acknowledgement before any model is dispatched. Each applicable lens card (thirteen ship today, from appsec to typesafety) runs as a read-only reviewer, at most five at once, and findings persist immediately so an interrupted run can resume. Serious claims get a verify attempt from a fresh disprover, and the run records how independent it was. Issue filing and telemetry each need separate approval.",
+    "what": "{{tribunal}} is a deliberate deep audit. It estimates cost from a deterministic inventory and waits for your acknowledgement before any model is dispatched. Each applicable lens card (thirteen ship today, from appsec to typesafety) runs as a read-only reviewer, at most five at once, and findings persist immediately so an interrupted run can resume. Serious claims get a verify attempt from a fresh disprover where the host supports one; otherwise the run records limited independence and the claim stays verify-required. Issue filing and telemetry each need separate approval.",
     "machine": "A ring of lenses turning around one subject.",
     "stops": "Cost acknowledgement before dispatch. Never a commit or merge gate. No automatic repair, ADR or task write.",
     "produces": "A source-bound audit run and report.",
@@ -2143,7 +2143,7 @@
       [
         "subagents",
         "run",
-        "Serious claims get a verify attempt from a fresh disprover, and the run records how independent it was."
+        "Serious claims get a verify attempt from a fresh disprover where the host supports one; otherwise the run records limited independence and the claim stays verify-required."
       ],
       [
         "evidence-shelf",
@@ -2653,7 +2653,7 @@
     "args": "status | dry | run <path> | audit <path> | on | off",
     "preview": true,
     "tagline": "Trim transcript bulk. Live pruning is a preview.",
-    "what": "{{prune}} inspects or trims redundant transcript content so long sessions last longer before compaction. Dry-run is the default, and a manual `run` refuses the live transcript. With the opt-in service on, the hook prunes the session’s transcript file when you submit a prompt and before compaction; the model sees the gains only after resume or compaction. Pi uses its native compaction instead. Live pruning is an opt-in Feature Forge preview enabled with `CODEARBITER_PRUNE`.",
+    "what": "{{prune}} inspects or trims redundant transcript content so long sessions last longer before compaction. Dry-run is the default. A manual `run` is meant for a copy or an old session, and refuses a transcript modified in the last 90 seconds by default. With the opt-in service on, the hook prunes the session’s transcript file when you submit a prompt and before compaction; the model sees the gains only after resume or compaction. Pi uses its native compaction instead. Live pruning is an opt-in Feature Forge preview enabled with `CODEARBITER_PRUNE`.",
     "machine": "A compactor beside the press, painted preview orange.",
     "produces": "A report, or reduced transcript bulk after resume or compaction.",
     "source": [
@@ -2678,7 +2678,7 @@
       [
         "context-window",
         "run",
-        "Redundant transcript bulk is identified. Manual runs never touch the live transcript."
+        "Redundant transcript bulk is identified. Manual runs target copies and old sessions, and refuse a recently modified transcript."
       ],
       [
         "compaction",
