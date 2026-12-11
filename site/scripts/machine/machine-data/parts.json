@@ -839,7 +839,7 @@
     "kind": "Agent",
     "name": "Reviewer fleet",
     "tagline": "Independent, read-only reviewers chosen by the paths you touched.",
-    "what": "Reviewers are read-only agents with fixed specialties: security, auth-crypto, dependency, migration, coverage, architecture drift and design quality. In {{review}}, a path matrix decides who is dispatched: auth, middleware, secrets or CI paths call security; authn, crypto or key handling calls auth-crypto; a dependency manifest or lockfile calls dependency; a migration calls migration; a source change calls coverage; and code that may diverge from an accepted ADR calls architecture drift. {{pr}} applies its own list of review subjects before it opens a pull request, and {{checkpoint}} runs the whole fleet across the codebase. During a build, review follows the change’s risk and size, and an author or the commit gate calls a specialist for a sensitive path. Each reviewer receives its own bounded context, not the author’s notes.",
+    "what": "Reviewers are read-only agents with fixed specialties: security, auth-crypto, dependency, migration, coverage, architecture drift and design quality. In {{review}}, a path matrix decides who is dispatched: auth, middleware, secrets or CI paths call security; authn, crypto or key handling calls auth-crypto; a dependency manifest or lockfile calls dependency; a migration calls migration; a source change calls coverage; and code that may diverge from an accepted ADR calls architecture drift. {{pr}} applies its own list of review subjects before it opens a pull request, and {{checkpoint}} runs all six of the matrix’s reviewers across the whole codebase. During a build, review follows the change’s risk and size, and an author or the commit gate calls a specialist for a sensitive path. Each reviewer receives its own bounded context, not the author’s notes.",
     "machine": "A row of scanner towers. Each looks for one kind of problem, and only the towers the diff needs switch on.",
     "stops": "CRITICAL or HIGH findings block the current change. A predicted fleet or a missing result is not a completed review.",
     "source": [
@@ -1259,7 +1259,7 @@
         "Run {{doctor}}: a harmless live-fire probe proves the guards are enforcing."
       ]
     ],
-    "simple": "Sets a repository up for governance: creates the record folder, which switches the guards on, then learns the existing code or interviews you about a new project."
+    "simple": "Sets a repository up for governance: creates the record folder, which activates the guards (on Pi, from the next session in a trusted project), then learns the existing code or interviews you about a new project."
   },
   "ca-feature": {
     "zone": "lanes",
@@ -2008,7 +2008,7 @@
     "family": "review",
     "tier": "advanced",
     "tagline": "A periodic whole-codebase sweep.",
-    "what": "{{checkpoint}} runs the reviewer fleet across the whole codebase, architecture-drift reviewer included to compare the code with accepted ADRs, triages the findings and has a separate writer save a dated, non-overwriting report to `.codearbiter/checkpoints/`. It then saves the current override count to `last-checkpoint`, so the overrides-since-checkpoint count starts again. It is informational, not a promotion or merge gate.",
+    "what": "{{checkpoint}} sweeps the whole codebase with the six reviewers {{review}} chooses from, architecture-drift reviewer included to compare the code with accepted ADRs, triages the findings and has a separate writer save a dated, non-overwriting report to `.codearbiter/checkpoints/`. It then saves the current override count to `last-checkpoint`, so the overrides-since-checkpoint count starts again. It is informational, not a promotion or merge gate.",
     "machine": "A radar dish that sweeps the whole floor.",
     "produces": "A dated checkpoint report and a new override baseline in `last-checkpoint`.",
     "source": [
