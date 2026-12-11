@@ -156,8 +156,10 @@
 }
 
 .ca-machine__hosts div {
+  /* A long command drops below its host label rather than widening the page on a phone. */
   display: flex;
-  gap: var(--ca-space-2);
+  flex-wrap: wrap;
+  gap: 0 var(--ca-space-2);
   margin: 0;
 }
 
@@ -169,6 +171,12 @@
 
 .ca-machine__hosts dd {
   margin: 0;
+  min-inline-size: 0;
+}
+
+/* Breaks inside a token only when a whole line is still too narrow for it. */
+.ca-machine__hosts code {
+  overflow-wrap: anywhere;
 }
 
 .ca-machine__state {
