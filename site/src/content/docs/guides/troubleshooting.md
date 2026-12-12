@@ -129,7 +129,7 @@ canonical Pi CLI and package origin, command ownership, supported-version finger
 Python/core/bridge health, child fingerprint, final mutator wrappers, and the H-03 wrapper
 self-test.
 
-Pi has several distinct silent-inactivity states that look alike but have different fixes:
+Pi has several distinct inactive or blocked states that look alike but have different fixes:
 
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|

@@ -351,7 +351,7 @@
     "kind": "Harness",
     "name": "Shell tool",
     "tagline": "Bash or PowerShell: tests, builds and git.",
-    "what": "The shell tool runs commands: the test suite, the linter, git. It is the most capable tool and the riskiest, because one string can commit, push, delete or publish. In an enabled repository, every shell command passes codeArbiter’s shell gate first. On Codex the hooks run only after you trust the plugin’s hook set. On Pi, until you trust an enabled project, codeArbiter blocks every tool except read.",
+    "what": "The shell tool runs commands: the test suite, the linter, git. It is the most capable tool and the riskiest, because one string can commit, push, delete or publish. In an enabled repository, every shell command passes codeArbiter’s shell gate first. On Codex the hooks run only after you trust the plugin’s hook set. On Pi, in an enabled project, codeArbiter blocks every tool except read until you grant project trust and start a fresh session.",
     "machine": "The heavy arm aimed at the shell gate.",
     "related": [
       "guard-bash",
@@ -460,7 +460,7 @@
     "tagline": "Claude Code, Codex CLI and Pi share one governance kernel.",
     "what": "codeArbiter ships three governance hosts generated from one shared core: `ca` for Claude Code, `ca-codex` for Codex CLI and `ca-pi` for Pi, which is a Feature Forge preview. Each adapter maps its host’s events and tools onto the same Python enforcement core and the same `.codearbiter/` record, so a repository can move between hosts without losing specs, plans, decisions or audit history.",
     "machine": "Three couplings under the loop. One is engaged at a time; the machine above them stays the same. Every command’s spelling follows the host, and each lane lists all three.",
-    "watch": "Hosts differ at the edges. Codex has no native read event, omits statusline and prune, and runs the hooks only after you trust them. Only Claude Code re-injects the rules after a compaction. Pi omits statusline, adds the rules to the system prompt every turn, uses its native compaction, blocks tools it cannot classify, and in an enabled project blocks every tool except read until you grant project trust.",
+    "watch": "Hosts differ at the edges. Codex has no native read event, omits statusline and prune, and runs the hooks only after you trust them. Only Claude Code re-injects the rules after a compaction. Pi omits statusline, adds the rules to the system prompt every turn, uses its native compaction, blocks tools it cannot classify, and in an enabled project blocks every tool except read until you grant project trust and start a fresh session.",
     "source": [
       "core/hosts.json",
       "docs/parity.md",
@@ -799,7 +799,7 @@
     "kind": "Agent",
     "name": "Author agents",
     "tagline": "backend-author, frontend-author and infra-author.",
-    "what": "Author agents write code under the `tdd` skill. The agent delegates to one when isolation, parallel work or specialist knowledge helps, and works directly when a focused change is clearer; a fresh author per task is not required. A delegated author gets bounded input: the objective, its paths, criterion IDs, constraints and observed state. `backend-author` handles APIs and services, `frontend-author` handles UI and its charter calls for the design-quality reviewer on user-facing output, and `infra-author` handles IaC, containers and CI. Each author’s charter calls for specialist reviewers on sensitive changes. All three name the security and auth-crypto reviewers for security-boundary and crypto changes; `backend-author` also names the migration reviewer, `backend-author` and `infra-author` the dependency reviewer for package and lock files, and `frontend-author` sends a new dependency through {{add-dep}}.",
+    "what": "Author agents write code under the `tdd` skill. The agent delegates to one when isolation, parallel work or specialist knowledge helps, and works directly when a focused change is clearer; a fresh author per task is not required. A delegated author gets bounded input: the objective, its paths, criterion IDs, constraints and observed state. `backend-author` handles APIs and services, `frontend-author` handles UI and its charter calls for the design-quality reviewer on user-facing output, and `infra-author` handles IaC, containers and CI. Each author’s charter calls for specialist reviewers on sensitive changes. All three name the security and auth-crypto reviewers for security-boundary and crypto changes; `backend-author` also names the migration reviewer, `backend-author` and `infra-author` the dependency reviewer for package and lock files, and `frontend-author`’s charter routes a new dependency through {{add-dep}}.",
     "machine": "Three robot arms on one base. Each picks up one task, builds it and sets it down.",
     "stops": "An author fixes in-scope failures and returns any failing or unrun check with its actual results instead of hiding it. The rule against committing on a red suite still applies.",
     "source": [
@@ -821,7 +821,7 @@
     "tagline": "crypto-compliance and secret-handling.",
     "what": "When changed code uses crypto, hashing, signing, TLS or randomness, `crypto-compliance` scans for banned primitives, disabled TLS verification and home-made crypto against the approved list in `security-controls.md`. When code reads, writes or passes a secret, `secret-handling` classifies its origin, transport, sinks and lifetime. Both dispatch the `auth-crypto-reviewer` and, on a pass, record the marker the commit needs, bound to the exact staged diff and worktree; while that change still contains a sensitive line, any later change to it blocks the commit again.",
     "machine": "A sealed inspection booth beside the stamping press.",
-    "stops": "No raw secret in source, logs, error responses, telemetry, images or LLM prompts. That rule holds in every mode, but these skills run only when routed. The hooks block on it only at commit, through the staged-change checks (H-09b, H-10b); on Claude Code and Codex a write or edit also gets an advisory secret reminder (H-10).",
+    "stops": "No raw secret in source, logs, error responses, telemetry, images or LLM prompts. That rule holds in every mode, but these skills run only when routed. The hooks block on it only at commit, through the staged-change checks (H-09b, H-10b); on every host a write or edit also gets an advisory secret reminder (H-10).",
     "source": [
       "plugins/ca/skills/crypto-compliance/",
       "plugins/ca/skills/secret-handling/",

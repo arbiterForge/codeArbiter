@@ -63,7 +63,7 @@ Replace `<version>` with only the numeric suffix from the chosen tag. For exampl
 
 ## 2. Grant project trust
 
-Installing the plugin does not enforce anything. After inspecting the project, grant Pi project
+Installing the plugin enforces nothing in a repository that has not opted in. After inspecting the project, grant Pi project
 trust, then start a fresh session. The parent only registers repository-aware dispatch, farm
 preview, and native compaction once the current session reports affirmative project trust, the
 repository is enabled, and the enforcement lifecycle is ready. Nothing repository-aware runs before
