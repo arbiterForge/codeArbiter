@@ -3,8 +3,8 @@ name: release
 # Release on merge, one plugin at a time (ADR-0040).
 #
 # When `ci` succeeds for a push to main, every plugin whose manifest advanced
-# (or whose own tag exists but whose Release is not yet published) releases
-# independently:
+# (or whose own tag names the selected source) runs independently. Public
+# Releases at that source still need byte, channel and receipt readback.
 #
 #   ca          v*             Claude Code  -> Release + ca-marketplace branch
 #   ca-codex    ca-codex-v*    Codex        -> Release + ca-codex-marketplace (git dist tag)
@@ -94,6 +94,7 @@ jobs:
           EXPECTED_RUN: ${{ inputs.expected-ci-run }}
         run: |
           set -euo pipefail
+          export -n GH_TOKEN
           if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
             # Release this run's own commit even if main has moved on: a later
             # merge may start no CI run (path filters) or fail CI, and skipping
@@ -104,7 +105,7 @@ jobs:
           else
             # Dispatch: the newest main commit with a successful push CI run,
             # not necessarily HEAD (a newer failed or CI-less head is skipped).
-            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+            GH_TOKEN="$GH_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
               > "$RUNNER_TEMP/successful-runs.json"
             python3 .github/scripts/release_source.py select --event workflow_dispatch \
               --runs "$RUNNER_TEMP/successful-runs.json" > "$RUNNER_TEMP/selected.txt"
@@ -114,7 +115,7 @@ jobs:
           RULE=$(sed -n 's/^rule=//p' "$RUNNER_TEMP/selected.txt")
           ANCESTOR=false
           if git merge-base --is-ancestor "$SOURCE" HEAD; then ANCESTOR=true; fi
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/artifacts?per_page=100" \
+          GH_TOKEN="$GH_TOKEN" gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/artifacts?per_page=100" \
             > "$RUNNER_TEMP/ci-artifacts.json"
           # GATE: name the exact source and build; refuse an off-main source or
           # a selection that differs from an approved expected source/run.
@@ -137,7 +138,7 @@ jobs:
             --manifest .github/published-tags.json \
             --legacy-manifest .github/legacy-published-tags.json
 
-      - name: Decide which plugins release
+      - name: Decide which plugins need publication or readback
         id: eligible
         if: steps.source.outputs.source != ''
         env:
@@ -147,9 +148,10 @@ jobs:
           ARTIFACTS: ${{ steps.source.outputs.artifacts }}
         run: |
           set -euo pipefail
+          export -n GH_TOKEN
           git for-each-ref --format='%(objectname) %(refname)%0a%(*objectname) %(refname)^{}' \
             refs/tags > "$RUNNER_TEMP/tag-refs.txt"
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          GH_TOKEN="$GH_TOKEN" gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
           FAILED=""
           for row in \
             "ca plugins/ca/.claude-plugin/plugin.json v" \
@@ -220,9 +222,7 @@ jobs:
           ref: ${{ needs.preflight.outputs.source }}
           fetch-depth: 0
           persist-credentials: false
-      # A newer overlapping run may already have published this version;
-      # then there is nothing left to do (ADR-0040).
-      - name: Re-check that this version is still unpublished
+      - name: Re-check publication or readback for this source
         id: recheck
         env:
           GH_TOKEN: ${{ github.token }}
@@ -232,14 +232,15 @@ jobs:
           PREFIX: v
         run: |
           set -euo pipefail
+          export -n GH_TOKEN
           VERSION=$(node -p "require('./$MANIFEST').version")
           git for-each-ref --format='%(objectname) %(refname)%0a%(*objectname) %(refname)^{}' \
             refs/tags > "$RUNNER_TEMP/tag-refs.txt"
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          GH_TOKEN="$GH_TOKEN" gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
           GO=$(python3 .github/scripts/release_target.py eligible --target "$TARGET" --version "$VERSION" \
             --prefix "$PREFIX" --tag-refs "$RUNNER_TEMP/tag-refs.txt" --releases "$RUNNER_TEMP/releases.json" \
             --source "$SOURCE")
-          [ "$GO" = true ] || echo "::notice::$PREFIX$VERSION publication is complete; nothing to do"
+          [ "$GO" = true ] || echo "::notice::$PREFIX$VERSION has no work for this source"
           echo "go=$GO" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/publish-target
         if: steps.recheck.outputs.go == 'true'
@@ -329,9 +330,7 @@ jobs:
           printf '%s' "$PRIVATE_KEY" > "$key"
           python3 .github/scripts/create_codex_distribution_token.py \
             --app-id "$APP_ID" --installation-id "$INSTALLATION_ID" --private-key "$key"
-      # A newer overlapping run may already have published this version;
-      # then there is nothing left to do (ADR-0040).
-      - name: Re-check that this version is still unpublished
+      - name: Re-check publication or readback for this source
         id: recheck
         env:
           GH_TOKEN: ${{ github.token }}
@@ -341,14 +340,15 @@ jobs:
           PREFIX: ca-codex-v
         run: |
           set -euo pipefail
+          export -n GH_TOKEN
           VERSION=$(node -p "require('./$MANIFEST').version")
           git for-each-ref --format='%(objectname) %(refname)%0a%(*objectname) %(refname)^{}' \
             refs/tags > "$RUNNER_TEMP/tag-refs.txt"
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          GH_TOKEN="$GH_TOKEN" gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
           GO=$(python3 .github/scripts/release_target.py eligible --target "$TARGET" --version "$VERSION" \
             --prefix "$PREFIX" --tag-refs "$RUNNER_TEMP/tag-refs.txt" --releases "$RUNNER_TEMP/releases.json" \
             --source "$SOURCE")
-          [ "$GO" = true ] || echo "::notice::$PREFIX$VERSION publication is complete; nothing to do"
+          [ "$GO" = true ] || echo "::notice::$PREFIX$VERSION has no work for this source"
           echo "go=$GO" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/publish-target
         if: steps.recheck.outputs.go == 'true'
@@ -383,9 +383,7 @@ jobs:
           ref: ${{ needs.preflight.outputs.source }}
           fetch-depth: 0
           persist-credentials: false
-      # A newer overlapping run may already have published this version;
-      # then there is nothing left to do (ADR-0040).
-      - name: Re-check that this version is still unpublished
+      - name: Re-check publication or readback for this source
         id: recheck
         env:
           GH_TOKEN: ${{ github.token }}
@@ -395,14 +393,15 @@ jobs:
           PREFIX: ca-pi-v
         run: |
           set -euo pipefail
+          export -n GH_TOKEN
           VERSION=$(node -p "require('./$MANIFEST').version")
           git for-each-ref --format='%(objectname) %(refname)%0a%(*objectname) %(refname)^{}' \
             refs/tags > "$RUNNER_TEMP/tag-refs.txt"
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          GH_TOKEN="$GH_TOKEN" gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
           GO=$(python3 .github/scripts/release_target.py eligible --target "$TARGET" --version "$VERSION" \
             --prefix "$PREFIX" --tag-refs "$RUNNER_TEMP/tag-refs.txt" --releases "$RUNNER_TEMP/releases.json" \
             --source "$SOURCE")
-          [ "$GO" = true ] || echo "::notice::$PREFIX$VERSION publication is complete; nothing to do"
+          [ "$GO" = true ] || echo "::notice::$PREFIX$VERSION has no work for this source"
           echo "go=$GO" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/publish-target
         if: steps.recheck.outputs.go == 'true'
@@ -434,9 +433,7 @@ jobs:
           ref: ${{ needs.preflight.outputs.source }}
           fetch-depth: 0
           persist-credentials: false
-      # A newer overlapping run may already have published this version;
-      # then there is nothing left to do (ADR-0040).
-      - name: Re-check that this version is still unpublished
+      - name: Re-check publication or readback for this source
         id: recheck
         env:
           GH_TOKEN: ${{ github.token }}
@@ -446,14 +443,15 @@ jobs:
           PREFIX: ca-sandbox-v
         run: |
           set -euo pipefail
+          export -n GH_TOKEN
           VERSION=$(node -p "require('./$MANIFEST').version")
           git for-each-ref --format='%(objectname) %(refname)%0a%(*objectname) %(refname)^{}' \
             refs/tags > "$RUNNER_TEMP/tag-refs.txt"
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          GH_TOKEN="$GH_TOKEN" gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
           GO=$(python3 .github/scripts/release_target.py eligible --target "$TARGET" --version "$VERSION" \
             --prefix "$PREFIX" --tag-refs "$RUNNER_TEMP/tag-refs.txt" --releases "$RUNNER_TEMP/releases.json" \
             --source "$SOURCE")
-          [ "$GO" = true ] || echo "::notice::$PREFIX$VERSION publication is complete; nothing to do"
+          [ "$GO" = true ] || echo "::notice::$PREFIX$VERSION has no work for this source"
           echo "go=$GO" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/publish-target
         if: steps.recheck.outputs.go == 'true'
@@ -497,19 +495,30 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
+      - name: Verify the release observer source
+        working-directory: release-observer
+        env:
+          OBSERVER_SHA: ${{ github.workflow_sha }}
+        run: |
+          test "$(git --no-replace-objects --no-lazy-fetch rev-parse --verify HEAD)" = "$OBSERVER_SHA" || exit 1
+      - name: Read the public release list
+        id: route-releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          LIST_EXIT=0
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            > "$RUNNER_TEMP/route-releases.json" || LIST_EXIT=$?
+          printf 'exit_code=%s\n' "$LIST_EXIT" >> "$GITHUB_OUTPUT"
       - name: Observe declared first-containing Releases
         working-directory: release-observer
         env:
-          GH_TOKEN: ${{ github.token }}
-          OBSERVER_SHA: ${{ github.workflow_sha }}
           SOURCE: ${{ needs.preflight.outputs.source }}
           CI_RUN_ID: ${{ needs.preflight.outputs.ci-run-id }}
+          LIST_EXIT: ${{ steps.route-releases.outputs.exit_code }}
         run: |
           set -uo pipefail
-          test "$(git rev-parse --verify HEAD)" = "$OBSERVER_SHA" || exit 1
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            > "$RUNNER_TEMP/route-releases.json"
-          LIST_EXIT=$?
           python3 .github/scripts/check_command_route_release_state.py record \
             --repo "$GITHUB_WORKSPACE/release-source" \
             --releases "$RUNNER_TEMP/route-releases.json" --releases-exit "$LIST_EXIT" \

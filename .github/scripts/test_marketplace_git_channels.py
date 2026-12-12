@@ -110,6 +110,36 @@ class ChannelFixture(unittest.TestCase):
         path.write_text(json.dumps(receipt), encoding="utf-8")
         return root, hashlib.sha256(path.read_bytes()).hexdigest()
 
+    def assert_git_credential_scope(self, publish_and_read):
+        # Inspect the environment at the real subprocess boundary. All remote
+        # effects land only on the fixture's private bare repository.
+        real = subprocess.run
+        seen = set()
+        leaked = set()
+        synthetic = {"GH_TOKEN": "fixture-publisher", "GITHUB_TOKEN": "other-credential",
+                     "UNRELATED_SECRET": "not-for-git", "GIT_CONFIG_VALUE_9": "unused-config"}
+
+        def observed(argv, *args, **kwargs):
+            if Path(argv[0]).stem == "git":
+                command = argv[1]
+                seen.add(command)
+                env = kwargs.get("env")
+                child = os.environ if env is None else env
+                remote = command in {"ls-remote", "push", "fetch"} and "publication" in argv
+                expected = {"GH_TOKEN"} if remote else set()
+                if set(synthetic).intersection(child) != expected or (
+                        remote and child.get("GH_TOKEN") != synthetic["GH_TOKEN"]):
+                    leaked.add(command)
+            return real(argv, *args, **kwargs)
+
+        with mock.patch.dict(os.environ, synthetic), mock.patch.object(subprocess, "run", observed):
+            publish_and_read()
+        self.assertEqual(leaked, set(), "only publication transport may receive the publisher token")
+        self.assertLessEqual({"init", "remote", "add", "write-tree", "commit-tree", "rev-list",
+                              "ls-remote", "push", "fetch"}, seen)
+        if self.HOST == "codex":
+            self.assertIn("show", seen)
+
     def work(self) -> Path:
         self.runs += 1
         return self.root / f"work-{self.runs}"
@@ -143,6 +173,14 @@ class ClaudeChannelTests(ChannelFixture):
                               source_commit=self.source_commit,
                               remote_url=str(self.remote), version=version,
                               work=self.work(), push=True)
+
+    def test_claude_publisher_token_is_limited_to_remote_transport(self):
+        def publish_and_read():
+            published = self.promote("2.0.0")
+            read = self.readback("2.0.0")
+            self.assertEqual(published["marketplace_commit"], read["marketplace_commit"])
+
+        self.assert_git_credential_scope(publish_and_read)
 
     def test_unknown_current_channel_version_cannot_advance(self):
         first = self.promote("2.0.0")
@@ -310,6 +348,19 @@ class CodexGitChannelTests(ChannelFixture):
                              catalog_url="https://github.com/arbiterForge/codeArbiter.git",
                              version=version, work=self.work(), push=True,
                              advance_channel=advance)
+
+    def test_codex_publisher_token_is_limited_to_remote_transport(self):
+        def publish_and_read():
+            self.promote("0.20.0", advance=False)
+            published = self.promote("0.20.0", advance=True)
+            root, digest = self.package("0.20.0")
+            read = CODEX.promote(package_root=root, cohort_sha256=digest, source_repo=self.source,
+                                 source_commit=self.source_commit, remote_url=str(self.remote),
+                                 catalog_url="https://github.com/arbiterForge/codeArbiter.git",
+                                 version="0.20.0", work=self.work(), push=False, readback=True)
+            self.assertEqual(published["marketplace_commit"], read["marketplace_commit"])
+
+        self.assert_git_credential_scope(publish_and_read)
 
     def test_default_git_mode_pins_the_channel_to_the_immutable_dist_tag(self):
         self.promote("0.20.0", advance=False)

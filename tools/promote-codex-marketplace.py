@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Promote one qualified Codex cohort through immutable Git distribution refs."""
 from __future__ import annotations
-import argparse, hashlib, importlib.util, json, os, re, subprocess
+import argparse, hashlib, importlib.util, json, os, re, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "core/pysrc"))
+from _gitexec import local_read_git_env  # noqa: E402
+
 SPEC = importlib.util.spec_from_file_location("packager", HERE / "build-host-packages.py")
 PACKAGER = importlib.util.module_from_spec(SPEC); SPEC.loader.exec_module(PACKAGER)
 MARKETPLACE_REF = "refs/heads/ca-codex-marketplace"
@@ -43,7 +46,15 @@ def _catalog_version(raw: bytes) -> str:
         return legacy_version
     raise ValueError("current Codex marketplace version is not a qualified SemVer ref")
 
-def _git(repo: Path, *args: str, env=None, check=True, text=True):
+def _git(repo: Path, *args: str, check=True, text=True):
+    # Both channel publishers share this runner. Start with the same closed
+    # environment as a local reader. Only the publication remote uses gh auth.
+    env = local_read_git_env()
+    if args[0] in ("ls-remote", "fetch", "push") and "publication" in args:
+        if token := os.environ.get("GH_TOKEN"):
+            env["GH_TOKEN"] = token
+    else:
+        env["GIT_NO_LAZY_FETCH"] = "1"
     return subprocess.run(["git", *args], cwd=repo, env=env, check=check,
                           capture_output=True, text=text,
                           encoding="utf-8" if text else None)
@@ -72,7 +83,8 @@ def _push_observed(repo: Path, ref: str, expected: str, *options: str):
 
 
 def _commit_tree(repo: Path, tree: str, *, message: str, parents: list[str]) -> str:
-    environment = dict(os.environ)
+    environment = local_read_git_env()
+    environment["GIT_NO_LAZY_FETCH"] = "1"
     environment.update({"GIT_AUTHOR_NAME":"codeArbiter release",
         "GIT_AUTHOR_EMAIL":"release@codearbiter.invalid","GIT_AUTHOR_DATE":"2000-01-01T00:00:00Z",
         "GIT_COMMITTER_NAME":"codeArbiter release","GIT_COMMITTER_EMAIL":"release@codearbiter.invalid",

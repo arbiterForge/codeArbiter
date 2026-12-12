@@ -195,11 +195,9 @@ runs:
         printf '%s\nReleased-at: %s\n' "$(cat notes.md)" "$RELEASE_DATE" > tagmsg.txt
         echo "RELEASED_AT=$RELEASE_DATE" >> "$GITHUB_ENV"
 
-    # One completion model (release_target.py observe) decides what remains:
-    # `effects` lists only the missing publication effects, in order. A public
-    # Release missing only its receipt schedules `receipt` alone; complete is
-    # empty. The cohort's file must be the target's declared package asset,
-    # and a present asset whose digest differs is refused, never replaced.
+    # The plan schedules only missing effects. A public Release missing only
+    # its receipt schedules `receipt` alone. Even an empty plan requires
+    # package, channel and receipt readback against the selected source.
     - name: Observe remote state and plan
       id: plan
       shell: bash
@@ -213,9 +211,10 @@ runs:
         ASSET_SHA256: ${{ steps.package.outputs.sha256 }}
       run: |
         set -euo pipefail
-        gh auth setup-git
-        git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" > "$RUNNER_TEMP/remote-tag.txt"
-        gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+        export -n GH_TOKEN
+        GH_TOKEN="$GH_TOKEN" gh auth setup-git
+        GH_TOKEN="$GH_TOKEN" git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" > "$RUNNER_TEMP/remote-tag.txt"
+        GH_TOKEN="$GH_TOKEN" gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
         python3 .github/scripts/release_target.py plan --tag "$TAG" --source "$SOURCE_COMMIT" \
           --remote-tag "$RUNNER_TEMP/remote-tag.txt" --releases "$RUNNER_TEMP/releases.json" \
           --target "$TARGET" --version "$VERSION" \
@@ -294,11 +293,12 @@ runs:
         SOURCE_COMMIT: ${{ inputs.source-commit }}
       run: |
         set -euo pipefail
+        export -n GH_TOKEN
         git config user.name "github-actions[bot]"
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
         GIT_COMMITTER_DATE="$RELEASED_AT 00:00:00 +0000" \
           git tag -a "$TAG" -F tagmsg.txt --cleanup=verbatim "$SOURCE_COMMIT"
-        git push origin "refs/tags/$TAG"
+        GH_TOKEN="$GH_TOKEN" git push origin "refs/tags/$TAG"
 
     # GATE: the tag names exactly this commit (fresh read, after any push).
     - name: Read back the tag
@@ -350,10 +350,12 @@ runs:
         RELEASE_ID: ${{ steps.plan.outputs.release-id }}
       run: |
         set -euo pipefail
+        export -n GH_TOKEN
         if [ "$STATE" = create ]; then
-          RELEASE_ID=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+          RELEASE_ID=$(GH_TOKEN="$GH_TOKEN" gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
             -f tag_name="$TAG" -f name="$TITLE" -F body=@notes.md \
-            -F draft=true -F prerelease=false --jq .id)
+            -F draft=true -F prerelease=false \
+            | python3 .github/scripts/release_target.py created-draft --tag "$TAG")
         fi
         echo "release-id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
 
@@ -367,19 +369,37 @@ runs:
         GH_TOKEN: ${{ inputs.github-token }}
         RELEASE_ID: ${{ steps.draft.outputs.release-id }}
         MISSING: ${{ steps.plan.outputs.missing-assets }}
+        TAG: ${{ steps.v.outputs.tag }}
+        TARGET: ${{ inputs.target }}
+        VERSION: ${{ steps.v.outputs.version }}
+        PLAN_STATE: ${{ steps.plan.outputs.release }}
+        SOURCE_COMMIT: ${{ inputs.source-commit }}
         ASSET_FILE: ${{ steps.package.outputs.file }}
         ASSET_PATH: ${{ steps.package.outputs.path }}
         ASSET_SHA256: ${{ steps.package.outputs.sha256 }}
       run: |
         set -euo pipefail
+        export -n GH_TOKEN
+        # Recheck the planned Release before an upload, then bind the byte
+        # readback to the fresh asset's numeric ID before any channel effect.
+        package_id() {
+          local tag_sha
+          tag_sha=$(GH_TOKEN="$GH_TOKEN" git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" \
+            | python3 .github/scripts/_releaselib.py peel-tag "$TAG") || return 1
+          [ "$tag_sha" = "$SOURCE_COMMIT" ] || { echo "::error::Package tag moved" >&2; return 1; }
+          GH_TOKEN="$GH_TOKEN" gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+            | python3 .github/scripts/release_target.py verify-release --tag "$TAG" --release-id "$RELEASE_ID" \
+              --target "$TARGET" --version "$VERSION" --package-sha256 "$ASSET_SHA256" \
+              --state "${PLAN_STATE/create/draft}" --asset "$1"
+        }
         case " $MISSING " in *" $ASSET_FILE "*)
-          gh api --method POST -H "Content-Type: application/gzip" --input "$ASSET_PATH" \
+          package_id missing-package >/dev/null
+          GH_TOKEN="$GH_TOKEN" gh api --method POST -H "Content-Type: application/gzip" --input "$ASSET_PATH" \
             "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$ASSET_FILE" >/dev/null ;;
         esac
-        URL=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" \
-          --jq ".[] | select(.name == \"$ASSET_FILE\") | .url")
-        [ -n "$URL" ] || { echo "::error::$ASSET_FILE is missing after upload"; exit 1; }
-        gh api -H "Accept: application/octet-stream" "$URL" > "$RUNNER_TEMP/readback-$ASSET_FILE"
+        ASSET_ID=$(package_id package)
+        GH_TOKEN="$GH_TOKEN" gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" \
+          > "$RUNNER_TEMP/readback-$ASSET_FILE"
         printf '%s  %s\n' "$ASSET_SHA256" "$RUNNER_TEMP/readback-$ASSET_FILE" | sha256sum --check --strict
 
     # A public Release already passed its channel effect; then the channel is
@@ -397,8 +417,9 @@ runs:
         EFFECTS: ${{ steps.plan.outputs.effects }}
       run: |
         set -euo pipefail
+        export -n GH_TOKEN
         case " $EFFECTS " in *" channel "*) MODE=--push ;; *) MODE=--readback ;; esac
-        python3 tools/promote-claude-marketplace.py \
+        GH_TOKEN="$GH_TOKEN" python3 tools/promote-claude-marketplace.py \
           --package-root "$RUNNER_TEMP/artifact-publication-packages" \
           --cohort-sha256 "$COHORT_SHA256" --source-commit "$SOURCE_COMMIT" \
           --remote-url "$(git remote get-url origin)" --version "$VERSION" \
@@ -431,8 +452,9 @@ runs:
         EFFECTS: ${{ steps.plan.outputs.effects }}
       run: |
         set -euo pipefail
+        export -n GH_TOKEN
         promote() {
-          python3 tools/promote-codex-marketplace.py \
+          GH_TOKEN="$GH_TOKEN" python3 tools/promote-codex-marketplace.py \
             --package-root "$RUNNER_TEMP/artifact-publication-packages" \
             --cohort-sha256 "$COHORT_SHA256" --source-repo . --source-commit "$SOURCE_COMMIT" \
             --remote-url "$(git remote get-url origin)" \
@@ -512,17 +534,44 @@ runs:
         TAG: ${{ steps.v.outputs.tag }}
         RELEASE_ID: ${{ steps.draft.outputs.release-id }}
         MARK_LATEST: ${{ inputs.mark-latest }}
+        TARGET: ${{ inputs.target }}
+        VERSION: ${{ steps.v.outputs.version }}
+        ASSET_SHA256: ${{ steps.package.outputs.sha256 }}
+        SOURCE_COMMIT: ${{ inputs.source-commit }}
+        EFFECTS: ${{ steps.plan.outputs.effects }}
       run: |
         set -euo pipefail
-        DRAFT=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq .draft)
-        if [ "$DRAFT" = true ]; then
-          gh api --method PATCH -F draft=false -f make_latest="$MARK_LATEST" \
-            "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" >/dev/null
-        fi
+        export -n GH_TOKEN
+        # Rebind the exact tag, state and package on both sides of PATCH.
+        # Only a planned publication may accept a draft here.
+        observe_release() {
+          local tag_sha asset_id
+          tag_sha=$(GH_TOKEN="$GH_TOKEN" git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" \
+            | python3 .github/scripts/_releaselib.py peel-tag "$TAG")
+          [ "$tag_sha" = "$SOURCE_COMMIT" ] || {
+            echo "::error::$TAG no longer resolves to the selected release commit"; exit 1; }
+          asset_id=$(GH_TOKEN="$GH_TOKEN" gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+            | python3 .github/scripts/release_target.py verify-release --tag "$TAG" --release-id "$RELEASE_ID" \
+              --target "$TARGET" --version "$VERSION" --package-sha256 "$ASSET_SHA256" \
+              --state "$1" --asset package) || {
+            echo "::error::Cannot verify Release $RELEASE_ID for $TAG"; exit 1; }
+          if [ "$asset_id" != "-" ]; then
+            GH_TOKEN="$GH_TOKEN" gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" \
+              > "$RUNNER_TEMP/checked-package"
+            printf '%s  %s\n' "$ASSET_SHA256" "$RUNNER_TEMP/checked-package" | sha256sum --check --strict
+          fi
+          STATE=$1
+        }
+        case " $EFFECTS " in
+          *" publish "*)
+            observe_release draft
+            GH_TOKEN="$GH_TOKEN" gh api --method PATCH -F draft=false -f make_latest="$MARK_LATEST" \
+              "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" >/dev/null ;;
+        esac
+        observe_release published
         # GATE: the Release is public and names this tag.
-        read -r DRAFT NAMED < <(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '"\(.draft) \(.tag_name)"')
-        [ "$DRAFT" = false ] && [ "$NAMED" = "$TAG" ] || {
-          echo "::error::Release $RELEASE_ID reads back draft=$DRAFT tag=$NAMED"; exit 1; }
+        [ "$STATE" = published ] || {
+          echo "::error::Release $RELEASE_ID for $TAG is not public"; exit 1; }
         echo "release-state=published" >> "$GITHUB_OUTPUT"
 
     - name: Attach the publication receipt
@@ -541,6 +590,17 @@ runs:
         CHANNEL_REF: ${{ steps.claude-channel.outputs.ref || steps.codex-channel.outputs.ref }}
       run: |
         set -euo pipefail
+        export -n GH_TOKEN
+        receipt_id() {
+          local tag_sha
+          tag_sha=$(GH_TOKEN="$GH_TOKEN" git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" \
+            | python3 .github/scripts/_releaselib.py peel-tag "$TAG") || return 1
+          [ "$tag_sha" = "$SOURCE_COMMIT" ] || { echo "::error::Receipt tag moved" >&2; return 1; }
+          GH_TOKEN="$GH_TOKEN" gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+            | python3 .github/scripts/release_target.py verify-release --tag "$TAG" --release-id "$RELEASE_ID" \
+              --target "$TARGET" --version "$VERSION" --package-sha256 "$PACKAGE_SHA256" \
+              --state published --asset "$1"
+        }
         case "$HOST" in
           claude) CHANNEL=ca-marketplace ;;
           codex) CHANNEL=ca-codex-marketplace ;;
@@ -550,22 +610,22 @@ runs:
         PACKAGE_NAME="$(basename "${PACKAGE_FILE:-none}")"
         case " $MISSING " in
           *" codearbiter-publication.json "*)
+            receipt_id missing-receipt >/dev/null
             receipt="$RUNNER_TEMP/codearbiter-publication.json"
             python3 .github/scripts/release_target.py receipt --target "$TARGET" --host "${HOST:-none}" \
               --tag "$TAG" --version "$VERSION" --source "$SOURCE_COMMIT" \
               --package-file "$PACKAGE_NAME" --package-sha256 "${PACKAGE_SHA256:-none}" \
               --channel "$CHANNEL" --channel-ref "${CHANNEL_REF:-none}" --release-state published \
               --output "$receipt"
-            gh api --method POST -H "Content-Type: application/json" --input "$receipt" \
+            GH_TOKEN="$GH_TOKEN" gh api --method POST -H "Content-Type: application/json" --input "$receipt" \
               "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=codearbiter-publication.json" >/dev/null ;;
         esac
         # GATE: whether just attached or found from an earlier run, the receipt
         # must read back naming exactly this publication; a same-named asset
         # with other content is a conflict, not "already attached".
-        URL=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" \
-          --jq '.[] | select(.name == "codearbiter-publication.json") | .url')
-        [ -n "$URL" ] || { echo "::error::codearbiter-publication.json is missing after attach"; exit 1; }
-        gh api -H "Accept: application/octet-stream" "$URL" > "$RUNNER_TEMP/readback-receipt.json"
+        RECEIPT_ID=$(receipt_id receipt)
+        GH_TOKEN="$GH_TOKEN" gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$RECEIPT_ID" \
+          > "$RUNNER_TEMP/readback-receipt.json"
         python3 .github/scripts/release_target.py verify-receipt --receipt "$RUNNER_TEMP/readback-receipt.json" \
           --target "$TARGET" --host "${HOST:-none}" --tag "$TAG" --version "$VERSION" \
           --source "$SOURCE_COMMIT" --package-file "$PACKAGE_NAME" \
