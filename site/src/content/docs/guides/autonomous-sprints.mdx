@@ -200,8 +200,8 @@ For that existing legacy backend, `--farm` selects a configured OpenAI-compatibl
 
 The same working scope, applicable controls, checks, review and PR boundary apply. Farm use is a
 separately requested preview backend requiring provider configuration, a budget and circuit-breaker
-limits. Failure does not authorize a silent backend switch. It may transmit secret-redacted, byte-capped
-task context to the endpoint you configure; read [Compatibility: Network Calls](/getting-started/compatibility/#network-calls)
+limits. Failure does not authorize a silent backend switch. It may transmit secret-redacted task context,
+including source, to its endpoint (OpenCode Zen unless you set another); read [Compatibility: Network Calls](/getting-started/compatibility/#network-calls)
 before enabling it.
 
 ## Verify and review

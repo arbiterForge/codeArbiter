@@ -64,8 +64,9 @@ Other features have narrower, documented network behavior:
   remote for hygiene status. That uses normal Git transport and credentials.
 - A once-daily, fail-silent update check sends an unauthenticated GET to GitHub's public Releases
   API. It sends no repository content.
-- `/ca:sprint --farm` is opt-in and sends byte-capped, secret-redacted task context to the
-  OpenAI-compatible endpoint you configure. It is inert without the flag and provider key.
+- `/ca:sprint --farm` is opt-in and sends secret-redacted task context, including source, to an
+  OpenAI-compatible endpoint: OpenCode Zen unless you set another. Only its file context is capped
+  in bytes. It is inert without the flag and provider key.
 - Installing plugins, Pi tags, or sandbox container images uses the network in the ordinary way
   for those package sources.
 
@@ -81,7 +82,8 @@ Yes. `.codearbiter/` is meant to be committed. The board, the decision log, the 
 the specs are shared project state, not personal configuration, so everyone working in the repo
 sees the same gates and the same history. The persona and hooks activate per-session for whoever
 has the plugin installed and the repo opted in. Core enforcement has no server component or
-per-seat account; the optional farm uses the provider endpoint you configure.
+per-seat account; the optional farm uses an OpenAI-compatible provider endpoint, OpenCode Zen
+unless you set another.
 
 ### Can two users mix Claude Code and Codex in one repository?
 

@@ -24,8 +24,8 @@ One entry per registered script: its event, matcher, gates and fail posture.
 - **Script:** `session-start.py`.
 - **What it does:** Emits the startup state, but **not** the persona itself (that composes at the
   per-turn seam; see `prompt-submit.py` below, and [The Persona-Register Split](/concepts/persona-and-context/)).
-  - Clears the per-session mode marker (`.codearbiter/.markers/mode`), so a new session always
-    resolves `arbiter`. If a prior session flipped to a non-`arbiter` mode and ended without
+  - Resets the mode for a new session (mode state is kept per session under `.codearbiter/.markers/`),
+    so a new session always resolves `arbiter`, while a resumed or compacted session keeps its mode. If a prior session flipped to a non-`arbiter` mode and ended without
     flipping back, it first appends a synthetic `BY: session-cleanup | MODE: <name> exit` close
     line to `overrides.log` (legacy `DEV: exit` rows from before the mode plane are accepted by
     the same readers), so the enter/exit trail is never left half-open.
@@ -72,7 +72,7 @@ One entry per registered script: its event, matcher, gates and fail posture.
   - **H-02:** no force-push (`--force`, `--force-with-lease`, `--force-if-includes`, `-f`, `+refspec`).
   - **H-03:** no wildcard staging (flag forms `-A`/`--all`/`-u`/`.`; argument forms globs, directories, pathspec magic).
   - **H-05:** append-only audit logs. The common shell truncation and rewrite verbs that spell one of the six logs (`overrides.log`, `triage.log`, `gate-events.log`, `sprint-log.md`, `decisions/decision-log.md`, `decisions/adr-lifecycle.jsonl`) are blocked; the check reads a command only as written. The protected name set is centralized (`_hooklib.AUDIT_LOG_BASENAMES`) so the shell, Write, and Edit flanks cannot drift.
-  - **H-09b / H-10b:** crypto/secret commit gate. A commit introducing a sensitive line is blocked unless the `security-gate-passed` marker covers those exact lines (per-line digest coverage bound to the file path, with no time window). Scans the staged diff plus the worktree diff for `-a`, in-command `git add`, or a `git commit <pathspec>`.
+  - **H-09b / H-10b:** crypto/secret commit gate. A commit introducing a sensitive line is blocked unless the `security-gate-passed` marker matches that exact staged change (a digest of the whole staged candidate plus per-line digests bound to the file path, with no time window). Scans the staged diff plus the worktree diff for `-a`, in-command `git add`, or a `git commit <pathspec>`.
   - **H-11:** ADRs only via `/ca:adr`. Shell redirects and verbs into `.codearbiter/decisions/` are blocked, except on its two audit logs, which H-05 governs instead; reads pass.
   - **H-14:** migration review. A commit staging a migration is blocked unless `migration-gate-passed` covers that file's content digest.
   - **H-18:** the activation switch is protected. A shell write that would flip `.codearbiter/CONTEXT.md` off (`arbiter: disabled` or broken frontmatter) is blocked, so the gates cannot be silenced from inside the repo they govern.
@@ -135,7 +135,7 @@ One entry per registered script: its event, matcher, gates and fail posture.
 - **What it enforces (all advisory):**
   - **H-09 / H-10:** crypto/TLS or secret pattern touched; reminds that the commit will block until the gate records a pass.
   - **H-07:** dependency manifest changed; dispatch `dependency-reviewer`.
-  - **H-12:** file governed by an accepted ADR (`governs:` glob); route to `/ca:reconcile` or `/ca:adr`.
+  - **H-12:** file governed by an ADR that is not superseded or rejected (`governs:` glob); route to `/ca:reconcile` or `/ca:adr`.
   - **H-15:** CI/CD workflow changed; dispatch `security-reviewer` before merge.
   - **H-16:** deployment/IaC manifest changed; same.
   - **H-17:** auth/authorization logic touched (narrow, high-signal patterns).
@@ -163,7 +163,7 @@ The settings-wired statusline renderer (installed by `wire-statusline.py`; the r
 
 ### git-enforce.py
 
-The `pre-commit` / `pre-push` shim installed into the repo's own `.git/hooks/` (idempotently, at `/ca:init` and on session start; never overwriting a pre-existing foreign hook). It enforces the protected-branch, force-push, and crypto/secret/migration gates **at the git operation itself**, below the command spelling: shell indirection (`g=git; $g commit`) that never reaches the `pre-bash.py` matcher is still gated. It resolves the repository it runs in via `git rev-parse --show-toplevel` from its own working directory, reuses the same detection primitives as `pre-bash.py` so the two cannot drift, and is written atomically so a torn install can never leave a sentinel-less partial shim. This backstop is what `pre-bash.py`'s H-20 protects (a `--no-verify` would skip it).
+The `pre-commit` / `pre-push` shim installed into the repo's own `.git/hooks/` (idempotently, at `/ca:init` and on session start; never overwriting a pre-existing foreign hook; for that phase it then installs nothing and warns you to call `git-enforce.py` from your own hook). It enforces the protected-branch, force-push, and crypto/secret/migration gates **at the git operation itself**, below the command spelling: a commit built through shell indirection, which the `pre-bash.py` matcher never sees, is still gated. It resolves the repository it runs in via `git rev-parse --show-toplevel` from its own working directory, reuses the same detection primitives as `pre-bash.py` so the two cannot drift, and is written atomically so a torn install can never leave a sentinel-less partial shim. This backstop is what `pre-bash.py`'s H-20 protects (a `--no-verify` would skip it).
 
 ### security-pass.py / migration-pass.py
 

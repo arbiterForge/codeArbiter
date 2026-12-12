@@ -26,7 +26,7 @@
         "view": "guards",
         "state": "gate",
         "title": "The guard ring",
-        "text": "codeArbiter’s enforcement core sits between the loop and its shell, write and edit tools. Every shell command, write and edit passes a gate here first. The guards are plain programs; the model cannot talk its way past them."
+        "text": "codeArbiter’s enforcement core sits between the loop and its shell, write and edit tools. Every call to those tools passes a gate here first. The guards are plain programs that judge the call itself, so the model cannot talk its way past them."
       },
       {
         "at": "router",
@@ -212,7 +212,7 @@
         "at": "guard-ring",
         "state": "gate",
         "title": "Guards decide",
-        "text": "So the hard rules are also enforced by guards: separate programs that inspect each command or write before it runs. They do not read the model’s reasoning. They read the action."
+        "text": "So some hard rules, such as the branch, force-push, audit-log and ADR rules, are also enforced by guards: separate programs that inspect each shell command, write or edit before it runs. They do not read the model’s reasoning. They read the action. Rules no script checks, such as writing tests first, rest on the injected guidance alone."
       },
       {
         "at": "activation",
@@ -537,7 +537,7 @@
         "at": "farm",
         "state": "preview",
         "title": "Optional farm",
-        "text": "With `--farm` (preview), tasks from a legacy Markdown plan can go to an endpoint you configure, byte-capped and secret-redacted. Results return through the same gates."
+        "text": "With `--farm` (preview), tasks from a legacy Markdown plan can go to an OpenAI-compatible endpoint, OpenCode Zen unless you set another, with secret-redacted context and the file context capped in bytes. Results return through the same gates."
       },
       {
         "at": "ca-pr",
@@ -590,7 +590,7 @@
         "at": "approval-key",
         "state": "ask",
         "title": "Irreversible actions",
-        "text": "Merges to the default branch, branch or worktree deletions, release and tag publication, and overrides always ask, even when the intent is obvious."
+        "text": "Merges to the default branch, branch or worktree deletions, release and tag publication, and overrides need your explicit authority, even when the intent is obvious. For a merge, an explicit grant you gave earlier for the same outcome still counts."
       },
       {
         "at": "ca-override",
