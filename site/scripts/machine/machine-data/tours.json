@@ -160,7 +160,7 @@
         "at": "permissions",
         "state": "gate",
         "title": "Permitted?",
-        "text": "The host’s permission rules decide whether the call may run without asking you. Hooks registered for this event run now as well."
+        "text": "The host’s permission rules, on Pi supplied by codeArbiter’s package, decide whether the call may run without asking you. Hooks registered for this event run now as well."
       },
       {
         "at": "tool-read",
