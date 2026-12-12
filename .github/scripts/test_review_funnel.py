@@ -155,9 +155,13 @@ HOST_TREES = ("core/surface", "plugins/ca", "plugins/ca-codex", "plugins/ca-pi")
 
 
 def _index_blocks_cell(index: str, agent: str) -> str:
-    row = next(line for line in index.splitlines() if line.startswith(f"| [{agent}]"))
-    cell = [part.strip() for part in row.strip().strip("|").split("|")][-1]
-    return cell.split("(", 1)[0]
+    rows = [line for line in index.splitlines() if line.startswith(f"| [{agent}]")]
+    if len(rows) != 1:
+        raise AssertionError(f"{agent} needs one unambiguous catalog row")
+    cells = [part.strip() for part in rows[0].strip().strip("|").split("|")]
+    if len(cells) != 4:
+        raise AssertionError(f"unexpected catalog columns for {agent}")
+    return cells[-1]
 
 
 class SeverityDispositionPolicyTest(unittest.TestCase):
@@ -220,18 +224,54 @@ class SeverityDispositionPolicyTest(unittest.TestCase):
             with self.subTest(tree=tree):
                 index = _read(f"{tree}/agents/INDEX.md")
                 dependency = _index_blocks_cell(index, "dependency-reviewer")
-                self.assertNotIn("maintenance", dependency)
+                self.assertIn("maintenance-only risk is MEDIUM, non-blocking", dependency)
                 for fact in ("license", "CRITICAL/HIGH CVE", "install script"):
                     self.assertIn(fact, dependency)
                 coverage = _index_blocks_cell(index, "coverage-auditor")
                 # The owner flags uncovered source files and logical gaps MEDIUM.
                 body = _read(f"{tree}/agents/coverage-auditor.md")
                 self.assertIn("Flag uncovered source files as **MEDIUM**", body)
-                self.assertNotIn("untested source", coverage)
+                self.assertIn("untested source files and logical gaps are MEDIUM, non-blocking", coverage)
                 self.assertIn("maturity threshold", coverage)
                 self.assertIn("Flag missing critical-path evidence as **HIGH**", body)
                 self.assertIn("critical-path", coverage)
                 self.assertIn("negative-path", coverage)
+                for criterion in ("invalid or missing overall evidence", "undeclared profile change",
+                                  "scoped PARTIAL", "no coverage tooling"):
+                    self.assertIn(criterion, coverage)
+                self.assertIn("invalid/missing overall evidence", body)
+                self.assertIn("scoped local PARTIAL", body)
+                self.assertIn("no-tooling exemption", body)
+
+    def test_architecture_drift_uses_the_shared_gate_in_every_host(self):
+        for tree in HOST_TREES:
+            with self.subTest(tree=tree):
+                body = _read(f"{tree}/agents/architecture-drift-reviewer.md")
+                index = _read(f"{tree}/agents/INDEX.md")
+                cell = _index_blocks_cell(index, "architecture-drift-reviewer")
+                self.assertNotRegex(body + "\n" + cell, r"(?i)never blocks?\b|does not block|all output is informational")
+                self.assertIn("CRITICAL or HIGH drift blocks the affected change", body)
+                self.assertIn("reviewer-contract.md", body)
+                self.assertIn("CRITICAL or HIGH drift", cell)
+                contract = _read(f"{tree}/includes/reviewer-contract.md")
+                self.assertIn("architecture-drift-reviewer", contract)
+                self.assertIn("affected change", contract)
+                triage = _read(f"{tree}/agents/finding-triage.md")
+                self.assertIn("architectural drift", triage)
+                self.assertNotIn("The finding is a gap that is safe to address", triage)
+
+    def test_catalog_exceptions_cannot_reverse_a_blocking_rule(self):
+        for tree in HOST_TREES:
+            index = _read(f"{tree}/agents/INDEX.md")
+            for agent, detail in (("dependency-reviewer", "maintenance-only risk is MEDIUM, non-blocking"),
+                                  ("coverage-auditor", "untested source files and logical gaps are MEDIUM, non-blocking")):
+                with self.subTest(tree=tree, agent=agent):
+                    cell = _index_blocks_cell(index, agent)
+                    # Read the entire exception. An added qualification must not escape the audit.
+                    self.assertEqual(cell.count("("), 1)
+                    self.assertEqual(cell.count(")"), 1)
+                    self.assertTrue(cell.endswith("(" + detail + ")"))
+                    self.assertNotRegex(cell.removesuffix("(" + detail + ")"), r"(?i)non[- ]blocking|never block|does not block")
 
 
 if __name__ == "__main__":

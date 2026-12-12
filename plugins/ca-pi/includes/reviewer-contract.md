@@ -8,7 +8,7 @@ operative scope blocks when applicable. Required policy that is missing or
 unreadable blocks a security decision; scope blocks alone are not full policy.
 
 Canonical for every gate reviewer agent (`security-reviewer`, `auth-crypto-reviewer`,
-`dependency-reviewer`, `migration-reviewer`, `coverage-auditor`). Loaded via each agent's
+`dependency-reviewer`, `migration-reviewer`, `coverage-auditor`, `architecture-drift-reviewer`). Loaded via each agent's
 Required Reading; the agent bodies do not restate these blocks. An agent body MAY narrow the
 subject field or add fields and heading qualifiers — additions extend this contract, never
 replace it.
@@ -31,11 +31,11 @@ Agent-specific deltas declared in the agent body (examples): `security-reviewer`
 ## Severity and gate
 
 Severity is one scale with one meaning in every reviewer: any **CRITICAL** or **HIGH** finding
-blocks (gate status BLOCK); **MEDIUM** and **LOW** never do. An agent body may not declare a
-non-blocking HIGH; where a risk should not block, the body assigns a lower severity by a closed,
-named rule. The only such rule today: dependency-reviewer's maintenance-only risk (unmaintained or
-abandoned, no security finding) is **MEDIUM**; a finding that mixes maintenance with a security
-problem keeps the security severity (D-HIGH, B 2026-11-12). Resubmitting or reformatting a report
+blocks the affected change (gate status BLOCK). **MEDIUM** and **LOW** never do.
+The same rule applies to findings from a read-only checkpoint. Assign severity using the
+reviewer's criteria. A dependency's maintenance-only risk (unmaintained or abandoned, no
+security finding) is **MEDIUM**. A finding that mixes maintenance with a security
+problem keeps the security severity. Resubmitting or reformatting a report
 with unchanged findings cannot change their severity or gate disposition.
 
 ## Review output template

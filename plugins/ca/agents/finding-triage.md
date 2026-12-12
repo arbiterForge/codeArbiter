@@ -36,13 +36,12 @@ Assign every finding a severity and a disposition:
 **`BLOCKS`** — MUST be resolved before the current change lands. Assign when:
 - The finding is CRITICAL severity.
 - The finding is HIGH severity. HIGH has one meaning: it blocks (`reviewer-contract.md`,
-  "Severity and gate"). Do not re-grade a HIGH. A reviewer that wants a lower
-  gate must have assigned a lower severity under its own closed rule.
+  "Severity and gate"). Do not re-grade a HIGH. This includes architectural drift
+  found in a read-only checkpoint. Identify the affected change in the report.
 - The finding is an ESCALATE from the decision-challenger (confidence 1).
 
 **`DEFERRABLE`** — real, but does not block the current change. Assign when:
 - The finding is MEDIUM severity.
-- The finding is a gap that is safe to address in a follow-up.
 
 **`NON_BLOCKING`** — informational, no action required. Assign when:
 - The finding is LOW severity.
