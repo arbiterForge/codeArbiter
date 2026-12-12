@@ -52,7 +52,7 @@ codeArbiter is dormant until a repository opts in. Every enforcement hook calls 
 
 - **Opt-in by file, not by install.** Installing the plugin does not enforce anything. On Claude Code and Codex, enforcement begins the moment `CONTEXT.md` declares the repo enabled. Pi reads activation when a session starts, so a Pi session that started before the opt-in stays inert, and enforcement begins with the next session.
 - **Persona injection.** On an enabled repo, codeArbiter adds its safety core and the current mode's persona to the model's context. On Claude Code and Codex the prompt hook does this the first time a session prompts in each mode; returning to a mode it has already added adds nothing, and on Claude Code a compaction starts that count again. On Pi, in a session that started with Pi's affirmative project trust, the persona is part of each run's system prompt; trust granted mid-session takes effect in the next session. The hooks decide the same whichever persona mode is on.
-- **Malformed frontmatter fails loud.** A frontmatter block that opens (`---` on line 1) but never closes leaves every guard off, as if the flag were absent. On Claude Code and Codex, session start reports it as a malformed-state error rather than staying silent; Pi stays dormant without a message. A file with no frontmatter at all is simply dormant.
+- **Malformed frontmatter fails loud on Claude Code and Codex.** A frontmatter block that opens (`---` on line 1) but never closes leaves every guard off, as if the flag were absent. On Claude Code and Codex, session start reports it as a malformed-state error rather than staying silent; Pi stays dormant without a message. A file with no frontmatter at all is simply dormant.
 
 <figure class="ca-diagram">
   <img

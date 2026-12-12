@@ -499,7 +499,7 @@
     "kind": "Enforcement",
     "name": "Activation switch",
     "tagline": "Dormant everywhere until a repository opts in.",
-    "what": "Install codeArbiter globally and it stays dormant. A repository opts in through `.codearbiter/CONTEXT.md` carrying `arbiter: enabled`. Without that flag, no rules are injected, no guard acts and no governance row appears. A malformed CONTEXT.md switches every guard off; on Claude Code and Codex session start prints a breadcrumb saying so. H-18 refuses Write and Edit calls that would drop the flag, and shell commands that name CONTEXT.md in a way that would; its shell check reads a command only as written. The supported way to disable a repository is to edit CONTEXT.md outside the agent’s tools. On Pi, an enabled repository also needs Pi’s project-trust decision before the guards act.",
+    "what": "Install codeArbiter globally and it stays dormant. A repository opts in through `.codearbiter/CONTEXT.md` carrying `arbiter: enabled`. Without that flag, no rules are injected, no guard acts and no governance row appears. A malformed CONTEXT.md switches every guard off; on Claude Code and Codex session start prints a breadcrumb saying so. H-18 refuses Write and Edit calls that would drop the flag, and shell writes that name `.codearbiter/CONTEXT.md`; its shell check reads a command only as written. The supported way to disable a repository is to edit CONTEXT.md outside the agent’s tools. On Pi, an enabled repository also needs Pi’s project-trust decision before the guards act.",
     "machine": "The master key switch on the ring. Its plate reads `arbiter: enabled`.",
     "hooks": [
       "H-18"
