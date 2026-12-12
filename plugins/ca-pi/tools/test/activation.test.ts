@@ -1,4 +1,4 @@
-import { access, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { access, link, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
@@ -7,6 +7,12 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { isEnabled, readCachedUpdateVersion } from "../src/activation.ts";
 import { BridgeClient } from "../src/bridge.ts";
+import * as bridgeModule from "../src/bridge.ts";
+import * as runtimeModule from "../src/runtime-resolver.ts";
+import { createDelegationClient } from "../src/delegation-client.ts";
+import { operationId } from "../src/delegation-contract.ts";
+import { openDelegationJournal } from "../src/delegation-journal.ts";
+import { runPiChild } from "../src/runner.ts";
 import type {
   BridgePort,
   PiWorkflowRecoverySnapshot,
@@ -15,12 +21,18 @@ import type {
   CommandCatalogEntry,
   ExtensionContextPort,
   ParentPiPort,
+  ToolDefinitionPort,
 } from "../src/contracts.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import * as extensionModule from "../src/extension.ts";
 import { boundedPiEnvironment, createCodeArbiterPi, installParent, loadPersonaFrom, renderPiDoctorReportBlock, resolvePiBackgroundShell } from "../src/extension.ts";
 import { collectPiDoctorInput, diagnosePi, formatPiDoctorReport } from "../src/doctor.ts";
 import type { NativeBackgroundController } from "../src/commands.ts";
+
+// Keep dispatch's real role selection and private launch closure, without starting a Pi host.
+vi.mock("../src/runner.ts", async (original) => ({
+  ...await original<typeof import("../src/runner.ts")>(), runPiChild: vi.fn(),
+}));
 
 type Handler = (event: Record<string, unknown>, context: ExtensionContextPort) => unknown;
 
@@ -323,6 +335,7 @@ describe("Pi activation", () => {
     const ledger = "| Task | Status |\n|---|---|\n| T01 | PENDING |\n";
     const appended: Array<{ customType: string; data: unknown }> = [];
     let getMode: (() => "plan" | "execute") | undefined;
+    let dispatchLease: (() => object | undefined) | undefined;
     const bridge: BridgePort = {
       call: async (request) => request.event === "plan_file"
         ? {
@@ -343,6 +356,7 @@ describe("Pi activation", () => {
       planCommandDescriptor: { "ca-plan": "planning-write" },
       appendPlanEntry: (customType, data) => { appended.push({ customType, data }); },
       installEnforcement: (_root, _context, currentMode) => { getMode = currentMode; },
+      installDispatch: (current) => { dispatchLease = current; },
     });
     const context = host.context(cwd);
     context.mode = "tui";
@@ -352,6 +366,8 @@ describe("Pi activation", () => {
     await host.emit("session_start", {}, context);
     expect(host.registered.has("ca-plan")).toBe(true);
     expect(getMode?.()).toBe("execute");
+    const granted = dispatchLease?.();
+    expect(granted).toBeDefined();
     await host.registered.get("ca-plan")!.handler("enter sprint-alpha", context);
     expect(getMode?.()).toBe("plan");
     expect(appended).toHaveLength(1);
@@ -364,6 +380,13 @@ describe("Pi activation", () => {
     await host.registered.get("ca-plan")!.handler("status", context);
     expect(getMode?.()).toBe("plan");
     expect(appended).toHaveLength(1);
+    await host.registered.get("ca-plan")!.handler("cancel", context);
+    expect(getMode?.()).toBe("execute");
+    expect(dispatchLease?.()).toBeDefined();
+    expect(dispatchLease?.()).not.toBe(granted);
+    expect(granted).toMatchObject({ signal: { aborted: true } });
+    await host.registered.get("ca-plan")!.handler("enter sprint-alpha", context);
+    expect(getMode?.()).toBe("plan");
     await host.emit("session_shutdown", { reason: "new" }, context);
     expect(getMode?.()).toBe("execute");
   });
@@ -1045,6 +1068,268 @@ describe("Pi activation", () => {
     })(api)).toThrow("/ca-doctor");
     expect(apiAccesses).toBe(0);
   });
+});
+
+describe("production Pi dispatch authority", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.mocked(runPiChild).mockReset();
+  });
+
+  async function startParent() {
+    const root = await realpath(await project(""));
+    const cwd = resolve(root, "worktree");
+    const marker = resolve(cwd, ".codearbiter", "CONTEXT.md");
+    const enabled = "---\narbiter: enabled\n---\n";
+    await mkdir(resolve(cwd, ".codearbiter"), { recursive: true });
+    await mkdir(resolve(cwd, ".git"));
+    await writeFile(marker, enabled);
+    const shell = { path: resolve(root, "shell"), prefix: "initial" };
+    await writeFile(shell.path, "shell identity fixture");
+    const plugin = resolve(import.meta.dirname, "../..");
+    const source = await realpath(resolve(import.meta.dirname, "../src/extension.ts"));
+    const descriptor = JSON.parse(await readFile(resolve(plugin, "../../core/hosts.json"), "utf8"))
+      .hosts.find((item: { name: string }) => item.name === "pi");
+    vi.stubGlobal("__CODEARBITER_PI_TOOL_CLASSES__", descriptor.tool_classes);
+    vi.stubGlobal("__CODEARBITER_PI_PERMISSION_POLICY_SURFACES__", descriptor.permission_policy.surfaces);
+    const catalog = extensionModule.commandCatalogEntries(JSON.parse(await readFile(resolve(plugin, "generated/command-catalog.json"), "utf8")));
+    const tools = new Map<string, ToolDefinitionPort>();
+    const host = Object.assign(new FakePi(plugin, catalog), {
+      appendEntry: vi.fn(),
+      registerTool: (tool: ToolDefinitionPort) => tools.set(tool.name, tool),
+      getActiveTools: () => [...tools.keys()],
+      getAllTools: () => [...tools.keys()].map((name) => ({ name, sourceInfo: { path: source } })),
+    });
+    const write = vi.fn(async (_call: string, params: Record<string, unknown>) => {
+      await writeFile(params.path as string, params.content as string);
+      return { content: [{ type: "text", text: "written" }] };
+    });
+    const identity = { version: "1.5.0", cliEntry: resolve(root, "cli.js"), moduleEntry: resolve(root, "index.js"),
+      packageRoot: root, manifestPath: resolve(root, "package.json") };
+    vi.spyOn(runtimeModule, "resolvePiRuntimeIdentity").mockResolvedValue(identity);
+    vi.spyOn(runtimeModule, "loadPiRuntime").mockResolvedValue({
+      ...identity, ModelRegistry: class {}, getAgentDir: () => root,
+      SettingsManager: { create: () => ({
+        getShellPath: () => shell.path, getShellCommandPrefix: () => shell.prefix, getImageAutoResize: () => false,
+      }) },
+      createWriteToolDefinition: () => ({ name: "write", execute: write }),
+      createEditToolDefinition: () => ({ name: "edit", execute: vi.fn() }),
+      createReadToolDefinition: () => ({ name: "read", execute: vi.fn() }),
+      createBashToolDefinition: () => ({ name: "bash", execute: vi.fn() }),
+    });
+    vi.spyOn(bridgeModule, "resolvePythonCommand").mockReturnValue({ executable: process.execPath, prefixArgs: [] });
+    vi.spyOn(bridgeModule, "resolveGitExecutable").mockReturnValue(process.execPath);
+    const ledger = "| Task | Status |\n|---|---|\n| T01 | PENDING |\n";
+    const bridge = vi.spyOn(BridgeClient.prototype, "call").mockImplementation(async (request) =>
+      request.event === "plan_file" ? { version: 1, outcome: "notice", resultPatch: { planFile: {
+        status: "unchanged", exists: true, hash: createHash("sha256").update(ledger).digest("hex"),
+        contentBase64: Buffer.from(ledger).toString("base64"),
+      } } } : { version: 1, outcome: "allow" });
+    await extensionModule.default(host as unknown as ExtensionAPI);
+    const session: ExtensionContextPort = {
+      ...host.context(cwd), mode: "tui", hasUI: true, model: { provider: "fixture", id: "fixture" },
+      sessionManager: { getSessionId: () => "parent", getEntries: () => [] },
+    };
+    await host.emit("session_start", {}, session);
+    const confirm = vi.fn(async () => true);
+    const context = { ...session, ui: { ...session.ui, confirm } };
+    async function dispatch<T>(exercise: (client: ReturnType<typeof createDelegationClient>) => Promise<T>, runId = "a".repeat(32)) {
+      // Dispatch normally converts child failures to a bounded result. Retain the underlying
+      // promise so an unexpected authority or transport failure cannot pass a refusal test.
+      let result: Promise<T> | undefined;
+      vi.mocked(runPiChild).mockImplementationOnce(async (launch, signal) => {
+        result = (async () => {
+          const channel = await launch.openDelegation!(runId, signal);
+          try {
+            expect(channel.activate()).toBe(true);
+            return await exercise(createDelegationClient(channel));
+          } finally { await channel.close(); }
+        })();
+        await result;
+        return { terminal: "completed", output: JSON.stringify({ state: "accepted", summary: "fixture" }) };
+      });
+      await tools.get("codearbiter_dispatch")!.execute("host-call", {
+        mode: "single", roles: ["backend-author"], task: "Write a fixture.",
+      }, undefined, undefined, context);
+      if (!result) throw new Error("The registered dispatch never reached the runner.");
+      return await result;
+    }
+    return { root, cwd, marker, enabled, host, shell, session, context, confirm, bridge, write, dispatch };
+  }
+
+  const params = { path: "result.txt", content: "approved fixture" };
+
+  test("the registered author uses the host call, approval, and durable parent executor exactly once", async () => {
+    const parent = await startParent();
+    try {
+      const reply = await parent.dispatch((client) => client.execute("write", params));
+      expect(reply).toMatchObject({ admission: "admitted", execution: "completed", observation: "exact" });
+      const caller = createHash("sha256").update("host-call").digest("hex");
+      const permission = createHash("sha256").update(`host-call:${reply.requestId}`).digest("hex");
+      expect(parent.bridge).toHaveBeenCalledWith(expect.objectContaining({
+        event: "tool_call", tool: "write", input: params, correlation: permission,
+      }), expect.any(AbortSignal));
+      expect(parent.confirm).toHaveBeenCalledOnce();
+      expect(parent.write).toHaveBeenCalledOnce();
+      expect(parent.write.mock.calls[0]![0]).toBe(`${caller}:${reply.requestId}`);
+      expect(await readFile(resolve(parent.cwd, params.path), "utf8")).toBe(params.content);
+      const journal = (await openDelegationJournal(parent.cwd))!;
+      expect(await journal.read(operationId("a".repeat(32), reply.requestId))).toMatchObject({
+        claim: { callerCorrelation: caller, permissionCorrelation: permission, role: "backend-author" },
+        observed: { execution: "completed" },
+      });
+    } finally { await parent.host.emit("session_shutdown", {}, parent.session); }
+  });
+
+  test.each(["headless", "plan"] as const)("refuses a %s parent before opening an author grant", async (kind) => {
+    const parent = await startParent();
+    try {
+      if (kind === "headless") parent.context.mode = "rpc";
+      else await parent.host.registered.get("ca-plan")!.handler("enter fixture", parent.session);
+      await expect(parent.dispatch((client) => client.execute("write", params))).rejects.toThrow(
+        kind === "headless" ? "no-parent-ui" : "Parent delegation authority is unavailable",
+      );
+      expect(parent.confirm).not.toHaveBeenCalled();
+      expect(parent.write).not.toHaveBeenCalled();
+    } finally { await parent.host.emit("session_shutdown", {}, parent.session); }
+  });
+
+  test("the registered author cannot use an outside path, link or repository metadata to widen a file grant", async () => {
+    const parent = await startParent();
+    try {
+      const outside = resolve(parent.root, "outside.txt");
+      await writeFile(outside, "untouched");
+      await link(outside, resolve(parent.cwd, "alias.txt"));
+      await symlink(parent.root, resolve(parent.cwd, "redirect"), process.platform === "win32" ? "junction" : "dir");
+      await parent.dispatch(async (client) => {
+        for (const path of ["../outside.txt", outside, "redirect/outside.txt", "alias.txt", ".git/config"]) {
+          const refused = await client.execute("write", { ...params, path });
+          expect(refused, path).toMatchObject({ admission: "denied", execution: "not-started", reason: "target-invalid" });
+        }
+        expect(parent.confirm).not.toHaveBeenCalled();
+        expect(parent.write).not.toHaveBeenCalled();
+        const accepted = await client.execute("write", params);
+        expect(accepted.execution).toBe("completed");
+      });
+      expect(await readFile(outside, "utf8")).toBe("untouched");
+      expect(await readFile(resolve(parent.cwd, params.path), "utf8")).toBe(params.content);
+      expect(parent.confirm).toHaveBeenCalledOnce();
+      expect(parent.write).toHaveBeenCalledOnce();
+    } finally { await parent.host.emit("session_shutdown", {}, parent.session); }
+  });
+
+  test("a declined operation leaves current authority available for a separately approved request", async () => {
+    const parent = await startParent();
+    parent.confirm.mockResolvedValueOnce(false);
+    try {
+      await parent.dispatch(async (client) => {
+        const declined = await client.execute("write", params);
+        expect(declined).toMatchObject({ admission: "denied", execution: "not-started" });
+        expect(parent.write).not.toHaveBeenCalled();
+        const approved = await client.execute("write", params);
+        expect(approved.requestId).not.toBe(declined.requestId);
+        expect(approved.execution).toBe("completed");
+      });
+      expect(parent.confirm).toHaveBeenCalledTimes(2);
+      expect(parent.write).toHaveBeenCalledOnce();
+    } finally { await parent.host.emit("session_shutdown", {}, parent.session); }
+  });
+
+  test.each(["tool trust", "session trust", "plan round trip", "session switch", "dispatch registry",
+    "host mode", "host cwd", "activation", "worktree identity", "shell prefix", "shell prefix at decline",
+    "missing shell", "shell executable"] as const)(
+    "retires the grant on %s change during approval, even after restoration", async (change) => {
+      const parent = await startParent();
+      const { host, cwd, session, context, shell, root } = parent;
+      let restore: () => void | Promise<void> = () => {};
+      let changed = false;
+      parent.confirm.mockImplementationOnce(async () => {
+        switch (change) {
+          case "tool trust":
+          case "session trust": {
+            const owner = change === "tool trust" ? context : session;
+            owner.isProjectTrusted = () => false;
+            restore = () => { owner.isProjectTrusted = () => true; };
+            break;
+          }
+          case "plan round trip": {
+            const plan = host.registered.get("ca-plan")!;
+            await plan.handler("enter fixture", session);
+            await plan.handler("cancel", session);
+            break;
+          }
+          case "session switch":
+            await host.emit("session_shutdown", { reason: "new" }, session);
+            await host.emit("session_start", {}, session);
+            break;
+          case "dispatch registry": {
+            const active = host.getActiveTools();
+            const registry = vi.spyOn(host, "getActiveTools").mockReturnValue(active.filter((name) => name !== "codearbiter_dispatch"));
+            restore = () => { registry.mockRestore(); };
+            break;
+          }
+          case "host mode":
+            context.mode = "rpc";
+            restore = () => { context.mode = "tui"; };
+            break;
+          case "host cwd":
+            context.cwd = root;
+            restore = () => { context.cwd = cwd; };
+            break;
+          case "activation":
+            await writeFile(parent.marker, "---\narbiter: disabled\n---\n");
+            restore = () => writeFile(parent.marker, parent.enabled);
+            break;
+          case "worktree identity": {
+            const saved = resolve(root, "saved-worktree");
+            await rename(cwd, saved);
+            await mkdir(resolve(cwd, ".codearbiter"), { recursive: true });
+            await writeFile(parent.marker, parent.enabled);
+            restore = async () => {
+              await rename(cwd, resolve(root, "replacement"));
+              await rename(saved, cwd);
+            };
+            break;
+          }
+          case "shell prefix":
+          case "shell prefix at decline":
+            shell.prefix = "changed";
+            restore = () => { shell.prefix = "initial"; };
+            break;
+          case "missing shell":
+            shell.path = resolve(root, "missing");
+            restore = () => { shell.path = resolve(root, "shell"); };
+            break;
+          case "shell executable":
+            await rename(shell.path, resolve(root, "original"));
+            await writeFile(shell.path, "replacement executable at the same configured path");
+            restore = () => rename(resolve(root, "original"), shell.path);
+            break;
+        }
+        changed = true;
+        return change !== "shell prefix at decline";
+      });
+      try {
+        const first = await parent.dispatch(async (client) => {
+          const response = await client.execute("write", params);
+          expect(changed).toBe(true);
+          await restore();
+          expect(await client.execute("write", params)).toMatchObject({ admission: "revoked", execution: "not-started" });
+          return response;
+        });
+        expect(first.execution).toBe("not-started");
+        expect(parent.confirm).toHaveBeenCalledOnce();
+        expect(parent.write).not.toHaveBeenCalled();
+        await expect(access(resolve(cwd, params.path))).rejects.toMatchObject({ code: "ENOENT" });
+        if (change === "session switch" || change === "plan round trip" || change === "host mode" || change === "host cwd") {
+          const fresh = await parent.dispatch((client) => client.execute("write", params), "b".repeat(32));
+          expect(fresh.execution).toBe("completed");
+          expect(parent.confirm).toHaveBeenCalledTimes(2);
+          expect(parent.write).toHaveBeenCalledOnce();
+        }
+      } finally { await host.emit("session_shutdown", {}, session); }
+    });
 });
 
 describe("persona composition", () => {

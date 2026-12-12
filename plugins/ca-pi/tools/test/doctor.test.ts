@@ -133,7 +133,9 @@ test("production doctor separates parent UI, retained recovery and optional lega
   }));
   const journal = (await openDelegationJournal(projects.pending!))!;
   const pendingId = operationId("a".repeat(32), "doctor-pending");
+  writeFileSync(resolve(projects.pending!, "unchanged.txt"), "local recovery contents");
   expect((await journal.claim({ v: 1, phase: "claimed", operationId: pendingId, runId: "a".repeat(32),
+    requestId: "doctor-pending",
     callerCorrelation: "b".repeat(64), role: "backend-author", tool: "write", digest: "c".repeat(64),
     profile: DELEGATION_PROFILE, recordedAt: "2026-11-13T00:00:00Z", target: "unchanged.txt", targetHash: "absent" })).state).toBe("claimed");
   const script = `
@@ -185,7 +187,13 @@ test("production doctor separates parent UI, retained recovery and optional lega
     expect(report).toContain(`${state === "clear" ? "HEALTHY" : "DEGRADED"}  delegation-recovery:`);
     expect(report).toContain(state === "clear" ? "no unresolved retained operations observed"
       : state === "pending" ? "1 unresolved operation(s)" : "observation unavailable; unknown outcomes remain unknown");
-    if (state === "pending") expect(report).toContain(pendingId);
+    if (state === "pending") {
+      expect(report).toContain(pendingId);
+      expect(report).toContain("unchanged.txt");
+      expect(report).toContain("outcome unknown");
+      expect(report).toContain("Release file hold");
+      expect(report).not.toContain("local recovery contents");
+    }
     expect(report).toContain("private-artifact-approval: unavailable on Pi 1.5.0");
     expect(report).toContain("legacy private entry is runtime-gated to 1.0.2");
     expect(report).toContain("does not qualify host-observed approval or grant delegation authority");

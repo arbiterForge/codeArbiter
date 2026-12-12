@@ -232,6 +232,7 @@ _MAJOR_DELEGATION_NON_POLICY_ARTIFACTS = frozenset({
     "tools/src/delegation-contract.ts",
     "tools/src/delegation-journal.ts",
     "tools/src/delegation-session.ts",
+    "tools/src/delegation-target.ts",
     "tools/src/parent-delegation.ts",
     "tools/test/delegated-executor.test.ts",
     "tools/test/delegation-contract.test.ts",

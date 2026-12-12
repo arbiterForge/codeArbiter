@@ -278,6 +278,18 @@ export interface ProcessTreeSpawnInput {
   readonly cwd: string;
   readonly env: NodeJS.ProcessEnv;
   readonly stdio: readonly ["pipe", "pipe", "pipe", "pipe"];
+  /** Parent-only callbacks. Refresh after Windows setup, then check synchronously
+   * in the same turn as the irreversible START write or direct spawn. */
+  readonly startAuthority?: { revalidate(): Promise<boolean>; current(): boolean };
+}
+/** START may have reached the supervisor. Closing its Job is mandatory but
+ * cannot prove that the command never ran or verify an unobserved process. */
+export class UncertainProcessTreeLaunch extends Error {
+  readonly processId: number | null;
+  constructor(message: string, processId: number | null) {
+    super(message);
+    this.processId = processId;
+  }
 }
 export type ManagedChildProcess = ChildProcessWithoutNullStreams;
 export interface ManagedProcessTree {
@@ -313,6 +325,7 @@ type TaskkillOutcome = Readonly<{ state: "completed"; code: number | null }> | R
 interface WindowsJobGuard {
   readonly ready: Promise<boolean>;
   readonly exitCode: Promise<number | undefined>;
+  active(): boolean;
   arm(pid: number): Promise<boolean>;
   close(timeoutMs: number): Promise<boolean>;
   /** Which admission phase stalled, once `ready` has resolved false because of one. */
@@ -679,6 +692,8 @@ function startWindowsJobGuard(pid: number, timing: NormalizedTiming): WindowsJob
   return Object.freeze({
     ready,
     exitCode,
+    active: () => !closed && !intentional && !protocolFailed && !outputEnded
+      && helper.exitCode === null && helper.signalCode === null,
     stall(): string | undefined { return stallDiagnostic; },
     async arm(rootPid: number): Promise<boolean> {
       if (armed || !positivePid(rootPid) || !await ready || closed || protocolFailed) return false;
@@ -800,7 +815,15 @@ class WindowsContainedProcess extends EventEmitter {
     this.stdio = [supervisor.stdin, supervisor.stdout, supervisor.stderr, supervisor.stdio[3]];
     windowsMetadata.set(this, { guard, ready: Promise.resolve(true), rootPid });
     supervisor.once("error", (error) => this.emit("error", error));
+    let exitForwarded = false;
     let closeForwarded = false;
+    const forwardExit = (code: number | null, signal: NodeJS.Signals | null) => {
+      if (exitForwarded) return;
+      exitForwarded = true;
+      this.exitCode = code;
+      this.signalCode = signal;
+      this.emit("exit", code, signal);
+    };
     const waitReadableDrain = (stream: NodeJS.ReadableStream): Promise<void> => {
       if ((stream as { readableEnded?: boolean }).readableEnded === true) return Promise.resolve();
       return new Promise((resolveDrain) => {
@@ -829,6 +852,7 @@ class WindowsContainedProcess extends EventEmitter {
     const handleSupervisorClose = (code: number | null, signal: NodeJS.Signals | null, drainBeforeJob = false) => {
       if (closeForwarded) return;
       closeForwarded = true;
+      forwardExit(code, signal);
       for (const index of [3, 4, 5, 6]) closeSupervisorPipe(index);
       const finalize = async () => {
         if (drainBeforeJob) await drainFacadeOutput();
@@ -843,14 +867,19 @@ class WindowsContainedProcess extends EventEmitter {
           this.emit("close", code, signal);
         });
     };
-    void guard.exitCode.then((code) => {
-      if (code !== undefined) handleSupervisorClose(code, null, true);
-    });
     const handleSupervisorExit = (code: number | null, signal: NodeJS.Signals | null) => {
+      if (closeForwarded) return;
+      // Losing the proxy retires authority immediately. Only the final close
+      // waits for a racing native exit code and the buffered output.
+      forwardExit(null, signal);
       setTimeout(() => {
         if (!closeForwarded) handleSupervisorClose(code === null || code === 0 ? 72 : code, signal);
       }, WINDOWS_NATIVE_EXIT_PRIORITY_MS);
     };
+    void guard.exitCode.then((code) => {
+      if (code !== undefined) handleSupervisorClose(code, null, true);
+      else handleSupervisorExit(null, null);
+    });
     supervisor.once("exit", handleSupervisorExit);
     if (supervisor.exitCode !== null || supervisor.signalCode !== null) {
       queueMicrotask(() => handleSupervisorExit(supervisor.exitCode, supervisor.signalCode));
@@ -866,6 +895,7 @@ export async function spawnProcessTree(command: string, args: readonly string[],
     throw new Error("process-tree launch identities are invalid");
   }
   if (process.platform !== "win32") {
+    if (options.startAuthority && !options.startAuthority.current()) throw new Error("Process launch authority retired");
     return spawn(canonicalCommand, [...args], { ...processTreeSpawnOptions(process.platform), cwd: canonicalCwd, env: options.env, stdio: [...options.stdio] }) as ChildProcessWithoutNullStreams;
   }
   const timing = normalizedTiming({ verifyMs: WINDOWS_JOB_READY_IDLE_MS });
@@ -893,23 +923,40 @@ export async function spawnProcessTree(command: string, args: readonly string[],
   const leashPipe = supervisorStdio[7] as NodeJS.WritableStream | null;
   if (leashPipe === null) { await guard.close(timing.verifyMs); throw new Error("Windows parent-death leash unavailable: pipe-unavailable"); }
   leashPipe.on?.("error", () => undefined);
-  const launchWritten = await writeBoundedControl(launchPipe, launchRecord, timing.verifyMs);
-  const controlWritten = launchWritten && await writeBoundedControl(controlPipe, plan.control, timing.verifyMs);
-  const status = controlWritten ? await readStarted(statusPipe, timing.verifyMs) : undefined;
-  const actualPid = status?.outcome === "started" ? status.pid : undefined;
-  if (!positivePid(actualPid) || actualPid === rootPid) {
+  let mayHaveStarted = false;
+  let observedPid: number | null = null;
+  let diagnostic = "Windows contained Pi launch was refused";
+  try {
+    if (!await writeBoundedControl(launchPipe, launchRecord, timing.verifyMs) || !controlPipe || !statusPipe) {
+      throw new Error(diagnostic + ": pipe-unavailable");
+    }
+    const authority = options.startAuthority;
+    if (authority && (!await authority.revalidate() || !authority.current())) throw new Error("Process launch authority retired");
+    if (!guard.active() || supervisor.exitCode !== null || supervisor.signalCode !== null) {
+      throw new Error(diagnostic + ": ready-timeout");
+    }
+    // START releases argv, even if the write callback or STARTED response is
+    // lost. Only the supervisor's pre-spawn validation failures prove refusal.
+    mayHaveStarted = true;
+    const controlWritten = await writeBoundedControl(controlPipe, plan.control, timing.verifyMs);
+    const status = controlWritten ? await readStarted(statusPipe, timing.verifyMs) : undefined;
+    const actualPid = status?.outcome === "started" ? status.pid : undefined;
+    if (!positivePid(actualPid) || actualPid === rootPid) {
+      if (status?.reason !== undefined) diagnostic += ": " + status.reason;
+      if (status?.reason === "proto-overflow" || status?.reason === "launch-malformed") mayHaveStarted = false;
+      throw new Error(diagnostic);
+    }
+    observedPid = actualPid;
+    diagnostic = "Windows contained Pi exit watch was refused: ready-timeout";
+    if (!await guard.arm(actualPid) || !guard.active()) throw new Error(diagnostic);
+    return new WindowsContainedProcess(supervisor, actualPid, guard, rootPid) as unknown as ManagedChildProcess;
+  } catch (error) {
     try { leashPipe.end(); } catch {}
-    await guard.close(timing.verifyMs);
+    await guard.close(timing.verifyMs).catch(() => false);
     try { supervisor.kill("SIGKILL"); } catch {}
-    throw new Error(`Windows contained Pi launch was refused${status?.reason === undefined ? "" : `: ${status.reason}`}`);
+    if (mayHaveStarted) throw new UncertainProcessTreeLaunch(diagnostic, observedPid);
+    throw error;
   }
-  if (!await guard.arm(actualPid)) {
-    try { leashPipe.end(); } catch {}
-    await guard.close(timing.verifyMs);
-    try { supervisor.kill("SIGKILL"); } catch {}
-    throw new Error("Windows contained Pi exit watch was refused: ready-timeout");
-  }
-  return new WindowsContainedProcess(supervisor, actualPid, guard, rootPid) as unknown as ManagedChildProcess;
 }
 
 /** The smallest reusable ownership handle: the spawned child and its mandatory tree cleanup. */

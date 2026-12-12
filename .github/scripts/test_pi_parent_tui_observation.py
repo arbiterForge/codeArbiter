@@ -12,11 +12,54 @@ NONCE = "0123456789abcdef"
 
 def dialog(operation, cwd="/private/project"):
     text = owner.compact(operation["params"])
-    return ("\x1b[32mAllow governed operation?\x1b[0m\r\nDelegated " + operation["tool"] + " in " + cwd
-            + "\r\n" + text + "\r\nSHA-256: " + owner.sha(text.encode())
+    params = operation["params"]
+    if operation["tool"] == "bash":
+        summary = "Command summary: " + params["command"].replace("\\", "\\\\") + "\r\nShell: /bin/bash"
+    elif operation["tool"] == "write":
+        summary = "Target: " + params["path"] + "\r\nWrite %d bytes. This may replace an existing file." % len(params["content"].encode())
+    else:
+        summary = "Target: " + params["path"] + "\r\nApply 1 edit(s) to the file."
+    return ("\x1b[32mAllow governed operation?\x1b[0m\r\nDelegated " + operation["tool"] + " in " + cwd.replace("\\", "\\\\")
+            + "\r\n" + summary + "\r\nSHA-256: " + owner.sha(text.encode())
             + "\r\nThe parent executes this exact request on the trusted host.\r\n→ Yes\r\nNo\r\n").encode()
 
 class PromptProtocolTests(unittest.TestCase):
+    def test_declines_raw_file_data_and_mismatched_summary_even_with_exact_digest(self):
+        for index, operation in enumerate(owner.PromptGate(NONCE).ops):
+            good = dialog(operation)
+            exact = owner.compact(operation["params"]).encode()
+            digest = owner.sha(exact).encode()
+            bad = [good.replace(digest, b"0" * 64), good.replace(b"SHA-256:", exact + b"\r\nSHA-256:"),
+                   good.replace(b"SHA-256:", b"SHA-256: " + b"0" * 64 + b"\r\nSHA-256:")]
+            bad += [good.replace(b"/private/project", b"/private/project-sibling"),
+                    good.replace(digest, digest + b"malformed")]
+            if operation["tool"] != "bash":
+                payloads = ([operation["params"]["content"]] if operation["tool"] == "write" else
+                            [operation["params"]["edits"][0][key] for key in ("oldText", "newText")])
+                bad += [good.replace(b"SHA-256:", (value + "\r\nSHA-256:").encode()) for value in payloads]
+                bad += [good.replace(b"Target:", b"Another:"), good.replace(b".txt", b".txt-sibling"),
+                        good.replace(b"Target:", b"Target: other.txt\r\nTarget:")]
+            else:
+                bad += [good.replace(b"printf", b"echo"), good.replace(b".txt\r\nShell", b".txt && true\r\nShell")]
+            for invalid in bad:
+                gate = owner.PromptGate(NONCE)
+                for earlier in gate.ops[:index]:
+                    gate.feed(dialog(earlier))
+                    self.assertEqual(gate.consent("/private/project"), b"\r")
+                gate.feed(invalid)
+                self.assertIsNone(gate.consent("/private/project"))
+                self.assertEqual(len(gate.events), index)
+
+    def test_command_separator_and_literal_backslash_have_different_visible_meanings(self):
+        operation = owner.operations(NONCE)[2]
+        digest = owner.sha(owner.compact(operation["params"]).encode())
+        for cwd in ("/private/project", r"C:\example\project"):
+            rendered = dialog(operation, cwd).decode()
+            self.assertIn(r"\\n", rendered)
+            self.assertTrue(owner.matches_prompt(rendered, operation, cwd, digest))
+            for changed in (rendered.replace(r"\\n", r"\n"), rendered.replace(r"\\n", " ")):
+                self.assertFalse(owner.matches_prompt(changed, operation, cwd, digest))
+
     def test_new_exact_rendered_prompt_is_required_before_each_consent(self):
         gate = owner.PromptGate(NONCE)
         for operation in owner.operations(NONCE):
@@ -89,7 +132,7 @@ class PromptProtocolTests(unittest.TestCase):
         self.assertEqual(gate.consent("/private/project"), b"\r")
         gate.feed(first)
         self.assertIsNone(gate.consent("/private/project"))
-        second = dialog(gate.ops[1]); gate.feed(second.replace(b"newText", b"oldText"))
+        second = dialog(gate.ops[1]); gate.feed(second.replace(b"Apply 1 edit", b"Apply 2 edit"))
         self.assertIsNone(gate.consent("/private/project"))
         gate.feed(second); self.assertEqual(gate.consent("/private/project"), b"\r")
 

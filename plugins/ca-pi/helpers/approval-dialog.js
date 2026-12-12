@@ -325,20 +325,6 @@ function resolveGitExecutable(projectCwd, platform = process.platform, pathValue
   }
   return executable;
 }
-function windowsTaskkillExecutable() {
-  if (process.platform !== "win32") return void 0;
-  const systemRoot = process.env.SystemRoot ?? process.env.WINDIR;
-  if (systemRoot === void 0 || !win322.isAbsolute(systemRoot)) return void 0;
-  const candidate = canonicalExecutable(win322.join(systemRoot, "System32", "taskkill.exe"), "win32");
-  if (candidate === void 0) return void 0;
-  let canonicalRoot;
-  try {
-    canonicalRoot = realpathSync(systemRoot);
-  } catch {
-    return void 0;
-  }
-  return lexicallyInside(candidate, canonicalRoot, "win32") ? candidate : void 0;
-}
 function validResponse(value) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const record2 = value;
@@ -349,16 +335,51 @@ function validResponse(value) {
   }
   return true;
 }
-var WINDOWS_TASKKILL_TIMEOUT_MS = 1e3;
+var WINDOWS_BRIDGE_JOB = `
+import ctypes as c
+from ctypes import wintypes as w
+import runpy, sys
+
+class BasicLimits(c.Structure):
+    _fields_ = [
+        ("PerProcessUserTimeLimit", c.c_longlong), ("PerJobUserTimeLimit", c.c_longlong),
+        ("LimitFlags", w.DWORD), ("MinimumWorkingSetSize", c.c_size_t),
+        ("MaximumWorkingSetSize", c.c_size_t), ("ActiveProcessLimit", w.DWORD),
+        ("Affinity", c.c_size_t), ("PriorityClass", w.DWORD), ("SchedulingClass", w.DWORD),
+    ]
+
+class ExtendedLimits(c.Structure):
+    _fields_ = [
+        ("BasicLimitInformation", BasicLimits), ("IoInfo", c.c_ulonglong * 6),
+        ("ProcessMemoryLimit", c.c_size_t), ("JobMemoryLimit", c.c_size_t),
+        ("PeakProcessMemoryUsed", c.c_size_t), ("PeakJobMemoryUsed", c.c_size_t),
+    ]
+
+kernel = c.WinDLL("kernel32", use_last_error=True)
+kernel.CreateJobObjectW.argtypes = [c.c_void_p, w.LPCWSTR]
+kernel.CreateJobObjectW.restype = w.HANDLE
+kernel.SetInformationJobObject.argtypes = [w.HANDLE, c.c_int, c.c_void_p, w.DWORD]
+kernel.SetInformationJobObject.restype = w.BOOL
+kernel.GetCurrentProcess.restype = w.HANDLE
+kernel.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
+kernel.AssignProcessToJobObject.restype = w.BOOL
+
+job = kernel.CreateJobObjectW(None, None)
+limits = ExtendedLimits()
+limits.BasicLimitInformation.LimitFlags = 0x00002000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+if not job or not kernel.SetInformationJobObject(job, 9, c.byref(limits), c.sizeof(limits)):
+    raise SystemExit(1)
+if not kernel.AssignProcessToJobObject(job, kernel.GetCurrentProcess()):
+    raise SystemExit(1)
+# The kernel closes the sole Job handle on interpreter exit, including abrupt termination.
+del sys.argv[0]
+runpy.run_path(sys.argv[0], run_name="__main__")
+`;
 var KILL_SETTLE_DEADLINE_MS = 2e3;
-function killTree(child, taskkillExecutable) {
+function killTree(child) {
   if (child.pid === void 0) return;
   if (process.platform === "win32") {
-    if (taskkillExecutable === void 0) {
-      child.kill("SIGKILL");
-      return;
-    }
-    void killWindowsTree(child, taskkillExecutable);
+    child.kill("SIGKILL");
     return;
   }
   try {
@@ -366,48 +387,6 @@ function killTree(child, taskkillExecutable) {
   } catch {
     child.kill("SIGKILL");
   }
-}
-function killWindowsTree(child, taskkillExecutable) {
-  return new Promise((resolveKill) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      resolveKill();
-    };
-    let helper;
-    try {
-      helper = spawn(taskkillExecutable, ["/pid", String(child.pid), "/t", "/f"], {
-        env: minimalEnvironment(),
-        shell: false,
-        stdio: "ignore",
-        windowsHide: true
-      });
-    } catch {
-      child.kill("SIGKILL");
-      finish();
-      return;
-    }
-    const timer = setTimeout(() => {
-      try {
-        helper.kill("SIGKILL");
-      } catch {
-      }
-      child.kill("SIGKILL");
-      finish();
-    }, WINDOWS_TASKKILL_TIMEOUT_MS);
-    timer.unref?.();
-    helper.once("error", () => {
-      clearTimeout(timer);
-      child.kill("SIGKILL");
-      finish();
-    });
-    helper.once("close", (code) => {
-      clearTimeout(timer);
-      if (code !== 0) child.kill("SIGKILL");
-      finish();
-    });
-  });
 }
 var BRIDGE_CORRELATION_RE = /^[a-f0-9]{64}$/u;
 function normalizedRequest(request) {
@@ -458,9 +437,7 @@ var BridgeClient = class {
       throw new Error("bridge executable identity is invalid");
     }
     if (!lexicallyInside(script, root)) throw new Error("bridge script is outside the installed package");
-    const taskkill = windowsTaskkillExecutable();
-    if (process.platform === "win32" && taskkill === void 0) throw new Error("taskkill is unavailable");
-    return { git, python, root, script, ...taskkill === void 0 ? {} : { taskkill } };
+    return { git, python, root, script };
   }
   failure(request, detail) {
     const category = this.options.toolClasses[request.tool ?? ""] ?? "OTHER";
@@ -526,7 +503,8 @@ var BridgeClient = class {
     return await new Promise((resolveResponse) => {
       let child;
       try {
-        child = spawnImpl(paths.python, [...this.options.pythonPrefixArgs ?? [], "-B", paths.script], {
+        const bootstrap = process.platform === "win32" ? ["-I", "-S", "-X", "utf8", "-c", WINDOWS_BRIDGE_JOB] : [];
+        child = spawnImpl(paths.python, [...this.options.pythonPrefixArgs ?? [], "-B", ...bootstrap, paths.script], {
           cwd: paths.root,
           detached: process.platform !== "win32",
           env: minimalEnvironment({ git: paths.git, python: paths.python }, userHome),
@@ -561,7 +539,7 @@ var BridgeClient = class {
       const failAndKill = (value) => {
         if (reason !== void 0) return;
         reason = value;
-        killTree(child, paths.taskkill);
+        killTree(child);
         settleDeadline = setTimeout(() => finishFailure(value), KILL_SETTLE_DEADLINE_MS);
         settleDeadline.unref?.();
       };

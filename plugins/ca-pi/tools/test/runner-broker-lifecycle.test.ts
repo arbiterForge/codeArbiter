@@ -10,6 +10,7 @@
  *
  * The broker module is wrapped, never replaced: `startInferenceBroker` delegates to the real
  * implementation and only records the endpoint it produced. */
+import { randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { connect } from "node:net";
@@ -17,6 +18,8 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { CHILD_ATTESTATION_TITLE, CHILD_ATTESTATION_TIMEOUT_MS, childAttestationDigest } from "../src/attestation.ts";
+import type { ProcessTreeSpawnInput } from "../src/process-tree.ts";
 
 const lifecycleMocks = vi.hoisted(() => {
   const spawn = vi.fn();
@@ -166,6 +169,58 @@ afterEach(async () => {
 });
 
 describe("#455 broker listener lifetime", () => {
+  test.runIf(process.platform === "win32")("the Windows Job exit revokes an activated delegation before stdout drains", async () => {
+    const { runPiChild } = await import("../src/runner.ts");
+    const actual = await vi.importActual<typeof import("../src/process-tree.ts")>("../src/process-tree.ts");
+    lifecycleMocks.spawnProcessTree.mockImplementationOnce(async (command, args, options) =>
+      actual.spawnProcessTree(command, args, options as unknown as ProcessTreeSpawnInput));
+    const request = await materializedRequest();
+    const supervisor = new FakeChild();
+    const launch = new PassThrough(), control = new PassThrough(), status = new PassThrough(), leash = new PassThrough();
+    Object.assign(supervisor, { stdio: [...supervisor.stdio, launch, control, status, leash] });
+    const helper = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), exitCode: null, signalCode: null, kill: vi.fn(),
+    });
+    lifecycleMocks.spawn.mockReturnValueOnce(supervisor).mockReturnValueOnce(helper);
+    helper.stdin.on("data", (chunk: Buffer) => {
+      helper.stdout.write(chunk.toString() === "1234\n" ? "WATCHING\n" : "STARTING\nCOMPILED\nPID_ACCEPTED\nATTACHED\n");
+    });
+    helper.stdin.on("finish", () => helper.emit("close"));
+    control.once("data", () => status.end("STARTED 1234\n"));
+    launch.resume();
+    const channel = { endpoint: "http://127.0.0.1:41234/v1/operation", token: randomBytes(32).toString("hex"),
+      activate: vi.fn(() => true), revoke: vi.fn(), close: vi.fn(async () => undefined) };
+    const controller = new AbortController();
+    const pending = runPiChild({ ...request, openDelegation: async () => channel } as never, controller.signal);
+    try {
+      await vi.waitFor(() => expect(supervisor.stdin.readableLength).toBeGreaterThan(0));
+      const handshake = JSON.parse(supervisor.stdin.read().toString()) as { id: string; message: string };
+      const [, nonce, challenge] = handshake.message.split(" ");
+      const message = childAttestationDigest({ ...request, nonce: nonce!, challenge: challenge!, projectTrusted: false, mode: "rpc" });
+      supervisor.stdout.write(JSON.stringify({ type: "extension_ui_request", id: "attestation", method: "confirm",
+        title: CHILD_ATTESTATION_TITLE, message, timeout: CHILD_ATTESTATION_TIMEOUT_MS }) + "\n");
+      supervisor.stdout.write(JSON.stringify({ type: "response", id: handshake.id, command: "prompt", success: true }) + "\n");
+      expect(channel.activate).toHaveBeenCalledOnce();
+      expect(channel.revoke).not.toHaveBeenCalled();
+      helper.stdout.write("EXIT 1\n");
+      await new Promise<void>((resolveTurn) => setImmediate(resolveTurn));
+      expect(channel.revoke).toHaveBeenCalledOnce();
+      expect(channel.close).not.toHaveBeenCalled();
+      expect(helper.stdin.writableEnded).toBe(false);
+      supervisor.stdout.end();
+      supervisor.stderr.end();
+      await expect(pending).resolves.toMatchObject({ terminal: "degraded" });
+      expect(channel.revoke).toHaveBeenCalledOnce();
+      expect(channel.close).toHaveBeenCalledOnce();
+      expect(await listenerAlive(lifecycleMocks.bound[0]!.baseUrl)).toBe(false);
+    } finally {
+      controller.abort();
+      helper.emit("close");
+      for (const stream of [...supervisor.stdio, helper.stdin, helper.stdout, helper.stderr]) stream.destroy();
+      await pending;
+    }
+  });
+
   // Pins the `finally`. An unexpected throw after a successful prepare must not strand a bound
   // loopback listener that still carries the operator's authorized upstream.
   test("unbinds the loopback listener when the launch throws after the broker has bound", async () => {

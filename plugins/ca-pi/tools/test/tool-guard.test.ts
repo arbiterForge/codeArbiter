@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, test } from "vitest";
 
+import { safeDiagnosticLine } from "../src/redaction.ts";
+
 import type { BridgePort, BridgeRequest, BridgeResponse, ExtensionContextPort, ToolCategory } from "../src/contracts.ts";
 import {
   EnforcementInstaller,
@@ -140,6 +142,114 @@ function interactiveContext(overrides: Record<string, unknown> = {}): Record<str
 }
 
 describe("Pi delegated final gate", () => {
+  test("delegated confirmation bounds display and omits file bytes and sensitive command settings", async () => {
+    const pi = new FakePi(); const bridge = new FakeBridge({ version: 1, outcome: "allow" });
+    const installer = new EnforcementInstaller(); installer.beginActivation();
+    installer.ensureBuiltins(pi, bridge, { cwd: "C:/repo", descriptor, factories: factories([]),
+      wrapperSourcePath: "C:/package/extensions/codearbiter.js", projectTrust: () => true,
+      permissionPolicy, permissionAudit: async () => true }); installer.markReady();
+    const prompts: string[] = [];
+    const context = interactiveContext({ ui: { confirm: async (_title: string, text: string) => { prompts.push(text); return true; } } });
+    for (const [tool, params] of [
+      ["write", { path: "result.txt", content: "private-file-fixture" + "x".repeat(8192) }],
+      ["edit", { path: "result.txt", edits: [{ oldText: "private-old", newText: "private-new" }] }],
+      ["bash", { command: "printf visible\nexport PASSWORD=private-command\n" + "x".repeat(4096) }],
+    ] as const) {
+      const result = await installer.executeDelegated(tool, "parent-call", params, new AbortController().signal,
+        context, async (approved) => { expect(approved).toEqual(params); return {}; },
+        tool === "bash" ? "Parent shell binding: TOKEN=private-prefix" : undefined);
+      expect(result.admitted).toBe(true);
+    }
+    expect(prompts).toHaveLength(3);
+    for (const text of prompts) {
+      expect(text.length).toBeLessThan(2048);
+      expect(text.includes("private-")).toBe(false);
+      expect(text).toMatch(/SHA-256: [0-9a-f]{64}/u);
+      expect(text).toContain("C:/repo");
+    }
+    expect(prompts[0]).toContain("result.txt");
+    expect(prompts[1]).toContain("result.txt");
+    expect(prompts[2]).toContain("printf visible");
+  });
+  test("shows command boundaries, backslashes and path whitespace without changing the approved bytes", async () => {
+    const pi = new FakePi();
+    const installer = new EnforcementInstaller();
+    installer.beginActivation();
+    installer.ensureBuiltins(pi, new FakeBridge({ version: 1, outcome: "allow" }),
+      { cwd: "C:/repo", descriptor, factories: factories([]), wrapperSourcePath: "C:/package/extensions/codearbiter.js",
+        projectTrust: () => true, permissionPolicy, permissionAudit: async () => true });
+    installer.markReady();
+    const prompts: string[] = [];
+    const context = interactiveContext({ ui: { confirm: async (_title: string, text: string) => {
+      prompts.push(text);
+      return true;
+    } } });
+    const pairs = [
+      ["bash", "echo hi\npwd", "echo hi\\npwd"],
+      ["bash", "echo hi pwd", "echo hi pwd"],
+      ["bash", "echo hi\\npwd", "echo hi\\\\npwd"],
+      ["bash", "echo hi\r\npwd", "echo hi\\r\\npwd"],
+      ["bash", "echo\tin\u2028line\u202e\u001b", "echo\\tin\\u2028line\\u202e\\u001b"],
+      ["write", " file.txt", "\\u0020file.txt"],
+      ["write", "file.txt", "file.txt"],
+      ["write", "file.txt ", "file.txt\\u0020"],
+      ["write", "file\u00a0name", "file\\u00a0name"],
+    ] as const;
+    for (const [tool, value, expected] of pairs) {
+      const params = tool === "bash" ? { command: value } : { path: value, content: "unprinted" };
+      let invoked = 0;
+      const result = await installer.executeDelegated(tool, "parent-call", params, new AbortController().signal,
+        context, async (approved) => { invoked++; expect(approved).toEqual(params); return {}; });
+      expect(result.admitted).toBe(true);
+      expect(invoked).toBe(1);
+      const lines = prompts.at(-1)!.split("\n");
+      const prefix = tool === "bash" ? "Command summary: " : "Target: ";
+      expect(lines.filter((line) => line.startsWith(prefix))).toEqual([prefix + expected]);
+      expect(lines).toContain("SHA-256: " + createHash("sha256").update(JSON.stringify(params)).digest("hex"));
+    }
+  });
+
+  test("applies the display limit after escaping, without splitting an escape or a surrogate pair", () => {
+    const escaped = safeDiagnosticLine("\u001b".repeat(200), 20);
+    expect(escaped.length).toBeLessThanOrEqual(20);
+    expect(escaped).toMatch(/^(?:\\u001b)+…$/u);
+    expect(safeDiagnosticLine("🐾".repeat(20), 10)).toBe("🐾🐾🐾🐾…");
+    expect(safeDiagnosticLine("a  b", 20)).toBe("a\\u0020\\u0020b");
+    expect(safeDiagnosticLine("line\nPASSWORD=unprinted\nok", 80)).not.toContain("unprinted");
+  });
+
+  test("delegation readiness requires one active, uniquely owned dispatch tool and live trust", () => {
+    const pi = new FakePi();
+    const installer = new EnforcementInstaller();
+    const source = "C:/package/extensions/codearbiter.js";
+    let trusted = true;
+    const context = interactiveContext({ isProjectTrusted: () => trusted });
+    installer.beginActivation();
+    installer.ensureBuiltins(pi, new FakeBridge({ version: 1, outcome: "allow" }),
+      { cwd: "C:/repo", descriptor, factories: factories([]), wrapperSourcePath: source,
+        projectTrust: () => trusted, permissionPolicy, permissionAudit: async () => true });
+    installer.markReady();
+    const dispatch = "codearbiter_dispatch";
+    expect(installer.delegationReady(context)).toBe(false);
+    pi.sources.set(dispatch, "C:/other/extension.js");
+    expect(installer.delegationReady(context)).toBe(false);
+    pi.sources.set(dispatch, source);
+    expect(installer.delegationReady(context)).toBe(true);
+    const registry = pi.getAllTools.bind(pi);
+    pi.getAllTools = () => [...registry(), { name: dispatch, sourceInfo: { path: source } }];
+    expect(installer.delegationReady(context)).toBe(false);
+    pi.getAllTools = registry;
+    const active = pi.getActiveTools.bind(pi);
+    pi.getActiveTools = () => [...active(), dispatch];
+    expect(installer.delegationReady(context)).toBe(false);
+    pi.getActiveTools = active;
+    expect(installer.delegationReady(context)).toBe(true);
+    trusted = false;
+    expect(installer.delegationReady(context)).toBe(false);
+    trusted = true;
+    expect(installer.delegationReady(context)).toBe(false);
+  });
+
   test("headless parent has a distinct bounded refusal and cannot execute", async () => {
     const installer = new EnforcementInstaller(); let effects = 0;
     const outcome = await installer.executeDelegated("write", "parent-call", { path: "x", content: "x" },

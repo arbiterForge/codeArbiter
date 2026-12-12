@@ -253,6 +253,31 @@ function safeDiagnostic(value, maxChars = 2e3, benignPaths = []) {
   const normalized2 = restore(redactSecrets2(masked)).replace(/\r\n?/gu, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu, "\uFFFD").trim();
   return normalized2.length <= maxChars ? normalized2 : `${normalized2.slice(0, maxChars)}\u2026`;
 }
+function safeDiagnosticLine(value, limit) {
+  if (limit < 1) return "";
+  const text = redactSecrets2(String(value));
+  let result = "";
+  let offset = 0;
+  for (const character of text) {
+    let part = character;
+    if (character === "\\") part = "\\\\";
+    else if (character === "\n") part = "\\n";
+    else if (character === "\r") part = "\\r";
+    else if (character === "	") part = "\\t";
+    else if (character === " ") {
+      if (offset === 0 || offset === text.length - 1 || text[offset - 1] === " " || text[offset + 1] === " ") {
+        part = "\\u0020";
+      }
+    } else if (/[\p{Cc}\p{Cf}\p{Cs}\p{Z}]/u.test(character)) {
+      const hex = character.codePointAt(0).toString(16);
+      part = "\\u" + (hex.length > 4 ? "{" + hex + "}" : hex.padStart(4, "0"));
+    }
+    offset += character.length;
+    if (result.length + part.length > limit - Number(offset < text.length)) return result + "\u2026";
+    result += part;
+  }
+  return result;
+}
 function redactJson(value, depth = 0) {
   if (depth > 32) return "[REDACTED OVERSIZE VALUE]";
   if (typeof value === "string") return safeDiagnostic(value, 16e3);
@@ -348,20 +373,6 @@ function resolveGitExecutable(projectCwd, platform = process.platform, pathValue
   }
   return executable;
 }
-function windowsTaskkillExecutable() {
-  if (process.platform !== "win32") return void 0;
-  const systemRoot = process.env.SystemRoot ?? process.env.WINDIR;
-  if (systemRoot === void 0 || !win322.isAbsolute(systemRoot)) return void 0;
-  const candidate = canonicalExecutable(win322.join(systemRoot, "System32", "taskkill.exe"), "win32");
-  if (candidate === void 0) return void 0;
-  let canonicalRoot;
-  try {
-    canonicalRoot = realpathSync(systemRoot);
-  } catch {
-    return void 0;
-  }
-  return lexicallyInside(candidate, canonicalRoot, "win32") ? candidate : void 0;
-}
 function validResponse(value) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const record = value;
@@ -372,16 +383,51 @@ function validResponse(value) {
   }
   return true;
 }
-var WINDOWS_TASKKILL_TIMEOUT_MS = 1e3;
+var WINDOWS_BRIDGE_JOB = `
+import ctypes as c
+from ctypes import wintypes as w
+import runpy, sys
+
+class BasicLimits(c.Structure):
+    _fields_ = [
+        ("PerProcessUserTimeLimit", c.c_longlong), ("PerJobUserTimeLimit", c.c_longlong),
+        ("LimitFlags", w.DWORD), ("MinimumWorkingSetSize", c.c_size_t),
+        ("MaximumWorkingSetSize", c.c_size_t), ("ActiveProcessLimit", w.DWORD),
+        ("Affinity", c.c_size_t), ("PriorityClass", w.DWORD), ("SchedulingClass", w.DWORD),
+    ]
+
+class ExtendedLimits(c.Structure):
+    _fields_ = [
+        ("BasicLimitInformation", BasicLimits), ("IoInfo", c.c_ulonglong * 6),
+        ("ProcessMemoryLimit", c.c_size_t), ("JobMemoryLimit", c.c_size_t),
+        ("PeakProcessMemoryUsed", c.c_size_t), ("PeakJobMemoryUsed", c.c_size_t),
+    ]
+
+kernel = c.WinDLL("kernel32", use_last_error=True)
+kernel.CreateJobObjectW.argtypes = [c.c_void_p, w.LPCWSTR]
+kernel.CreateJobObjectW.restype = w.HANDLE
+kernel.SetInformationJobObject.argtypes = [w.HANDLE, c.c_int, c.c_void_p, w.DWORD]
+kernel.SetInformationJobObject.restype = w.BOOL
+kernel.GetCurrentProcess.restype = w.HANDLE
+kernel.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
+kernel.AssignProcessToJobObject.restype = w.BOOL
+
+job = kernel.CreateJobObjectW(None, None)
+limits = ExtendedLimits()
+limits.BasicLimitInformation.LimitFlags = 0x00002000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+if not job or not kernel.SetInformationJobObject(job, 9, c.byref(limits), c.sizeof(limits)):
+    raise SystemExit(1)
+if not kernel.AssignProcessToJobObject(job, kernel.GetCurrentProcess()):
+    raise SystemExit(1)
+# The kernel closes the sole Job handle on interpreter exit, including abrupt termination.
+del sys.argv[0]
+runpy.run_path(sys.argv[0], run_name="__main__")
+`;
 var KILL_SETTLE_DEADLINE_MS = 2e3;
-function killTree(child, taskkillExecutable) {
+function killTree(child) {
   if (child.pid === void 0) return;
   if (process.platform === "win32") {
-    if (taskkillExecutable === void 0) {
-      child.kill("SIGKILL");
-      return;
-    }
-    void killWindowsTree(child, taskkillExecutable);
+    child.kill("SIGKILL");
     return;
   }
   try {
@@ -389,48 +435,6 @@ function killTree(child, taskkillExecutable) {
   } catch {
     child.kill("SIGKILL");
   }
-}
-function killWindowsTree(child, taskkillExecutable) {
-  return new Promise((resolveKill) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      resolveKill();
-    };
-    let helper;
-    try {
-      helper = spawn(taskkillExecutable, ["/pid", String(child.pid), "/t", "/f"], {
-        env: minimalEnvironment(),
-        shell: false,
-        stdio: "ignore",
-        windowsHide: true
-      });
-    } catch {
-      child.kill("SIGKILL");
-      finish();
-      return;
-    }
-    const timer = setTimeout(() => {
-      try {
-        helper.kill("SIGKILL");
-      } catch {
-      }
-      child.kill("SIGKILL");
-      finish();
-    }, WINDOWS_TASKKILL_TIMEOUT_MS);
-    timer.unref?.();
-    helper.once("error", () => {
-      clearTimeout(timer);
-      child.kill("SIGKILL");
-      finish();
-    });
-    helper.once("close", (code) => {
-      clearTimeout(timer);
-      if (code !== 0) child.kill("SIGKILL");
-      finish();
-    });
-  });
 }
 var BRIDGE_CORRELATION_RE = /^[a-f0-9]{64}$/u;
 function normalizedRequest(request) {
@@ -481,9 +485,7 @@ var BridgeClient = class {
       throw new Error("bridge executable identity is invalid");
     }
     if (!lexicallyInside(script, root)) throw new Error("bridge script is outside the installed package");
-    const taskkill = windowsTaskkillExecutable();
-    if (process.platform === "win32" && taskkill === void 0) throw new Error("taskkill is unavailable");
-    return { git, python, root, script, ...taskkill === void 0 ? {} : { taskkill } };
+    return { git, python, root, script };
   }
   failure(request, detail) {
     const category = this.options.toolClasses[request.tool ?? ""] ?? "OTHER";
@@ -549,7 +551,8 @@ var BridgeClient = class {
     return await new Promise((resolveResponse) => {
       let child;
       try {
-        child = spawnImpl(paths.python, [...this.options.pythonPrefixArgs ?? [], "-B", paths.script], {
+        const bootstrap = process.platform === "win32" ? ["-I", "-S", "-X", "utf8", "-c", WINDOWS_BRIDGE_JOB] : [];
+        child = spawnImpl(paths.python, [...this.options.pythonPrefixArgs ?? [], "-B", ...bootstrap, paths.script], {
           cwd: paths.root,
           detached: process.platform !== "win32",
           env: minimalEnvironment({ git: paths.git, python: paths.python }, userHome),
@@ -584,7 +587,7 @@ var BridgeClient = class {
       const failAndKill = (value) => {
         if (reason !== void 0) return;
         reason = value;
-        killTree(child, paths.taskkill);
+        killTree(child);
         settleDeadline = setTimeout(() => finishFailure(value), KILL_SETTLE_DEADLINE_MS);
         settleDeadline.unref?.();
       };
@@ -1310,12 +1313,39 @@ function currentMode(getMode) {
 }
 function registryOwns(pi, tool, wrapperSourcePath) {
   try {
-    if (!pi.getActiveTools().includes(tool)) return false;
-    const info = pi.getAllTools().find((candidate) => candidate.name === tool);
-    return info !== void 0 && samePath(info.sourceInfo.path, wrapperSourcePath);
+    if (pi.getActiveTools().filter((name) => name === tool).length !== 1) return false;
+    const matches = pi.getAllTools().filter((candidate) => candidate.name === tool);
+    return matches.length === 1 && samePath(matches[0].sourceInfo.path, wrapperSourcePath);
   } catch {
     return false;
   }
+}
+function delegationMessage(tool, cwd, params, description) {
+  const worktree = safeDiagnosticLine(cwd, 280);
+  if (description !== void 0 && typeof description !== "string") {
+    return [
+      "Release file hold only?",
+      `Working directory: ${worktree}`,
+      `Target: ${safeDiagnosticLine(description.target, 380)}`,
+      `Earlier operation: ${description.operationId}`,
+      `Before: ${description.previousHash}`,
+      `Current: ${description.currentHash}`,
+      "The earlier outcome remains unknown. Review the current file and confirm no writer is active.",
+      "This records a decision to release the hold. It leaves the file unchanged. A new request and approval are required to write."
+    ].join("\n");
+  }
+  const exact = JSON.stringify(params);
+  const action = tool === "bash" ? [
+    `Command summary: ${safeDiagnosticLine(params.command, 650)}`,
+    ...description === void 0 ? [] : [safeDiagnosticLine(description, 360)],
+    "Approved commands have host filesystem and network access."
+  ] : [`Target: ${safeDiagnosticLine(params.path, 500)}`, tool === "write" ? `Write ${Buffer.byteLength(String(params.content), "utf8")} bytes. This may replace an existing file.` : `Apply ${Array.isArray(params.edits) ? params.edits.length : 1} edit(s) to the file.`];
+  return [
+    `Delegated ${tool} in ${worktree}`,
+    ...action,
+    `SHA-256: ${createHash4("sha256").update(exact).digest("hex")}`,
+    "The parent executes this exact request on the trusted host. Decline if the summary is insufficient."
+  ].join("\n");
 }
 function confirmationMessage(actions2, cwd, consequence) {
   return [
@@ -1352,7 +1382,7 @@ function fixedFallbackSessionId() {
 function executionCwd(context, fallback) {
   return context !== null && typeof context === "object" && typeof context.cwd === "string" ? context.cwd : fallback;
 }
-function wrappedDefinition(pi, toolName, factory, nativeFactory, category, cwd, bridge, boundGeneration, activeGeneration, isReady, sessionIdFor, permissionPolicy, getMode, permissionAudit, wrapperSourcePath, projectTrust, onTrustWithdrawn, allowNativeFallback = true, bridgeToolName = toolName, delegatedConfirmation) {
+function wrappedDefinition(pi, toolName, factory, nativeFactory, category, cwd, bridge, boundGeneration, activeGeneration, isReady, sessionIdFor, permissionPolicy, getMode, permissionAudit, wrapperSourcePath, projectTrust, onTrustWithdrawn, allowNativeFallback = true, bridgeToolName = toolName, delegated) {
   const original = factory(cwd);
   if (original.name !== toolName || typeof original.execute !== "function") {
     throw new Error(`Pi built-in ${toolName} factory identity is invalid; run /ca-doctor.`);
@@ -1445,18 +1475,18 @@ function wrappedDefinition(pi, toolName, factory, nativeFactory, category, cwd, 
       }
       const executeOriginal = async () => await originalExecute.call(original, toolCallId, approved, signal, onUpdate, context);
       const revalidate = () => {
-        const requestStable = currentMode(getMode) === mode && registryOwns(pi, toolName, wrapperSourcePath) && original.execute === originalExecute && matchesSnapshot(params, approved) && signal?.aborted !== true;
+        const requestStable = currentMode(getMode) === mode && registryOwns(pi, toolName, wrapperSourcePath) && original.execute === originalExecute && matchesSnapshot(params, approved) && (delegated === void 0 || delegated.current()) && signal?.aborted !== true;
         if (!requestStable) return "request-stale";
         if (!trustHeld()) return "lifecycle-stale";
         return activeGeneration() === generation && generation === boundGeneration && isReady() ? "current" : "lifecycle-stale";
       };
-      if (policy.decision === "ask" || delegatedConfirmation !== void 0) {
+      if (policy.decision === "ask" || delegated !== void 0) {
         const confirmation = confirmationUi(context);
         if (confirmation === void 0) {
           await audit("denied");
           return failTool("Pi confirmation UI is unavailable; mutation blocked.");
         }
-        if (!registryOwns(pi, toolName, wrapperSourcePath) || original.execute !== originalExecute) {
+        if (!registryOwns(pi, toolName, wrapperSourcePath) || original.execute !== originalExecute || delegated !== void 0 && revalidate() !== "current") {
           await audit("denied");
           return failTool("Pi tool ownership changed before confirmation; mutation blocked; run /ca-doctor.");
         }
@@ -1465,7 +1495,7 @@ function wrappedDefinition(pi, toolName, factory, nativeFactory, category, cwd, 
           confirmed = await confirmation.confirm.call(
             confirmation.ui,
             CONFIRMATION_TITLE,
-            delegatedConfirmation ?? (policy.decision === "ask" ? confirmationMessage(policy.confirmation.actionClasses, policy.confirmation.cwd, policy.confirmation.consequence) : "Allow this exact governed operation?"),
+            delegated?.confirmation ?? (policy.decision === "ask" ? confirmationMessage(policy.confirmation.actionClasses, policy.confirmation.cwd, policy.confirmation.consequence) : "Allow this exact governed operation?"),
             { timeout: CONFIRMATION_TIMEOUT_MS, signal }
           ) === true;
         } catch {
@@ -1495,7 +1525,7 @@ function wrappedDefinition(pi, toolName, factory, nativeFactory, category, cwd, 
           return failTool("Pi permission allowance became stale; operation blocked; run /ca-doctor.");
         }
       }
-      const result = await executeOriginal();
+      const result = delegated === void 0 ? await executeOriginal() : await delegated.effect(approved, () => revalidate() === "current");
       if (activeGeneration() !== generation) return result;
       if (category === "READ") {
         const patch = applyToolResultNotice(result, response);
@@ -1637,6 +1667,16 @@ var EnforcementInstaller = class {
       this.delegatedBuiltins = { pi, bridge, options, generation: this.lifecycleGeneration };
     }
   }
+  /** Parent dispatch cannot revive enforcement after the host withdraws trust. */
+  delegationReady(context) {
+    const saved = this.delegatedBuiltins;
+    if (!saved || saved.generation !== this.lifecycleGeneration || !this.ready) return false;
+    if (!liveProjectTrust(context, saved.options.projectTrust) || !liveProjectTrust(void 0, saved.options.projectTrust)) {
+      this.revokeForTrustWithdrawal();
+      return false;
+    }
+    return context.cwd === saved.options.cwd && currentMode(saved.options.getMode ?? (() => "execute")) === "execute" && confirmationUi(context) !== void 0 && registryOwns(saved.pi, "codearbiter_dispatch", saved.options.wrapperSourcePath);
+  }
   /** Reuse the parent's final gate while substituting only its owned effect executor.
    * Context is the original parent dispatch context, never child-supplied data. */
   async executeDelegated(tool, toolCallId, params, signal, context, effect, executionDescription) {
@@ -1644,7 +1684,7 @@ var EnforcementInstaller = class {
       isError: true,
       content: [{ type: "text", text: "Parent permission gate refused the delegated operation." }]
     } });
-    if (context.mode !== "tui" || context.hasUI !== true || typeof context.ui?.confirm !== "function") {
+    if (confirmationUi(context) === void 0) {
       return { ...declined(), reason: "no-parent-ui" };
     }
     const saved = this.delegatedBuiltins;
@@ -1655,27 +1695,22 @@ var EnforcementInstaller = class {
     const policy = options.permissionPolicy ?? compileBuiltinPermissionPolicy(options.descriptor, {});
     if (policy === void 0) return declined();
     let admitted = false;
-    const factory = () => ({ name: tool, execute: async (_id, approved) => {
-      admitted = true;
-      return await effect(approved);
-    } });
+    const registered = this.definitions.get(tool);
+    if (!registered || this.definitionGenerations.get(tool) !== generation) return declined();
+    const registeredExecute = registered.execute;
+    const factory = options.factories[tool];
     let snapshot;
     try {
       snapshot = canonicalSnapshot(params);
     } catch {
       return declined();
     }
-    const exact = JSON.stringify(snapshot);
-    const confirmation = `Delegated ${tool} in ${options.cwd}
-${exact}
-SHA-256: ${createHash4("sha256").update(exact).digest("hex")}
-` + (executionDescription === void 0 ? "" : `${executionDescription}
-`) + "The parent executes this exact request on the trusted host. Approved commands have host filesystem and network access.";
+    const confirmation = delegationMessage(tool, options.cwd, snapshot, executionDescription);
     const definition = wrappedDefinition(
       pi,
       tool,
-      factory,
-      factory,
+      () => registered,
+      () => registered,
       options.descriptor[tool] ?? "OTHER",
       options.cwd,
       bridge,
@@ -1691,7 +1726,14 @@ SHA-256: ${createHash4("sha256").update(exact).digest("hex")}
       () => this.revokeForTrustWithdrawal(),
       false,
       tool,
-      confirmation
+      {
+        confirmation,
+        current: () => this.delegatedBuiltins === saved && this.definitions.get(tool) === registered && registered.execute === registeredExecute && options.factories[tool] === factory && context.cwd === options.cwd && currentMode(options.getMode ?? (() => "execute")) === "execute" && confirmationUi(context) !== void 0 && matchesSnapshot(params, snapshot),
+        effect: async (approved, current) => {
+          admitted = true;
+          return await effect(approved, current);
+        }
+      }
     );
     try {
       const result = await definition.execute(toolCallId, snapshot, signal, void 0, context);

@@ -177,17 +177,6 @@ export function resolveGitExecutable(
   return executable;
 }
 
-function windowsTaskkillExecutable(): string | undefined {
-  if (process.platform !== "win32") return undefined;
-  const systemRoot = process.env.SystemRoot ?? process.env.WINDIR;
-  if (systemRoot === undefined || !win32.isAbsolute(systemRoot)) return undefined;
-  const candidate = canonicalExecutable(win32.join(systemRoot, "System32", "taskkill.exe"), "win32");
-  if (candidate === undefined) return undefined;
-  let canonicalRoot: string;
-  try { canonicalRoot = realpathSync(systemRoot); } catch { return undefined; }
-  return lexicallyInside(candidate, canonicalRoot, "win32") ? candidate : undefined;
-}
-
 function validResponse(value: unknown): value is BridgeResponse {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const record = value as Record<string, unknown>;
@@ -633,73 +622,64 @@ export async function readWorkflowRecoverySnapshot(
   finally { if (timer !== undefined) clearTimeout(timer); context.signal?.removeEventListener("abort", abort); }
 }
 
-// Mirrors process-tree.ts's WINDOWS_HELPER_CLEANUP_MS: taskkill must never block the event loop.
-const WINDOWS_TASKKILL_TIMEOUT_MS = 1_000;
-// Bounded backstop: if 'close' never arrives after a kill attempt, force-settle the pending call.
+// The one-shot bridge runs Python directly. The Node/Pi supervisor's fd3
+// protocol is unavailable here. Give this interpreter an unnamed, noninherited
+// kill-on-close Job before loading any package code. A slow taskkill /T followed
+// by a root-only fallback can leave descendants writing after cancellation.
+// Layout follows core/pysrc/_artifactauthoritylib.py's Windows Job limits.
+// Only this constant is code. The canonical script is a separate argv element,
+// request data travels over stdin, and setup failures stop before run_path.
+const WINDOWS_BRIDGE_JOB = `
+import ctypes as c
+from ctypes import wintypes as w
+import runpy, sys
+
+class BasicLimits(c.Structure):
+    _fields_ = [
+        ("PerProcessUserTimeLimit", c.c_longlong), ("PerJobUserTimeLimit", c.c_longlong),
+        ("LimitFlags", w.DWORD), ("MinimumWorkingSetSize", c.c_size_t),
+        ("MaximumWorkingSetSize", c.c_size_t), ("ActiveProcessLimit", w.DWORD),
+        ("Affinity", c.c_size_t), ("PriorityClass", w.DWORD), ("SchedulingClass", w.DWORD),
+    ]
+
+class ExtendedLimits(c.Structure):
+    _fields_ = [
+        ("BasicLimitInformation", BasicLimits), ("IoInfo", c.c_ulonglong * 6),
+        ("ProcessMemoryLimit", c.c_size_t), ("JobMemoryLimit", c.c_size_t),
+        ("PeakProcessMemoryUsed", c.c_size_t), ("PeakJobMemoryUsed", c.c_size_t),
+    ]
+
+kernel = c.WinDLL("kernel32", use_last_error=True)
+kernel.CreateJobObjectW.argtypes = [c.c_void_p, w.LPCWSTR]
+kernel.CreateJobObjectW.restype = w.HANDLE
+kernel.SetInformationJobObject.argtypes = [w.HANDLE, c.c_int, c.c_void_p, w.DWORD]
+kernel.SetInformationJobObject.restype = w.BOOL
+kernel.GetCurrentProcess.restype = w.HANDLE
+kernel.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
+kernel.AssignProcessToJobObject.restype = w.BOOL
+
+job = kernel.CreateJobObjectW(None, None)
+limits = ExtendedLimits()
+limits.BasicLimitInformation.LimitFlags = 0x00002000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+if not job or not kernel.SetInformationJobObject(job, 9, c.byref(limits), c.sizeof(limits)):
+    raise SystemExit(1)
+if not kernel.AssignProcessToJobObject(job, kernel.GetCurrentProcess()):
+    raise SystemExit(1)
+# The kernel closes the sole Job handle on interpreter exit, including abrupt termination.
+del sys.argv[0]
+runpy.run_path(sys.argv[0], run_name="__main__")
+`;
+
+// Bounded backstop if 'close' never arrives after a kill attempt.
 const KILL_SETTLE_DEADLINE_MS = 2_000;
 
-function killTree(child: ReturnType<typeof spawn>, taskkillExecutable: string | undefined): void {
+function killTree(child: ReturnType<typeof spawn>): void {
   if (child.pid === undefined) return;
   if (process.platform === "win32") {
-    if (taskkillExecutable === undefined) {
-      child.kill("SIGKILL");
-      return;
-    }
-    void killWindowsTree(child, taskkillExecutable);
+    child.kill("SIGKILL"); // Closing the interpreter's Job terminates its descendants too.
     return;
   }
   try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); }
-}
-
-/**
- * Issue #580: this used to run taskkill via spawnSync, which blocks the
- * entire event loop - including this module's own timers - for up to
- * WINDOWS_TASKKILL_TIMEOUT_MS. That is the same event loop the cancellation
- * deadline (the thing racing a hostile tree's own mutation) depends on, so a
- * synchronous kill could itself widen the exact window it exists to close.
- * process-tree.ts's runTaskkill already does this the non-blocking way; this
- * mirrors that shape instead of diverging from it. Falls back to a direct
- * SIGKILL of the immediate child on any failure to start, a timeout, or a
- * non-zero exit - the same fallback the synchronous version used.
- */
-function killWindowsTree(child: ReturnType<typeof spawn>, taskkillExecutable: string): Promise<void> {
-  return new Promise((resolveKill) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      resolveKill();
-    };
-    let helper: ReturnType<typeof spawn>;
-    try {
-      helper = spawn(taskkillExecutable, ["/pid", String(child.pid), "/t", "/f"], {
-        env: minimalEnvironment(),
-        shell: false,
-        stdio: "ignore",
-        windowsHide: true,
-      });
-    } catch {
-      child.kill("SIGKILL");
-      finish();
-      return;
-    }
-    const timer = setTimeout(() => {
-      try { helper.kill("SIGKILL"); } catch { /* best-effort: helper may have already exited */ }
-      child.kill("SIGKILL");
-      finish();
-    }, WINDOWS_TASKKILL_TIMEOUT_MS);
-    timer.unref?.();
-    helper.once("error", () => {
-      clearTimeout(timer);
-      child.kill("SIGKILL");
-      finish();
-    });
-    helper.once("close", (code) => {
-      clearTimeout(timer);
-      if (code !== 0) child.kill("SIGKILL");
-      finish();
-    });
-  });
 }
 
 /** One SHA-256 digest in lowercase hex: the only correlation shape allowed on the wire. */
@@ -737,8 +717,10 @@ export function __setBridgeSpawnForTests(impl: BridgeSpawnImpl | undefined): voi
   spawnImpl = impl ?? spawn;
 }
 
+type BridgePaths = Readonly<{ git: string; python: string; root: string; script: string }>;
+
 export class BridgeClient implements BridgePort {
-  private readonly ready: Promise<{ git: string; python: string; root: string; script: string; taskkill?: string }>;
+  private readonly ready: Promise<BridgePaths>;
   private readonly timeoutMs: number;
   private readonly maxRequestBytes: number;
   private readonly maxStreamBytes: number;
@@ -754,7 +736,7 @@ export class BridgeClient implements BridgePort {
     this.ready.catch(() => undefined);
   }
 
-  private async validatePaths(): Promise<{ git: string; python: string; root: string; script: string; taskkill?: string }> {
+  private async validatePaths(): Promise<BridgePaths> {
     if (this.options.pythonExecutable === undefined || this.options.gitExecutable === undefined) {
       throw new Error("Python 3 or Git is unavailable");
     }
@@ -771,9 +753,7 @@ export class BridgeClient implements BridgePort {
       throw new Error("bridge executable identity is invalid");
     }
     if (!lexicallyInside(script, root)) throw new Error("bridge script is outside the installed package");
-    const taskkill = windowsTaskkillExecutable();
-    if (process.platform === "win32" && taskkill === undefined) throw new Error("taskkill is unavailable");
-    return { git, python, root, script, ...(taskkill === undefined ? {} : { taskkill }) };
+    return { git, python, root, script };
   }
 
   private failure(request: BridgeRequest, detail: BridgeFailureDetail): BridgeResponse {
@@ -829,7 +809,7 @@ export class BridgeClient implements BridgePort {
 
   async call(rawRequest: BridgeRequest, signal: AbortSignal): Promise<BridgeResponse> {
     const request = normalizedRequest(rawRequest);
-    let paths: { git: string; python: string; root: string; script: string; taskkill?: string };
+    let paths: BridgePaths;
     let userHome: string;
     try {
       paths = await this.ready;
@@ -859,7 +839,8 @@ export class BridgeClient implements BridgePort {
     return await new Promise<BridgeResponse>((resolveResponse) => {
       let child: ReturnType<typeof spawn>;
       try {
-        child = spawnImpl(paths.python, [...(this.options.pythonPrefixArgs ?? []), "-B", paths.script], {
+        const bootstrap = process.platform === "win32" ? ["-I", "-S", "-X", "utf8", "-c", WINDOWS_BRIDGE_JOB] : [];
+        child = spawnImpl(paths.python, [...(this.options.pythonPrefixArgs ?? []), "-B", ...bootstrap, paths.script], {
           cwd: paths.root,
           detached: process.platform !== "win32",
           env: minimalEnvironment({ git: paths.git, python: paths.python }, userHome),
@@ -894,7 +875,7 @@ export class BridgeClient implements BridgePort {
       const failAndKill = (value: BridgeFailureDetail) => {
         if (reason !== undefined) return;
         reason = value;
-        killTree(child, paths.taskkill);
+        killTree(child);
         // If the kill attempt fails silently or 'close' otherwise never arrives, force-settle
         // with the already-recorded failure reason rather than hanging the caller forever.
         settleDeadline = setTimeout(() => finishFailure(value), KILL_SETTLE_DEADLINE_MS);

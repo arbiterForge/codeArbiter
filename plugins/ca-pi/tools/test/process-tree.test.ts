@@ -154,6 +154,67 @@ describe("Windows inert-supervisor refusal reason protocol", () => {
 describe("Windows startup stage diagnostics", () => {
   const options = { idleMs: 15_000, ceilingMs: 30_000, windowsJobStages: true };
 
+  test.runIf(process.platform === "win32").each(["native", "supervisor"] as const)(
+    "Windows %s exit retires authority once before proxy drain and preserves the native close code", async (first) => {
+      const helper = Object.assign(new EventEmitter(), {
+        stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(),
+        exitCode: null, signalCode: null, kill: vi.fn(),
+      });
+      const pipes = Array.from({ length: 8 }, () => new PassThrough());
+      const supervisor = Object.assign(new EventEmitter(), {
+        pid: 4242, kill: vi.fn(), exitCode: null, signalCode: null, stdio: pipes,
+        stdout: pipes[1]!, stderr: pipes[2]!, stdin: pipes[0]!,
+      });
+      const spawnMock = vi.spyOn(childProcess, "spawn")
+        .mockReturnValueOnce(supervisor as never).mockReturnValueOnce(helper as never);
+      helper.stdin.on("data", (data: Buffer) => {
+        helper.stdout.write(data.toString() === "1234\n" ? "WATCHING\n" : "STARTING\nCOMPILED\nPID_ACCEPTED\nATTACHED\n");
+      });
+      helper.stdin.on("finish", () => helper.emit("close"));
+      const launchOrder: string[] = [];
+      pipes[4]!.once("data", () => launchOrder.push("metadata"));
+      pipes[5]!.once("data", (data: Buffer) => {
+        launchOrder.push(data.toString());
+        pipes[6]!.end("STARTED 1234\n");
+      });
+      try {
+        const child = await spawnProcessTree(process.execPath, [], {
+          cwd: process.cwd(), env: {}, stdio: ["pipe", "pipe", "pipe", "pipe"],
+          startAuthority: {
+            revalidate: async () => { launchOrder.push("refresh"); return true; },
+            current: () => { launchOrder.push("check"); return true; },
+          },
+        });
+        expect(launchOrder).toEqual(["metadata", "refresh", "check", "START\n"]);
+        const events: string[] = [];
+        const closed = new Promise<void>((resolveClosed) => child.once("close", (code) => {
+          events.push("close " + code); resolveClosed();
+        }));
+        child.on("exit", () => events.push("exit"));
+        child.stdout.on("data", () => events.push("output"));
+        child.stderr.resume();
+        if (first === "supervisor") {
+          supervisor.emit("exit", 0, null);
+          expect(events).toEqual(["exit"]);
+        }
+        helper.stdout.write("EXIT 27\n");
+        await new Promise<void>((resolveTurn) => setImmediate(resolveTurn));
+        if (first === "native") supervisor.emit("exit", 0, null);
+        expect(events).toEqual(["exit"]);
+        expect(helper.stdin.writableEnded).toBe(false);
+        supervisor.stdout.end("buffered output");
+        supervisor.stderr.end();
+        await closed;
+        expect(events).toEqual(["exit", "output", "close 27"]);
+        expect(child.exitCode).toBe(27);
+        expect(helper.stdin.writableEnded).toBe(true);
+      } finally {
+        helper.emit("close");
+        for (const stream of [...pipes, helper.stdin, helper.stdout, helper.stderr]) stream.destroy();
+        spawnMock.mockRestore();
+      }
+    });
+
   // DG-01/02: diagnostic stages name the last completed operation but do not
   // renew either admission deadline or replace ATTACHED as admission proof.
   test.each([

@@ -1,6 +1,6 @@
 /** runner-isolation.test.ts - Task 6 exact launch, protocol, role, and child enforcement obligations. */
 import { EventEmitter } from "node:events";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,7 +9,6 @@ import { PassThrough, Readable } from "node:stream";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 const runnerMocks = vi.hoisted(() => {
-  let randomBytesCall = 0;
   const spawn = vi.fn();
   const processTreeSpawnOptions = vi.fn((_platform?: NodeJS.Platform) => ({ detached: true, shell: false, windowsHide: true }));
   const cleanupTerminate = vi.fn(async (reason: string) => ({
@@ -23,17 +22,6 @@ const runnerMocks = vi.hoisted(() => {
     spawn,
     environmentCleanupStarted: vi.fn(),
     randomUUID: vi.fn(() => "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"),
-    // The runner draws two 16-byte values (nonce, challenge) that the attestation digest pins,
-    // so those stay deterministic. The #455 broker draws a 32-byte token; it must stay a REAL
-    // draw of the requested width or every launch refuses on token shape.
-    randomBytes: vi.fn((size: number) => size === 16
-      ? Buffer.from(
-        randomBytesCall++ % 2 === 0
-          ? "0123456789abcdef0123456789abcdef"
-          : "fedcba9876543210fedcba9876543210",
-        "hex",
-      )
-      : Buffer.from(Array.from({ length: size }, (_value, index) => (index * 7 + 13) % 256))),
     cleanupTerminate,
     cleanupReady,
     createProcessTreeCleanup: vi.fn(() => ({ ready: cleanupReady, terminate: cleanupTerminate })),
@@ -48,11 +36,21 @@ vi.mock("node:child_process", async (importOriginal) => ({
   ...await importOriginal<typeof import("node:child_process")>(),
   spawn: runnerMocks.spawn,
 }));
-vi.mock("node:crypto", async (importOriginal) => ({
-  ...await importOriginal<typeof import("node:crypto")>(),
-  randomUUID: runnerMocks.randomUUID,
-  randomBytes: runnerMocks.randomBytes,
-}));
+vi.mock("node:crypto", async (importOriginal) => {
+  const native = await importOriginal<typeof import("node:crypto")>();
+  let nonceDraw = false;
+  return {
+    ...native,
+    randomUUID: runnerMocks.randomUUID,
+    // Only the attested nonce and challenge need fixed bytes. Both broker
+    // and delegation credentials must be fresh, including in loopback tests.
+    randomBytes: (size: number) => {
+      if (size !== 16) return native.randomBytes(size);
+      nonceDraw = !nonceDraw;
+      return Buffer.from(nonceDraw ? "0123456789abcdef0123456789abcdef" : "fedcba9876543210fedcba9876543210", "hex");
+    },
+  };
+});
 vi.mock("../src/runtime-resolver.ts", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/runtime-resolver.ts")>(),
   resolvePiRuntimeIdentity: runnerMocks.resolveRuntimeIdentity,
@@ -73,8 +71,10 @@ vi.mock("../src/child-env.ts", async (importOriginal) => {
       return {
         ...prepared,
         cleanup: async () => {
-          runnerMocks.environmentCleanupStarted();
-          await prepared.cleanup();
+          // Preserve any injected cleanup failure while still closing the
+          // real fixture's retained models.json handle on every path.
+          try { runnerMocks.environmentCleanupStarted(); }
+          finally { await prepared.cleanup(); }
         },
       };
     },
@@ -763,12 +763,16 @@ describe("Task 6 exact Pi child launch", () => {
       isolationRoot = dirname((options.env as NodeJS.ProcessEnv).HOME!); temporaryRoots.push(isolationRoot); return new FakeChild();
     });
     runnerMocks.cleanupReady.mockRejectedValue(new Error("injected readiness failure"));
-    const delegated = { ...request, openDelegation: async () => ({ endpoint: "http://127.0.0.1:41234/v1/operation", token: "c".repeat(64),
+    const delegated = { ...request, openDelegation: async () => ({ endpoint: "http://127.0.0.1:41234/v1/operation", token: randomBytes(32).toString("hex"),
       revoke: () => undefined, close: async () => { throw new Error("injected channel cleanup failure"); } }) };
     await expect(runPiChild(delegated as never, new AbortController().signal)).rejects.toThrow();
     expect(isolationRoot).toBeDefined(); expect(existsSync(isolationRoot!)).toBe(false);
   });
-  test.each(["none", "channel", "environment"] as const)("%s cleanup outcome preserves actual delegated effects in the structured result", async (failure) => {
+  test.each(["none", "channel", "environment", "cancelled before late success"] as const)("%s cleanup outcome preserves actual delegated effects in the structured result", async (failure) => {
+    const controller = new AbortController();
+    const revoke = vi.fn();
+    const cancelled = failure === "cancelled before late success";
+    let retiredBeforeSuccess = false;
     const { runPiChild } = await loadModule<RunnerModule>("../src/runner.ts", "runner");
     const request = await materializedRequest(); const child = new FakeChild();
     const summary = { profile: "trusted-host-exact-operation-v1" as const, observation: "parent-recorded" as const,
@@ -782,6 +786,10 @@ describe("Task 6 exact Pi child launch", () => {
         await writeFile(resolve(request.cwd, "completed-effect.txt"), "durable effect before cleanup");
         await writeFile(resolve(request.cwd, "uncertain-effect.txt"), "effect with lost observation");
         Object.assign(summary, { requested: 2, completed: 1, unknown: 1 });
+        if (cancelled) {
+          controller.abort();
+          retiredBeforeSuccess = revoke.mock.calls.length === 1;
+        }
         const task = JSON.parse(records[2]!) as { id: string };
         for (const event of [{ type: "response", id: task.id, command: "prompt", success: true }, { type: "agent_start" },
           { type: "agent_end", messages: [assistantMessage], willRetry: false }, { type: "agent_settled", aborted: false }]) {
@@ -794,17 +802,61 @@ describe("Task 6 exact Pi child launch", () => {
       temporaryRoots.push(dirname((options.env as NodeJS.ProcessEnv).HOME!)); return child;
     });
     if (failure === "environment") runnerMocks.environmentCleanupStarted.mockImplementationOnce(() => { throw new Error("injected environment cleanup failure"); });
-    const result = await runPiChild({ ...request, openDelegation: async () => ({ endpoint: "http://127.0.0.1:41234/v1/operation", token: "c".repeat(64),
-      revoke: () => undefined, close: async () => { if (failure === "channel") throw new Error("injected channel cleanup failure"); }, summary: () => ({ ...summary }) }) } as never,
-    new AbortController().signal);
+    const result = await runPiChild({ ...request, openDelegation: async () => ({ endpoint: "http://127.0.0.1:41234/v1/operation", token: randomBytes(32).toString("hex"),
+      activate: () => true, revoke, close: async () => { if (failure === "channel") throw new Error("injected channel cleanup failure"); }, summary: () => ({ ...summary }) }) } as never,
+    controller.signal);
     expect(result.terminal).toBe(failure === "none" ? "completed" : "degraded");
     expect(result.delegation).toEqual(summary);
-    expect(result.output).toBe("child-complete");
+    expect(revoke).toHaveBeenCalledOnce();
+    if (cancelled) {
+      expect(retiredBeforeSuccess).toBe(true);
+      expect(runnerMocks.cleanupTerminate).toHaveBeenCalledExactlyOnceWith("cancelled");
+      expect(result.output).toBeUndefined();
+    } else expect(result.output).toBe("child-complete");
     expect(await readFile(resolve(request.cwd, "completed-effect.txt"), "utf8")).toBe("durable effect before cleanup");
     expect(await readFile(resolve(request.cwd, "uncertain-effect.txt"), "utf8")).toBe("effect with lost observation");
-    if (failure !== "none") expect(result.diagnostic).toContain("isolation-cleanup");
+    if (failure !== "none" && !cancelled) expect(result.diagnostic).toContain("isolation-cleanup");
+    const isolation = runnerMocks.spawn.mock.calls[0]![2].env as NodeJS.ProcessEnv;
+    expect(existsSync(isolation.PI_CODING_AGENT_DIR!), "the test fixture must still close its real projection").toBe(false);
   });
 
+  test.each(["complete", "bad-handshake", "protocol-error", "child-exit"] as const)(
+    "delegation activates only on handshake and retires before async cleanup on %s", async (path) => {
+      const { runPiChild } = await loadModule<RunnerModule>("../src/runner.ts", "runner");
+      const request = await materializedRequest(); const child = new FakeChild();
+      const order: string[] = []; let input = "";
+      const channel = { endpoint: "http://127.0.0.1:41234/v1/operation", token: randomBytes(32).toString("hex"),
+        activate: () => { order.push("activate"); return true; },
+        revoke: () => { if (!order.includes("revoke")) order.push("revoke"); },
+        close: async () => { order.push("close"); } };
+      runnerMocks.cleanupTerminate.mockImplementationOnce(async (reason) => {
+        order.push("cleanup"); await Promise.resolve(); return { escalated: false, reason, state: "terminated", verified: true };
+      });
+      child.stdin.on("data", (chunk) => {
+        input += chunk.toString("utf8"); const records = input.trimEnd().split("\n");
+        if (records.length === 1) { order.push("attestation"); writeValidAttestation(child, request); }
+        if (records.length === 2) {
+          order.push("handshake");
+          child.stdout.write(JSON.stringify({ type: "response", id: path === "bad-handshake" ? "other" :
+            "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee-handshake", command: "prompt", success: true }) + "\n");
+        }
+        if (records.length !== 3) return;
+        order.push("task");
+        if (path === "protocol-error") { child.stdout.write("malformed\n"); return; }
+        if (path === "child-exit") { child.close(1); return; }
+        const task = JSON.parse(records[2]!) as { id: string };
+        for (const event of [{ type: "response", id: task.id, command: "prompt", success: true }, { type: "agent_start" },
+          { type: "agent_end", messages: [assistantMessage], willRetry: false }, { type: "agent_settled", aborted: false }]) {
+          child.stdout.write(JSON.stringify(event) + "\n");
+        }
+        child.close(0);
+      });
+      runnerMocks.spawn.mockReturnValue(child);
+      const result = await runPiChild({ ...request, openDelegation: async () => channel }, new AbortController().signal);
+      expect(result.terminal).toBe(path === "complete" ? "completed" : "degraded");
+      expect(order).toEqual(["attestation", "handshake", ...(path === "bad-handshake" ? [] : ["activate", "task"]),
+        "revoke", "cleanup", "close"]);
+    });
   test("spawns exact Node and withholds the task until a correlated handshake success", async () => {
     const { runPiChild } = await loadModule<RunnerModule>("../src/runner.ts", "runner");
     const child = new FakeChild();
@@ -1499,7 +1551,7 @@ describe("Task 6 exact Pi child launch", () => {
     ["escaped provider environment with BOM", "dummy-openai-value"],
     ["malformed escaped provider environment", "dummy-openai-value"],
     ["projected stored auth", "selected-provider-file-secret"],
-    ["delegation bearer", "c".repeat(64)],
+    ["delegation bearer", randomBytes(32).toString("hex")],
   ] as const)("fails closed when assistant output contains an exact %s credential value", async (_source, secret) => {
     const { runPiChild } = await loadModule<RunnerModule>("../src/runner.ts", "runner");
     const child = new FakeChild();
@@ -1540,7 +1592,7 @@ describe("Task 6 exact Pi child launch", () => {
 
     const delegatedRequest = { ...request, ...(_source === "delegation bearer" ? {
       openDelegation: async () => ({ endpoint: "http://127.0.0.1:41234/v1/operation", token: secret,
-        revoke: () => undefined, close: async () => undefined }),
+        activate: () => true, revoke: () => undefined, close: async () => undefined }),
     } : {}) };
     const result = await runPiChild(delegatedRequest as never, new AbortController().signal);
 

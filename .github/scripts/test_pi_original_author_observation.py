@@ -25,8 +25,15 @@ def case():
     gate = fixture.PromptGate(NONCE)
     for operation in gate.ops:
         exact = fixture.compact(operation["params"])
+        params = operation["params"]
+        if operation["tool"] == "bash":
+            summary = "Command summary: " + params["command"].replace("\\", "\\\\") + "\nShell: /bin/bash"
+        elif operation["tool"] == "edit":
+            summary = "Target: " + params["path"] + "\nApply 1 edit(s) to the file."
+        else:
+            summary = "Target: " + params["path"] + "\nWrite %d bytes. This may replace an existing file." % len(params["content"].encode())
         gate.feed(("Allow governed operation?\nDelegated " + operation["tool"] + " in " + PROJECT
-                   + "\n" + exact + "\nSHA-256: " + fixture.sha(exact.encode())
+                   + "\n" + summary + "\nSHA-256: " + fixture.sha(exact.encode())
                    + "\nThe parent executes this exact request\n→ Yes\n  No\n").encode())
         if gate.consent(PROJECT) == b"j":
             gate.feed("   Yes\n→ No\n".encode())
@@ -111,6 +118,8 @@ class OriginalAuthorTest(unittest.TestCase):
 
     def test_replays_owned_author_case(self):
         observed = self.observe()
+        self.assertNotIn(("before-" + NONCE).encode(), self.files["parent.ansi"])
+        self.assertNotIn(b'"newText"', self.files["parent.ansi"])
         self.assertEqual(observed["author_read"]["path"], "effect-" + NONCE + ".txt")
         self.assertEqual(observed["retained_effect_sha256"]["file"], fixture.sha(("after-" + NONCE).encode()))
 

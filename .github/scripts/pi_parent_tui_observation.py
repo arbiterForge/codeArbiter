@@ -79,6 +79,40 @@ def declined_write(nonce):
     require(type(nonce) is str and re.fullmatch(r"[0-9a-f]{16}", nonce), "fixture-nonce")
     return {"tool": "write", "params": {"path": "declined-" + nonce + ".txt", "content": "declined-" + nonce}}
 
+def matches_prompt(text, operation, cwd, digest):
+    """Match the trusted fixture's visible summary and digest without requiring file bytes."""
+    params = operation["params"]
+    tool = operation["tool"]
+    rows = [row.strip() for row in text.splitlines()]
+
+    def one_row(prefix, expected):
+        return [row for row in rows if row.startswith(prefix)] == [prefix + expected]
+
+    required = ("The parent executes this exact request", "Yes", "No")
+    if not all(value in text for value in required):
+        return False
+    # The fixture uses printable ASCII fields. Literal backslashes in the
+    # printf format and Windows paths are doubled in the parent's summary.
+    if not one_row("Delegated ", tool + " in " + cwd.replace("\\", "\\\\")) or not one_row("SHA-256: ", digest):
+        return False
+    if compact(params) in text or re.search(r'"(?:content|edits|oldText|newText|command)"\s*:', text):
+        return False
+    if tool == "bash":
+        return one_row("Command summary: ", params["command"].replace("\\", "\\\\"))
+    target = "Target: " + params["path"]
+    if not one_row("Target: ", params["path"]):
+        return False
+    if tool == "write":
+        action = "Write %d bytes. This may replace an existing file." % len(params["content"].encode())
+        payloads = [params["content"]]
+    else:
+        action = "Apply %d edit(s) to the file." % len(params["edits"])
+        payloads = [edit[key] for edit in params["edits"] for key in ("oldText", "newText")]
+    # The declined canary is itself a prefix of the target filename. Mask one
+    # exact target occurrence only. A repeated value elsewhere is a disclosure.
+    remainder = text.replace(target, "", 1)
+    return action in rows and not any(value in remainder for value in payloads)
+
 class PromptGate:
     def __init__(self, nonce):
         self.nonce = nonce
@@ -117,9 +151,7 @@ class PromptGate:
         if title not in text:
             return None
         text = text[text.rfind(title):]
-        required = ("Delegated " + operation["tool"] + " in " + cwd, exact,
-                    "SHA-256: " + digest, "The parent executes this exact request", "Yes", "No")
-        if not all(value in text for value in required):
+        if not matches_prompt(text, operation, cwd, digest):
             return None
         event = {"operation": self.index, "tool": operation["tool"], "params_sha256": digest,
                  "new_output_start": self.consumed, "new_output_end": len(self.raw),

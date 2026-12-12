@@ -11,7 +11,7 @@ var define_CODEARBITER_PI_TOOL_CLASSES_default = { bash: "EXEC", codearbiter_bac
 import { lstat as lstat6, readFile as readFile6, realpath as realpath9 } from "node:fs/promises";
 import { realpathSync as realpathSync7 } from "node:fs";
 import { createRequire as createRequire2 } from "node:module";
-import { delimiter, dirname as dirname7, isAbsolute as isAbsolute10, resolve as resolve17 } from "node:path";
+import { delimiter, dirname as dirname8, isAbsolute as isAbsolute10, resolve as resolve17 } from "node:path";
 import { fileURLToPath as fileURLToPath5, pathToFileURL as pathToFileURL2 } from "node:url";
 import { types as utilTypes10 } from "node:util";
 
@@ -287,6 +287,31 @@ function safeDiagnostic(value, maxChars = 2e3, benignPaths = []) {
   const normalized2 = restore(redactSecrets2(masked)).replace(/\r\n?/gu, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu, "\uFFFD").trim();
   return normalized2.length <= maxChars ? normalized2 : `${normalized2.slice(0, maxChars)}\u2026`;
 }
+function safeDiagnosticLine(value, limit) {
+  if (limit < 1) return "";
+  const text2 = redactSecrets2(String(value));
+  let result3 = "";
+  let offset = 0;
+  for (const character of text2) {
+    let part = character;
+    if (character === "\\") part = "\\\\";
+    else if (character === "\n") part = "\\n";
+    else if (character === "\r") part = "\\r";
+    else if (character === "	") part = "\\t";
+    else if (character === " ") {
+      if (offset === 0 || offset === text2.length - 1 || text2[offset - 1] === " " || text2[offset + 1] === " ") {
+        part = "\\u0020";
+      }
+    } else if (/[\p{Cc}\p{Cf}\p{Cs}\p{Z}]/u.test(character)) {
+      const hex = character.codePointAt(0).toString(16);
+      part = "\\u" + (hex.length > 4 ? "{" + hex + "}" : hex.padStart(4, "0"));
+    }
+    offset += character.length;
+    if (result3.length + part.length > limit - Number(offset < text2.length)) return result3 + "\u2026";
+    result3 += part;
+  }
+  return result3;
+}
 function redactJson(value, depth = 0) {
   if (depth > 32) return "[REDACTED OVERSIZE VALUE]";
   if (typeof value === "string") return safeDiagnostic(value, 16e3);
@@ -410,20 +435,6 @@ function resolveGitExecutable(projectCwd, platform = process.platform, pathValue
     throw new Error("codeArbiter could not resolve an absolute trusted Git executable; run /ca-doctor.");
   }
   return executable;
-}
-function windowsTaskkillExecutable() {
-  if (process.platform !== "win32") return void 0;
-  const systemRoot = process.env.SystemRoot ?? process.env.WINDIR;
-  if (systemRoot === void 0 || !win322.isAbsolute(systemRoot)) return void 0;
-  const candidate = canonicalExecutable(win322.join(systemRoot, "System32", "taskkill.exe"), "win32");
-  if (candidate === void 0) return void 0;
-  let canonicalRoot;
-  try {
-    canonicalRoot = realpathSync2(systemRoot);
-  } catch {
-    return void 0;
-  }
-  return lexicallyInside(candidate, canonicalRoot, "win32") ? candidate : void 0;
 }
 function validResponse(value) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
@@ -785,16 +796,51 @@ async function readWorkflowRecoverySnapshot(bridge, context, activation) {
     context.signal?.removeEventListener("abort", abort);
   }
 }
-var WINDOWS_TASKKILL_TIMEOUT_MS = 1e3;
+var WINDOWS_BRIDGE_JOB = `
+import ctypes as c
+from ctypes import wintypes as w
+import runpy, sys
+
+class BasicLimits(c.Structure):
+    _fields_ = [
+        ("PerProcessUserTimeLimit", c.c_longlong), ("PerJobUserTimeLimit", c.c_longlong),
+        ("LimitFlags", w.DWORD), ("MinimumWorkingSetSize", c.c_size_t),
+        ("MaximumWorkingSetSize", c.c_size_t), ("ActiveProcessLimit", w.DWORD),
+        ("Affinity", c.c_size_t), ("PriorityClass", w.DWORD), ("SchedulingClass", w.DWORD),
+    ]
+
+class ExtendedLimits(c.Structure):
+    _fields_ = [
+        ("BasicLimitInformation", BasicLimits), ("IoInfo", c.c_ulonglong * 6),
+        ("ProcessMemoryLimit", c.c_size_t), ("JobMemoryLimit", c.c_size_t),
+        ("PeakProcessMemoryUsed", c.c_size_t), ("PeakJobMemoryUsed", c.c_size_t),
+    ]
+
+kernel = c.WinDLL("kernel32", use_last_error=True)
+kernel.CreateJobObjectW.argtypes = [c.c_void_p, w.LPCWSTR]
+kernel.CreateJobObjectW.restype = w.HANDLE
+kernel.SetInformationJobObject.argtypes = [w.HANDLE, c.c_int, c.c_void_p, w.DWORD]
+kernel.SetInformationJobObject.restype = w.BOOL
+kernel.GetCurrentProcess.restype = w.HANDLE
+kernel.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
+kernel.AssignProcessToJobObject.restype = w.BOOL
+
+job = kernel.CreateJobObjectW(None, None)
+limits = ExtendedLimits()
+limits.BasicLimitInformation.LimitFlags = 0x00002000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+if not job or not kernel.SetInformationJobObject(job, 9, c.byref(limits), c.sizeof(limits)):
+    raise SystemExit(1)
+if not kernel.AssignProcessToJobObject(job, kernel.GetCurrentProcess()):
+    raise SystemExit(1)
+# The kernel closes the sole Job handle on interpreter exit, including abrupt termination.
+del sys.argv[0]
+runpy.run_path(sys.argv[0], run_name="__main__")
+`;
 var KILL_SETTLE_DEADLINE_MS = 2e3;
-function killTree(child, taskkillExecutable) {
+function killTree(child) {
   if (child.pid === void 0) return;
   if (process.platform === "win32") {
-    if (taskkillExecutable === void 0) {
-      child.kill("SIGKILL");
-      return;
-    }
-    void killWindowsTree(child, taskkillExecutable);
+    child.kill("SIGKILL");
     return;
   }
   try {
@@ -802,48 +848,6 @@ function killTree(child, taskkillExecutable) {
   } catch {
     child.kill("SIGKILL");
   }
-}
-function killWindowsTree(child, taskkillExecutable) {
-  return new Promise((resolveKill) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      resolveKill();
-    };
-    let helper;
-    try {
-      helper = spawn(taskkillExecutable, ["/pid", String(child.pid), "/t", "/f"], {
-        env: minimalEnvironment(),
-        shell: false,
-        stdio: "ignore",
-        windowsHide: true
-      });
-    } catch {
-      child.kill("SIGKILL");
-      finish();
-      return;
-    }
-    const timer = setTimeout(() => {
-      try {
-        helper.kill("SIGKILL");
-      } catch {
-      }
-      child.kill("SIGKILL");
-      finish();
-    }, WINDOWS_TASKKILL_TIMEOUT_MS);
-    timer.unref?.();
-    helper.once("error", () => {
-      clearTimeout(timer);
-      child.kill("SIGKILL");
-      finish();
-    });
-    helper.once("close", (code) => {
-      clearTimeout(timer);
-      if (code !== 0) child.kill("SIGKILL");
-      finish();
-    });
-  });
 }
 var BRIDGE_CORRELATION_RE = /^[a-f0-9]{64}$/u;
 function normalizedRequest(request) {
@@ -894,9 +898,7 @@ var BridgeClient = class {
       throw new Error("bridge executable identity is invalid");
     }
     if (!lexicallyInside(script, root)) throw new Error("bridge script is outside the installed package");
-    const taskkill = windowsTaskkillExecutable();
-    if (process.platform === "win32" && taskkill === void 0) throw new Error("taskkill is unavailable");
-    return { git, python, root, script, ...taskkill === void 0 ? {} : { taskkill } };
+    return { git, python, root, script };
   }
   failure(request, detail) {
     const category = this.options.toolClasses[request.tool ?? ""] ?? "OTHER";
@@ -962,7 +964,8 @@ var BridgeClient = class {
     return await new Promise((resolveResponse) => {
       let child;
       try {
-        child = spawnImpl(paths.python, [...this.options.pythonPrefixArgs ?? [], "-B", paths.script], {
+        const bootstrap = process.platform === "win32" ? ["-I", "-S", "-X", "utf8", "-c", WINDOWS_BRIDGE_JOB] : [];
+        child = spawnImpl(paths.python, [...this.options.pythonPrefixArgs ?? [], "-B", ...bootstrap, paths.script], {
           cwd: paths.root,
           detached: process.platform !== "win32",
           env: minimalEnvironment({ git: paths.git, python: paths.python }, userHome),
@@ -997,7 +1000,7 @@ var BridgeClient = class {
       const failAndKill = (value) => {
         if (reason !== void 0) return;
         reason = value;
-        killTree(child, paths.taskkill);
+        killTree(child);
         settleDeadline = setTimeout(() => finishFailure(value), KILL_SETTLE_DEADLINE_MS);
         settleDeadline.unref?.();
       };
@@ -1706,6 +1709,13 @@ function windowsRefusalReasonFromMessage(message) {
   const candidate = match?.[1];
   return candidate !== void 0 && WINDOWS_SUPERVISOR_REFUSAL_REASONS.includes(candidate) ? candidate : void 0;
 }
+var UncertainProcessTreeLaunch = class extends Error {
+  processId;
+  constructor(message, processId) {
+    super(message);
+    this.processId = processId;
+  }
+};
 var windowsMetadata = /* @__PURE__ */ new WeakMap();
 function positivePid(pid) {
   return Number.isSafeInteger(pid) && (pid ?? 0) > 0;
@@ -2065,6 +2075,7 @@ function startWindowsJobGuard(pid, timing) {
   return Object.freeze({
     ready,
     exitCode,
+    active: () => !closed && !intentional && !protocolFailed && !outputEnded && helper.exitCode === null && helper.signalCode === null,
     stall() {
       return stallDiagnostic;
     },
@@ -2214,7 +2225,15 @@ var WindowsContainedProcess = class extends EventEmitter {
     this.stdio = [supervisor.stdin, supervisor.stdout, supervisor.stderr, supervisor.stdio[3]];
     windowsMetadata.set(this, { guard: guard2, ready: Promise.resolve(true), rootPid });
     supervisor.once("error", (error) => this.emit("error", error));
+    let exitForwarded = false;
     let closeForwarded = false;
+    const forwardExit = (code, signal) => {
+      if (exitForwarded) return;
+      exitForwarded = true;
+      this.exitCode = code;
+      this.signalCode = signal;
+      this.emit("exit", code, signal);
+    };
     const waitReadableDrain = (stream) => {
       if (stream.readableEnded === true) return Promise.resolve();
       return new Promise((resolveDrain) => {
@@ -2249,6 +2268,7 @@ var WindowsContainedProcess = class extends EventEmitter {
     const handleSupervisorClose = (code, signal, drainBeforeJob = false) => {
       if (closeForwarded) return;
       closeForwarded = true;
+      forwardExit(code, signal);
       for (const index of [3, 4, 5, 6]) closeSupervisorPipe(index);
       const finalize = async () => {
         if (drainBeforeJob) await drainFacadeOutput();
@@ -2262,14 +2282,17 @@ var WindowsContainedProcess = class extends EventEmitter {
         this.emit("close", code, signal);
       });
     };
-    void guard2.exitCode.then((code) => {
-      if (code !== void 0) handleSupervisorClose(code, null, true);
-    });
     const handleSupervisorExit = (code, signal) => {
+      if (closeForwarded) return;
+      forwardExit(null, signal);
       setTimeout(() => {
         if (!closeForwarded) handleSupervisorClose(code === null || code === 0 ? 72 : code, signal);
       }, WINDOWS_NATIVE_EXIT_PRIORITY_MS);
     };
+    void guard2.exitCode.then((code) => {
+      if (code !== void 0) handleSupervisorClose(code, null, true);
+      else handleSupervisorExit(null, null);
+    });
     supervisor.once("exit", handleSupervisorExit);
     if (supervisor.exitCode !== null || supervisor.signalCode !== null) {
       queueMicrotask(() => handleSupervisorExit(supervisor.exitCode, supervisor.signalCode));
@@ -2286,6 +2309,7 @@ async function spawnProcessTree(command, args, options) {
     throw new Error("process-tree launch identities are invalid");
   }
   if (process.platform !== "win32") {
+    if (options.startAuthority && !options.startAuthority.current()) throw new Error("Process launch authority retired");
     return spawn2(canonicalCommand, [...args], { ...processTreeSpawnOptions(process.platform), cwd: canonicalCwd, env: options.env, stdio: [...options.stdio] });
   }
   const timing = normalizedTiming({ verifyMs: WINDOWS_JOB_READY_IDLE_MS });
@@ -2323,35 +2347,44 @@ async function spawnProcessTree(command, args, options) {
     throw new Error("Windows parent-death leash unavailable: pipe-unavailable");
   }
   leashPipe.on?.("error", () => void 0);
-  const launchWritten = await writeBoundedControl(launchPipe, launchRecord, timing.verifyMs);
-  const controlWritten = launchWritten && await writeBoundedControl(controlPipe, plan.control, timing.verifyMs);
-  const status = controlWritten ? await readStarted(statusPipe, timing.verifyMs) : void 0;
-  const actualPid = status?.outcome === "started" ? status.pid : void 0;
-  if (!positivePid(actualPid) || actualPid === rootPid) {
+  let mayHaveStarted = false;
+  let observedPid = null;
+  let diagnostic = "Windows contained Pi launch was refused";
+  try {
+    if (!await writeBoundedControl(launchPipe, launchRecord, timing.verifyMs) || !controlPipe || !statusPipe) {
+      throw new Error(diagnostic + ": pipe-unavailable");
+    }
+    const authority = options.startAuthority;
+    if (authority && (!await authority.revalidate() || !authority.current())) throw new Error("Process launch authority retired");
+    if (!guard2.active() || supervisor.exitCode !== null || supervisor.signalCode !== null) {
+      throw new Error(diagnostic + ": ready-timeout");
+    }
+    mayHaveStarted = true;
+    const controlWritten = await writeBoundedControl(controlPipe, plan.control, timing.verifyMs);
+    const status = controlWritten ? await readStarted(statusPipe, timing.verifyMs) : void 0;
+    const actualPid = status?.outcome === "started" ? status.pid : void 0;
+    if (!positivePid(actualPid) || actualPid === rootPid) {
+      if (status?.reason !== void 0) diagnostic += ": " + status.reason;
+      if (status?.reason === "proto-overflow" || status?.reason === "launch-malformed") mayHaveStarted = false;
+      throw new Error(diagnostic);
+    }
+    observedPid = actualPid;
+    diagnostic = "Windows contained Pi exit watch was refused: ready-timeout";
+    if (!await guard2.arm(actualPid) || !guard2.active()) throw new Error(diagnostic);
+    return new WindowsContainedProcess(supervisor, actualPid, guard2, rootPid);
+  } catch (error) {
     try {
       leashPipe.end();
     } catch {
     }
-    await guard2.close(timing.verifyMs);
+    await guard2.close(timing.verifyMs).catch(() => false);
     try {
       supervisor.kill("SIGKILL");
     } catch {
     }
-    throw new Error(`Windows contained Pi launch was refused${status?.reason === void 0 ? "" : `: ${status.reason}`}`);
+    if (mayHaveStarted) throw new UncertainProcessTreeLaunch(diagnostic, observedPid);
+    throw error;
   }
-  if (!await guard2.arm(actualPid)) {
-    try {
-      leashPipe.end();
-    } catch {
-    }
-    await guard2.close(timing.verifyMs);
-    try {
-      supervisor.kill("SIGKILL");
-    } catch {
-    }
-    throw new Error("Windows contained Pi exit watch was refused: ready-timeout");
-  }
-  return new WindowsContainedProcess(supervisor, actualPid, guard2, rootPid);
 }
 async function openProcessTree(command, args, options, dependencies = {}) {
   const child = await (dependencies.spawnTree ?? spawnProcessTree)(command, args, options);
@@ -3947,9 +3980,13 @@ function createNativePlanController(pi, options) {
       return void 0;
     }
   };
-  const clear = () => {
-    owned2 = void 0;
+  const replace = (value) => {
+    const previous = owned2?.state.mode ?? "execute";
+    owned2 = value;
+    const next = owned2?.state.mode ?? "execute";
+    if (previous !== next) options.onModeChange?.(next);
   };
+  const clear = () => replace(void 0);
   const currentOwned = () => {
     if (owned2 === void 0 || lifecycle() !== owned2.lease) return void 0;
     return owned2;
@@ -4009,7 +4046,7 @@ function createNativePlanController(pi, options) {
         context.ui.notify(PLAN_COMMAND_DIAGNOSIS, "error");
         return;
       }
-      owned2 = Object.freeze({ ...base, state });
+      replace(Object.freeze({ ...base, state }));
       context.ui.notify(taskStatusMessage(state), "info");
       return;
     }
@@ -4029,7 +4066,7 @@ function createNativePlanController(pi, options) {
         context.ui.notify(PLAN_COMMAND_DIAGNOSIS, "error");
         return;
       }
-      owned2 = Object.freeze({ ...value, state: disk.state });
+      replace(Object.freeze({ ...value, state: disk.state }));
       context.ui.notify(taskStatusMessage(disk.state), "info");
       return;
     }
@@ -4086,7 +4123,7 @@ function createNativePlanController(pi, options) {
         context.ui.notify(PLAN_COMMAND_DIAGNOSIS, "error");
         return;
       }
-      owned2 = Object.freeze({ ...value, state: next });
+      replace(Object.freeze({ ...value, state: next }));
       context.ui.notify(action === "approve" ? "Plan approved. Execute mode active." : "Plan draft preserved. Execute mode active.", "info");
       return;
     }
@@ -4125,7 +4162,7 @@ function createNativePlanController(pi, options) {
       if (disk === void 0 || !ownershipValid() || !stable(base, context)) return;
       const restored = restorePlanSessionState(entries, disk.content);
       if (restored === void 0 || !stable(base, context)) return;
-      owned2 = Object.freeze({ ...base, state: restored });
+      replace(Object.freeze({ ...base, state: restored }));
     },
     clear,
     mode() {
@@ -6446,12 +6483,39 @@ function currentMode(getMode) {
 }
 function registryOwns(pi, tool, wrapperSourcePath) {
   try {
-    if (!pi.getActiveTools().includes(tool)) return false;
-    const info = pi.getAllTools().find((candidate) => candidate.name === tool);
-    return info !== void 0 && samePath(info.sourceInfo.path, wrapperSourcePath);
+    if (pi.getActiveTools().filter((name) => name === tool).length !== 1) return false;
+    const matches = pi.getAllTools().filter((candidate) => candidate.name === tool);
+    return matches.length === 1 && samePath(matches[0].sourceInfo.path, wrapperSourcePath);
   } catch {
     return false;
   }
+}
+function delegationMessage(tool, cwd, params, description) {
+  const worktree = safeDiagnosticLine(cwd, 280);
+  if (description !== void 0 && typeof description !== "string") {
+    return [
+      "Release file hold only?",
+      `Working directory: ${worktree}`,
+      `Target: ${safeDiagnosticLine(description.target, 380)}`,
+      `Earlier operation: ${description.operationId}`,
+      `Before: ${description.previousHash}`,
+      `Current: ${description.currentHash}`,
+      "The earlier outcome remains unknown. Review the current file and confirm no writer is active.",
+      "This records a decision to release the hold. It leaves the file unchanged. A new request and approval are required to write."
+    ].join("\n");
+  }
+  const exact = JSON.stringify(params);
+  const action = tool === "bash" ? [
+    `Command summary: ${safeDiagnosticLine(params.command, 650)}`,
+    ...description === void 0 ? [] : [safeDiagnosticLine(description, 360)],
+    "Approved commands have host filesystem and network access."
+  ] : [`Target: ${safeDiagnosticLine(params.path, 500)}`, tool === "write" ? `Write ${Buffer.byteLength(String(params.content), "utf8")} bytes. This may replace an existing file.` : `Apply ${Array.isArray(params.edits) ? params.edits.length : 1} edit(s) to the file.`];
+  return [
+    `Delegated ${tool} in ${worktree}`,
+    ...action,
+    `SHA-256: ${createHash5("sha256").update(exact).digest("hex")}`,
+    "The parent executes this exact request on the trusted host. Decline if the summary is insufficient."
+  ].join("\n");
 }
 function confirmationMessage(actions2, cwd, consequence) {
   return [
@@ -6488,7 +6552,7 @@ function fixedFallbackSessionId() {
 function executionCwd(context, fallback) {
   return context !== null && typeof context === "object" && typeof context.cwd === "string" ? context.cwd : fallback;
 }
-function wrappedDefinition(pi, toolName, factory, nativeFactory, category, cwd, bridge, boundGeneration, activeGeneration, isReady, sessionIdFor, permissionPolicy, getMode, permissionAudit, wrapperSourcePath, projectTrust, onTrustWithdrawn, allowNativeFallback = true, bridgeToolName = toolName, delegatedConfirmation) {
+function wrappedDefinition(pi, toolName, factory, nativeFactory, category, cwd, bridge, boundGeneration, activeGeneration, isReady, sessionIdFor, permissionPolicy, getMode, permissionAudit, wrapperSourcePath, projectTrust, onTrustWithdrawn, allowNativeFallback = true, bridgeToolName = toolName, delegated) {
   const original = factory(cwd);
   if (original.name !== toolName || typeof original.execute !== "function") {
     throw new Error(`Pi built-in ${toolName} factory identity is invalid; run /ca-doctor.`);
@@ -6581,18 +6645,18 @@ function wrappedDefinition(pi, toolName, factory, nativeFactory, category, cwd, 
       }
       const executeOriginal = async () => await originalExecute.call(original, toolCallId, approved, signal, onUpdate, context);
       const revalidate = () => {
-        const requestStable = currentMode(getMode) === mode && registryOwns(pi, toolName, wrapperSourcePath) && original.execute === originalExecute && matchesSnapshot(params, approved) && signal?.aborted !== true;
+        const requestStable = currentMode(getMode) === mode && registryOwns(pi, toolName, wrapperSourcePath) && original.execute === originalExecute && matchesSnapshot(params, approved) && (delegated === void 0 || delegated.current()) && signal?.aborted !== true;
         if (!requestStable) return "request-stale";
         if (!trustHeld()) return "lifecycle-stale";
         return activeGeneration() === generation && generation === boundGeneration && isReady() ? "current" : "lifecycle-stale";
       };
-      if (policy.decision === "ask" || delegatedConfirmation !== void 0) {
+      if (policy.decision === "ask" || delegated !== void 0) {
         const confirmation = confirmationUi(context);
         if (confirmation === void 0) {
           await audit("denied");
           return failTool("Pi confirmation UI is unavailable; mutation blocked.");
         }
-        if (!registryOwns(pi, toolName, wrapperSourcePath) || original.execute !== originalExecute) {
+        if (!registryOwns(pi, toolName, wrapperSourcePath) || original.execute !== originalExecute || delegated !== void 0 && revalidate() !== "current") {
           await audit("denied");
           return failTool("Pi tool ownership changed before confirmation; mutation blocked; run /ca-doctor.");
         }
@@ -6601,7 +6665,7 @@ function wrappedDefinition(pi, toolName, factory, nativeFactory, category, cwd, 
           confirmed = await confirmation.confirm.call(
             confirmation.ui,
             CONFIRMATION_TITLE,
-            delegatedConfirmation ?? (policy.decision === "ask" ? confirmationMessage(policy.confirmation.actionClasses, policy.confirmation.cwd, policy.confirmation.consequence) : "Allow this exact governed operation?"),
+            delegated?.confirmation ?? (policy.decision === "ask" ? confirmationMessage(policy.confirmation.actionClasses, policy.confirmation.cwd, policy.confirmation.consequence) : "Allow this exact governed operation?"),
             { timeout: CONFIRMATION_TIMEOUT_MS, signal }
           ) === true;
         } catch {
@@ -6631,7 +6695,7 @@ function wrappedDefinition(pi, toolName, factory, nativeFactory, category, cwd, 
           return failTool("Pi permission allowance became stale; operation blocked; run /ca-doctor.");
         }
       }
-      const result3 = await executeOriginal();
+      const result3 = delegated === void 0 ? await executeOriginal() : await delegated.effect(approved, () => revalidate() === "current");
       if (activeGeneration() !== generation) return result3;
       if (category === "READ") {
         const patch = applyToolResultNotice(result3, response);
@@ -6773,6 +6837,16 @@ var EnforcementInstaller = class {
       this.delegatedBuiltins = { pi, bridge, options, generation: this.lifecycleGeneration };
     }
   }
+  /** Parent dispatch cannot revive enforcement after the host withdraws trust. */
+  delegationReady(context) {
+    const saved = this.delegatedBuiltins;
+    if (!saved || saved.generation !== this.lifecycleGeneration || !this.ready) return false;
+    if (!liveProjectTrust(context, saved.options.projectTrust) || !liveProjectTrust(void 0, saved.options.projectTrust)) {
+      this.revokeForTrustWithdrawal();
+      return false;
+    }
+    return context.cwd === saved.options.cwd && currentMode(saved.options.getMode ?? (() => "execute")) === "execute" && confirmationUi(context) !== void 0 && registryOwns(saved.pi, "codearbiter_dispatch", saved.options.wrapperSourcePath);
+  }
   /** Reuse the parent's final gate while substituting only its owned effect executor.
    * Context is the original parent dispatch context, never child-supplied data. */
   async executeDelegated(tool, toolCallId, params, signal, context, effect, executionDescription) {
@@ -6780,7 +6854,7 @@ var EnforcementInstaller = class {
       isError: true,
       content: [{ type: "text", text: "Parent permission gate refused the delegated operation." }]
     } });
-    if (context.mode !== "tui" || context.hasUI !== true || typeof context.ui?.confirm !== "function") {
+    if (confirmationUi(context) === void 0) {
       return { ...declined(), reason: "no-parent-ui" };
     }
     const saved = this.delegatedBuiltins;
@@ -6791,27 +6865,22 @@ var EnforcementInstaller = class {
     const policy = options.permissionPolicy ?? compileBuiltinPermissionPolicy(options.descriptor, {});
     if (policy === void 0) return declined();
     let admitted = false;
-    const factory = () => ({ name: tool, execute: async (_id, approved) => {
-      admitted = true;
-      return await effect(approved);
-    } });
+    const registered = this.definitions.get(tool);
+    if (!registered || this.definitionGenerations.get(tool) !== generation) return declined();
+    const registeredExecute = registered.execute;
+    const factory = options.factories[tool];
     let snapshot2;
     try {
       snapshot2 = canonicalSnapshot(params);
     } catch {
       return declined();
     }
-    const exact = JSON.stringify(snapshot2);
-    const confirmation = `Delegated ${tool} in ${options.cwd}
-${exact}
-SHA-256: ${createHash5("sha256").update(exact).digest("hex")}
-` + (executionDescription === void 0 ? "" : `${executionDescription}
-`) + "The parent executes this exact request on the trusted host. Approved commands have host filesystem and network access.";
+    const confirmation = delegationMessage(tool, options.cwd, snapshot2, executionDescription);
     const definition = wrappedDefinition(
       pi,
       tool,
-      factory,
-      factory,
+      () => registered,
+      () => registered,
       options.descriptor[tool] ?? "OTHER",
       options.cwd,
       bridge,
@@ -6827,7 +6896,14 @@ SHA-256: ${createHash5("sha256").update(exact).digest("hex")}
       () => this.revokeForTrustWithdrawal(),
       false,
       tool,
-      confirmation
+      {
+        confirmation,
+        current: () => this.delegatedBuiltins === saved && this.definitions.get(tool) === registered && registered.execute === registeredExecute && options.factories[tool] === factory && context.cwd === options.cwd && currentMode(options.getMode ?? (() => "execute")) === "execute" && confirmationUi(context) !== void 0 && matchesSnapshot(params, snapshot2),
+        effect: async (approved, current) => {
+          admitted = true;
+          return await effect(approved, current);
+        }
+      }
     );
     try {
       const result3 = await definition.execute(toolCallId, snapshot2, signal, void 0, context);
@@ -9069,9 +9145,15 @@ async function runPiChild(request, signal) {
     }
   };
   let delegationCleanup;
+  let retired = false;
+  const retireDelegation = () => {
+    if (retired) return;
+    retired = true;
+    delegation?.revoke();
+  };
   const closeDelegation = () => delegationCleanup ??= (async () => {
     try {
-      delegation?.revoke();
+      retireDelegation();
       await delegation?.close();
       return true;
     } catch {
@@ -9094,6 +9176,7 @@ async function runPiChild(request, signal) {
       } catch {
         return await withEnvironmentCleanup(childFailure());
       }
+      if (signal.aborted) return await withEnvironmentCleanup(childFailure());
     }
     const bootstrap = encodeBootstrapEnvelope({ nonce, ...delegation === void 0 ? {} : {
       delegation: { endpoint: delegation.endpoint, token: delegation.token }
@@ -9109,21 +9192,26 @@ async function runPiChild(request, signal) {
       return await withEnvironmentCleanup(childFailure(error instanceof Error ? windowsRefusalReasonFromMessage(error.message) : void 0));
     }
     const cleanup = createProcessTreeCleanup(child);
+    child.once("exit", retireDelegation);
+    child.once("close", retireDelegation);
     let abortedDuringReadiness = signal.aborted;
     let cancellationCleanup;
     const readinessAbort = () => {
       abortedDuringReadiness = true;
+      retireDelegation();
       cancellationCleanup ??= cleanup.terminate("cancelled");
     };
     if (!abortedDuringReadiness) signal.addEventListener("abort", readinessAbort, { once: true });
     const containmentReady = await cleanup.ready();
     signal.removeEventListener("abort", readinessAbort);
     if (abortedDuringReadiness || signal.aborted) {
+      retireDelegation();
       cancellationCleanup ??= cleanup.terminate("cancelled");
       await cancellationCleanup;
       return await withEnvironmentCleanup(childFailure());
     }
     if (!containmentReady) {
+      retireDelegation();
       await cleanup.terminate("startup_failure");
       return await withEnvironmentCleanup(childFailure());
     }
@@ -9165,6 +9253,7 @@ async function runPiChild(request, signal) {
       const finishFailure = (reason = "protocol_error") => {
         if (failed || settled) return;
         failed = true;
+        retireDelegation();
         try {
           child.stdin.end();
         } catch {
@@ -9238,6 +9327,17 @@ async function runPiChild(request, signal) {
               finishFailure("protocol_error");
               return;
             }
+            if (delegation !== void 0) {
+              try {
+                if (retired || !delegation.activate()) {
+                  finishFailure("protocol_error");
+                  return;
+                }
+              } catch {
+                finishFailure("protocol_error");
+                return;
+              }
+            }
             phase = "await-task-ack";
             writeInput(taskRecord);
           } else if (phase === "await-task-ack") {
@@ -9281,6 +9381,7 @@ async function runPiChild(request, signal) {
             return;
           }
           phase = "complete";
+          retireDelegation();
           endInput();
         } else {
           finishFailure("protocol_error");
@@ -9311,6 +9412,7 @@ async function runPiChild(request, signal) {
       child.on("error", () => finishFailure("startup_failure"));
       timer = setTimeout(() => finishFailure("timeout"), Math.max(1, request.timeoutMs ?? 12e4));
       const handleClose = (code) => {
+        retireDelegation();
         if (code !== null) lastExitCode = code;
         if (!stdoutDecoderEnded) {
           stdoutDecoderEnded = true;
@@ -9791,9 +9893,7 @@ function createDelegationSession(options) {
   const requests = /* @__PURE__ */ new Map();
   const outcomes = /* @__PURE__ */ new Map();
   let tail = Promise.resolve();
-  const revoke = () => controller.abort();
-  options.signal?.addEventListener("abort", revoke, { once: true });
-  if (options.signal?.aborted) revoke();
+  let active = !options.requireHandshake;
   const current = () => {
     try {
       return options.isCurrent() === true;
@@ -9804,16 +9904,35 @@ function createDelegationSession(options) {
   const monitor = setInterval(() => {
     if (!current() || now() >= grant.expiresAtMonotonicMs) revoke();
   }, 50);
+  function revoke() {
+    clearInterval(monitor);
+    options.signal?.removeEventListener("abort", revoke);
+    controller.abort();
+  }
   monitor.unref();
+  options.signal?.addEventListener("abort", revoke, { once: true });
+  if (options.signal?.aborted) revoke();
   const refusal = (requestId, reason, admission = "denied") => decodeOperationResponse(encodeOperationResponse(refusalResponse(requestId, admission, reason)));
   const authorityFailure = (id) => {
-    if (controller.signal.aborted || !current()) return refusal(id, "grant-revoked", "revoked");
-    if (now() >= grant.expiresAtMonotonicMs) return refusal(id, "grant-expired", "expired");
+    if (controller.signal.aborted || !current()) {
+      revoke();
+      return refusal(id, "grant-revoked", "revoked");
+    }
+    if (now() >= grant.expiresAtMonotonicMs) {
+      revoke();
+      return refusal(id, "grant-expired", "expired");
+    }
     return void 0;
   };
   return Object.freeze({
     token,
     revoke,
+    activate() {
+      if (active || authorityFailure("invalid") !== void 0) return false;
+      active = true;
+      return true;
+    },
+    awaitingHandshake: () => !active,
     summary() {
       const values = [...outcomes.values()];
       return Object.freeze({
@@ -9830,9 +9949,7 @@ function createDelegationSession(options) {
     },
     async settle() {
       revoke();
-      clearInterval(monitor);
       await tail;
-      options.signal?.removeEventListener("abort", revoke);
     },
     async handle(presented, text2) {
       if (!tokenMatches(token, presented)) return refusal("invalid", "token-invalid");
@@ -9844,6 +9961,7 @@ function createDelegationSession(options) {
       }
       const denied = authorityFailure(request.requestId);
       if (denied !== void 0) return denied;
+      if (!active) return refusal(request.requestId, "grant-revoked", "revoked");
       const prior = requests.get(request.requestId);
       if (prior !== void 0) return prior.digest === request.digest ? await prior.response : refusal(request.requestId, "operation-id-reused");
       if (!grant.tools.includes(request.tool)) return refusal(request.requestId, "tool-not-delegated");
@@ -9876,17 +9994,28 @@ function createDelegationSession(options) {
 }
 async function startDelegationChannel(options) {
   const session = createDelegationSession(options);
+  const maxHeaders = 16;
   const server = createServer2(async (request, response) => {
-    const deny = () => {
-      response.writeHead(403);
+    const deny = (status = 403) => {
+      response.writeHead(status);
       response.end();
       request.resume();
     };
+    if (request.rawHeaders.length > maxHeaders * 2) {
+      deny(431);
+      return;
+    }
     const auth = request.headers.authorization;
-    if (request.method !== "POST" || request.url !== "/v1/operation" || request.headers.origin !== void 0 || typeof auth !== "string" || !tokenMatches(session.token, auth.startsWith("Bearer ") ? auth.slice(7) : void 0)) {
+    if (request.method !== "POST" || request.url !== "/v1/operation" || request.headers.origin !== void 0 || request.socket.remoteAddress !== "127.0.0.1" || request.headersDistinct.authorization?.length !== 1 || typeof auth !== "string" || !tokenMatches(session.token, auth.startsWith("Bearer ") ? auth.slice(7) : void 0)) {
       deny();
       return;
     }
+    const media = request.headersDistinct["content-type"];
+    if (media?.length !== 1 || !/^application\/json(?:[ \t]*;[ \t]*charset[ \t]*=[ \t]*(?:utf-8|"utf-8"))?$/iu.test(media[0])) {
+      deny(415);
+      return;
+    }
+    const premature = session.awaitingHandshake();
     const chunks = [];
     let bytes = 0;
     try {
@@ -9901,7 +10030,8 @@ async function startDelegationChannel(options) {
         }
         chunks.push(chunk);
       }
-      const result3 = await session.handle(session.token, Buffer.concat(chunks).toString("utf8"));
+      const text2 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(Buffer.concat(chunks));
+      const result3 = premature ? refusalResponse("invalid", "revoked", "grant-revoked") : await session.handle(session.token, text2);
       response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
       response.end(encodeOperationResponse(result3));
     } catch {
@@ -9911,7 +10041,7 @@ async function startDelegationChannel(options) {
   });
   server.requestTimeout = 3e4;
   server.headersTimeout = 1e4;
-  server.maxHeadersCount = 16;
+  server.maxHeadersCount = maxHeaders + 1;
   server.maxConnections = 8;
   try {
     await new Promise((resolve18, reject) => {
@@ -9924,24 +10054,44 @@ async function startDelegationChannel(options) {
       endpoint: `http://127.0.0.1:${address.port}/v1/operation`,
       token: session.token,
       summary: session.summary,
+      activate: session.activate,
       revoke: session.revoke,
       close: async () => {
         session.revoke();
+        const closed = new Promise((resolve18) => server.close(() => resolve18()));
         server.closeAllConnections();
-        await new Promise((resolve18) => server.close(() => resolve18()));
-        await session.settle();
+        await Promise.all([closed, session.settle()]);
       }
     });
   } catch (error) {
     session.revoke();
     server.close();
+    await session.settle();
     throw error;
   }
 }
 
 // src/parent-delegation.ts
 async function openParentDelegation(options) {
-  if (options.role.classification !== "author" || options.parentToolCallId.trim() === "" || !options.isCurrent() || !await options.enabled() || options.signal.aborted) throw new Error("Parent delegation authority is unavailable.");
+  const retired = new AbortController();
+  const signal = AbortSignal.any([options.signal, retired.signal]);
+  const current = (check) => {
+    try {
+      if (!signal.aborted && options.isCurrent() === true && (!check || check() === true)) return true;
+    } catch {
+    }
+    retired.abort();
+    return false;
+  };
+  const enabled = async (check) => {
+    try {
+      if (current(check) && await options.enabled() === true && current(check)) return true;
+    } catch {
+    }
+    retired.abort();
+    return false;
+  };
+  if (options.role.classification !== "author" || options.parentToolCallId.trim() === "" || !await enabled()) throw new Error("Parent delegation authority is unavailable.");
   const tools = options.role.tools.filter((tool) => tool !== "read");
   const grant = deepFreeze({
     runId: options.runId,
@@ -9954,12 +10104,22 @@ async function openParentDelegation(options) {
   });
   const channel = await startDelegationChannel({
     grant,
-    isCurrent: options.isCurrent,
-    signal: options.signal,
-    execute: async (request, signal) => {
-      if (!options.isCurrent() || !await options.enabled()) return refusalResponse(request.requestId, "revoked", "grant-revoked");
+    isCurrent: current,
+    signal,
+    requireHandshake: true,
+    execute: async (request, signal2) => {
+      if (!await enabled()) return refusalResponse(request.requestId, "revoked", "grant-revoked");
+      const prepared = request.tool === "bash" ? void 0 : await options.executor.prepareFile(grant, request.tool, request.params.path);
+      if (request.tool !== "bash" && !prepared) return refusalResponse(request.requestId, "denied", "target-invalid");
+      if (signal2.aborted || !await enabled()) return refusalResponse(request.requestId, "revoked", "grant-revoked");
+      const binding = options.commandBinding;
+      const shell = !binding ? "Shell unavailable" : `Shell: ${binding.shellPath}` + (binding.commandPrefix ? ` (configured prefix SHA-256: ${createHash9("sha256").update(binding.commandPrefix).digest("hex")})` : "");
       let outcome;
-      const gated = await options.gate(request, signal, async (approved) => {
+      const gated = await options.gate(request, signal2, async (approved, check) => {
+        if (typeof check !== "function") {
+          retired.abort();
+          return { content: [], isError: true };
+        }
         outcome = await options.executor.execute({
           grant,
           requestId: request.requestId,
@@ -9967,13 +10127,16 @@ async function openParentDelegation(options) {
           params: approved,
           digest: request.digest,
           toolCallId: `${grant.callerCorrelation}:${request.requestId}`,
-          signal,
+          signal: signal2,
+          prepared,
+          authorized: () => current(check),
           permissionCorrelation: createHash9("sha256").update(`${options.parentToolCallId}:${request.requestId}`).digest("hex"),
           ...options.commandBinding === void 0 ? {} : { shellBinding: options.commandBinding },
-          isCurrent: async () => options.isCurrent() && await options.enabled()
+          isCurrent: () => enabled(check)
         });
         return { content: outcome.result?.content ?? [], isError: outcome.execution !== "completed" };
-      }, request.tool === "bash" ? `Parent shell binding: ${JSON.stringify(options.commandBinding ?? "unavailable")}` : void 0);
+      }, request.tool === "bash" ? shell : prepared?.release);
+      if (!gated.admitted && !await enabled()) return refusalResponse(request.requestId, "revoked", "grant-revoked");
       return gated.admitted && outcome !== void 0 ? outcome : refusalResponse(
         request.requestId,
         gated.reason === "no-parent-ui" ? "unavailable" : "denied",
@@ -9985,40 +10148,149 @@ async function openParentDelegation(options) {
   const monitor = setInterval(() => {
     if (observing) return;
     observing = true;
-    void options.enabled().then((enabled) => {
-      try {
-        if (!enabled || !options.isCurrent()) channel.revoke();
-      } catch {
-        channel.revoke();
-      }
-    }, () => channel.revoke()).finally(() => {
+    void enabled().finally(() => {
       observing = false;
     });
   }, 250);
   monitor.unref();
+  if (signal.aborted) clearInterval(monitor);
+  else signal.addEventListener("abort", () => clearInterval(monitor), { once: true });
+  const revoke = () => {
+    clearInterval(monitor);
+    retired.abort();
+    channel.revoke();
+  };
   return Object.freeze({
     endpoint: channel.endpoint,
     token: channel.token,
-    revoke: channel.revoke,
+    activate: channel.activate,
+    revoke,
     summary: channel.summary,
     close: async () => {
-      clearInterval(monitor);
+      revoke();
       await channel.close();
     }
   });
 }
 
 // src/delegation-journal.ts
-import { constants as fsConstants2 } from "node:fs";
+import { constants as fsConstants3 } from "node:fs";
+import { createHash as createHash11 } from "node:crypto";
+import { lstat as lstat5, mkdir as mkdir2, open as open5, opendir, realpath as realpath7 } from "node:fs/promises";
+import { isAbsolute as isAbsolute9, resolve as resolve14 } from "node:path";
+
+// src/delegation-target.ts
 import { createHash as createHash10 } from "node:crypto";
-import { lstat as lstat4, mkdir as mkdir2, open as open4, opendir, realpath as realpath6 } from "node:fs/promises";
-import { isAbsolute as isAbsolute8, resolve as resolve13 } from "node:path";
+import { constants as fsConstants2, lstatSync as lstatSync3 } from "node:fs";
+import { lstat as lstat4, open as open4, realpath as realpath6 } from "node:fs/promises";
+import { dirname as dirname7, isAbsolute as isAbsolute8, relative as relative4, resolve as resolve13, sep } from "node:path";
+var MAX_OBSERVED_TARGET_BYTES = 16 * 1024 * 1024;
+async function admitTarget(worktree, raw, platform = process.platform) {
+  if (typeof raw !== "string" || raw === "" || raw.length > 4096 || /[\u0000-\u001f\u007f]/u.test(raw)) return void 0;
+  if (platform === "win32") {
+    if (/^[\\/]{2}/u.test(raw) || /^[A-Za-z]:(?![\\/])/u.test(raw) || raw.slice(2).includes(":")) return void 0;
+  }
+  let root;
+  try {
+    root = await realpath6(worktree);
+  } catch {
+    return void 0;
+  }
+  const absolute = isAbsolute8(raw) ? resolve13(raw) : resolve13(root, raw);
+  if (!lexicallyInside(absolute, root) || absolute === root) return void 0;
+  const rel = relative4(root, absolute);
+  const parts = rel.split(sep);
+  if (parts.some((part) => part === "" || part === ".." || part.toLowerCase() === ".git")) return void 0;
+  if (platform === "win32" && parts.some((part) => /^git~1$|[ .]$|[<>:"|?*]/iu.test(part) || /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9\u00b9\u00b2\u00b3]) *(?:\.|$)/iu.test(part))) return void 0;
+  let cursor = root;
+  for (let index = 0; index < parts.length; index += 1) {
+    cursor = resolve13(cursor, parts[index]);
+    let stats;
+    try {
+      stats = await lstat4(cursor);
+    } catch (error) {
+      if (error.code === "ENOENT") break;
+      return void 0;
+    }
+    if (stats.isSymbolicLink()) return void 0;
+    const last = index === parts.length - 1;
+    if (last ? !stats.isFile() || stats.nlink !== 1 : !stats.isDirectory()) return void 0;
+    try {
+      const canonical = await realpath6(cursor);
+      if (!lexicallyInside(canonical, root) || platform === "win32" && relative4(cursor, canonical) !== "") return void 0;
+    } catch {
+      return void 0;
+    }
+  }
+  return Object.freeze({ absolute, relative: rel.split(sep).join("/") });
+}
+async function observeTarget(path) {
+  let handle;
+  try {
+    const stats = await lstat4(path);
+    if (!stats.isFile() || stats.isSymbolicLink() || stats.nlink !== 1 || stats.size > MAX_OBSERVED_TARGET_BYTES) return "unreadable";
+    handle = await open4(path, fsConstants2.O_RDONLY | (fsConstants2.O_NOFOLLOW ?? 0));
+    const opened = await handle.stat();
+    if (!opened.isFile() || opened.nlink !== 1 || opened.dev !== stats.dev || opened.ino !== stats.ino || opened.size !== stats.size || opened.size > MAX_OBSERVED_TARGET_BYTES) return "unreadable";
+    const digest = createHash10("sha256");
+    const chunk = Buffer.alloc(64 * 1024);
+    let offset = 0;
+    while (true) {
+      const read = await handle.read(chunk, 0, chunk.length, offset);
+      if (read.bytesRead === 0) break;
+      offset += read.bytesRead;
+      if (offset > opened.size || offset > MAX_OBSERVED_TARGET_BYTES) return "unreadable";
+      digest.update(chunk.subarray(0, read.bytesRead));
+    }
+    const after = await lstat4(path);
+    if (offset !== opened.size || after.isSymbolicLink() || after.nlink !== 1 || after.dev !== opened.dev || after.ino !== opened.ino || after.size !== opened.size || after.mtimeMs !== opened.mtimeMs) return "unreadable";
+    return digest.digest("hex");
+  } catch (error) {
+    return error.code === "ENOENT" ? "absent" : "unreadable";
+  } finally {
+    await handle?.close().catch(() => void 0);
+  }
+}
+function targetIdentity(target) {
+  const levels = target.relative.split("/").length;
+  const digest = createHash10("sha256");
+  let current = target.absolute;
+  let found = false;
+  for (let level = 0; level <= levels; level++, current = dirname7(current)) {
+    try {
+      const stats = lstatSync3(current, { bigint: true });
+      if (stats.isSymbolicLink()) return void 0;
+      const file = level === 0;
+      if (file ? !stats.isFile() || stats.nlink !== 1n : !stats.isDirectory()) return void 0;
+      found = true;
+      digest.update([current, stats.dev, stats.ino, ...file ? [stats.size, stats.ctimeNs, stats.mtimeNs] : [], ""].join("\0"));
+    } catch (error) {
+      if (found || level === levels || error.code !== "ENOENT") return void 0;
+    }
+  }
+  return digest.digest("hex");
+}
+function targetStillCurrent(target) {
+  return targetIdentity(target) === target.identity;
+}
+async function snapshotTarget(worktree, raw, platform = process.platform) {
+  const target = await admitTarget(worktree, raw, platform);
+  if (!target) return void 0;
+  const identity2 = targetIdentity(target);
+  if (!identity2) return void 0;
+  const hash = await observeTarget(target.absolute);
+  if (hash === "unreadable" || (await admitTarget(worktree, raw, platform))?.absolute !== target.absolute || targetIdentity(target) !== identity2) return void 0;
+  return Object.freeze({ ...target, hash, identity: identity2 });
+}
+
+// src/delegation-journal.ts
 var JOURNAL_SEGMENTS = ["codearbiter", "pi-delegation", "v1"];
 var OPERATION_ID2 = /^[0-9a-f]{64}$/u;
-var RECORD_FILE = /^([0-9a-f]{64})\.(claimed|started|observed)\.json$/u;
+var RECORD_FILE = /^([0-9a-f]{64})\.(claimed|started|observed|released)\.json$/u;
 var MAX_SCAN_RECORDS = 4096;
 var MAX_GIT_POINTER_BYTES = 4096;
 var STORAGE_SCHEMA = "codearbiter.pi-delegation-storage/1";
+var RELEASE_SCHEMA = "codearbiter.pi-delegation-file-release/1";
 async function boundedNames(root) {
   const names = [];
   const directory = await opendir(root);
@@ -10030,10 +10302,10 @@ async function boundedNames(root) {
 }
 async function plainDirectory(path) {
   try {
-    const stats = await lstat4(path);
+    const stats = await lstat5(path);
     if (!stats.isDirectory() || stats.isSymbolicLink()) return false;
-    const canonical = await realpath6(path);
-    const lexical = resolve13(path);
+    const canonical = await realpath7(path);
+    const lexical = resolve14(path);
     return process.platform === "win32" ? canonical.toLowerCase() === lexical.toLowerCase() : canonical === lexical;
   } catch {
     return false;
@@ -10042,15 +10314,15 @@ async function plainDirectory(path) {
 async function readBounded(path, limit) {
   let handle;
   try {
-    const stats = await lstat4(path);
+    const stats = await lstat5(path);
     if (!stats.isFile() || stats.isSymbolicLink() || stats.nlink !== 1 || stats.size > limit) return void 0;
-    handle = await open4(path, fsConstants2.O_RDONLY | (fsConstants2.O_NOFOLLOW ?? 0));
+    handle = await open5(path, fsConstants3.O_RDONLY | (fsConstants3.O_NOFOLLOW ?? 0));
     const opened = await handle.stat();
     if (!opened.isFile() || opened.nlink !== 1 || opened.dev !== stats.dev || opened.ino !== stats.ino || opened.size > limit) return void 0;
     const bytes = Buffer.alloc(limit + 1);
     const result3 = await handle.read(bytes, 0, bytes.length, 0);
     if (result3.bytesRead > limit) return void 0;
-    const after = await lstat4(path);
+    const after = await lstat5(path);
     if (!after.isFile() || after.isSymbolicLink() || after.nlink !== 1 || after.dev !== opened.dev || after.ino !== opened.ino || after.size !== opened.size || after.mtimeMs !== opened.mtimeMs) return void 0;
     return bytes.subarray(0, result3.bytesRead).toString("utf8");
   } catch {
@@ -10061,24 +10333,24 @@ async function readBounded(path, limit) {
 }
 async function resolveGitCommonDir(worktree) {
   try {
-    const root = await realpath6(worktree);
-    const dotGit = resolve13(root, ".git");
-    const stats = await lstat4(dotGit);
+    const root = await realpath7(worktree);
+    const dotGit = resolve14(root, ".git");
+    const stats = await lstat5(dotGit);
     if (stats.isSymbolicLink()) return void 0;
-    if (stats.isDirectory()) return await realpath6(dotGit);
+    if (stats.isDirectory()) return await realpath7(dotGit);
     if (!stats.isFile()) return void 0;
     const pointer = await readBounded(dotGit, MAX_GIT_POINTER_BYTES);
     const match = pointer === void 0 ? null : /^gitdir: (.+?)\r?\n?$/u.exec(pointer);
     if (match === null) return void 0;
-    const gitDir = isAbsolute8(match[1]) ? match[1] : resolve13(root, match[1]);
+    const gitDir = isAbsolute9(match[1]) ? match[1] : resolve14(root, match[1]);
     if (!await plainDirectory(gitDir)) return void 0;
-    const common = await readBounded(resolve13(gitDir, "commondir"), MAX_GIT_POINTER_BYTES);
+    const common = await readBounded(resolve14(gitDir, "commondir"), MAX_GIT_POINTER_BYTES);
     const commonMatch = common === void 0 ? null : /^([^\r\n\0]+)\r?\n?$/u.exec(common);
     if (commonMatch === null) return void 0;
     const commonPath = commonMatch[1];
     if (commonPath.trim() !== commonPath || /[\u0000-\u001f\u007f]/u.test(commonPath)) return void 0;
-    const commonDir = isAbsolute8(commonPath) ? commonPath : resolve13(gitDir, commonPath);
-    return await plainDirectory(commonDir) ? await realpath6(commonDir) : void 0;
+    const commonDir = isAbsolute9(commonPath) ? commonPath : resolve14(gitDir, commonPath);
+    return await plainDirectory(commonDir) ? await realpath7(commonDir) : void 0;
   } catch {
     return void 0;
   }
@@ -10086,7 +10358,7 @@ async function resolveGitCommonDir(worktree) {
 async function ensureJournalRoot(commonDir, existingOnly = false) {
   let cursor = commonDir;
   for (const segment of JOURNAL_SEGMENTS) {
-    cursor = resolve13(cursor, segment);
+    cursor = resolve14(cursor, segment);
     if (!existingOnly) {
       try {
         await mkdir2(cursor);
@@ -10097,7 +10369,7 @@ async function ensureJournalRoot(commonDir, existingOnly = false) {
     if (!await plainDirectory(cursor)) return void 0;
   }
   try {
-    const canonical = await realpath6(cursor);
+    const canonical = await realpath7(cursor);
     return lexicallyInside(canonical, commonDir) ? canonical : void 0;
   } catch {
     return void 0;
@@ -10105,23 +10377,24 @@ async function ensureJournalRoot(commonDir, existingOnly = false) {
 }
 async function syncDirectory(path) {
   if (process.platform === "win32") return;
-  const handle = await open4(path, fsConstants2.O_RDONLY);
+  const handle = await open5(path, fsConstants3.O_RDONLY);
   try {
     await handle.sync();
   } finally {
     await handle.close();
   }
 }
-async function createExclusive(root, name, text2, io) {
-  const path = resolve13(root, name);
+async function createExclusive(root, name, text2, io, beforeWrite) {
+  const path = resolve14(root, name);
   let handle;
   try {
-    handle = await open4(path, fsConstants2.O_CREAT | fsConstants2.O_EXCL | fsConstants2.O_WRONLY | (fsConstants2.O_NOFOLLOW ?? 0), 384);
+    handle = await open5(path, fsConstants3.O_CREAT | fsConstants3.O_EXCL | fsConstants3.O_WRONLY | (fsConstants3.O_NOFOLLOW ?? 0), 384);
   } catch (error) {
     return error.code === "EEXIST" ? "exists" : "failed";
   }
   try {
     await io.afterCreate?.(path);
+    if (beforeWrite && !await beforeWrite()) return "failed";
     await handle.writeFile(text2, "utf8");
     await handle.sync();
     const stats = await handle.stat();
@@ -10139,9 +10412,9 @@ async function createExclusive(root, name, text2, io) {
   return "created";
 }
 async function readRecord(root, name, identity2) {
-  const path = resolve13(root, name);
+  const path = resolve14(root, name);
   try {
-    const stats = await lstat4(path);
+    const stats = await lstat5(path);
     if (!stats.isFile() || stats.isSymbolicLink() || stats.nlink !== 1 || stats.size > 16384) {
       return { present: true, unreadable: true };
     }
@@ -10166,28 +10439,108 @@ async function readRecord(root, name, identity2) {
 function sameClaim(claim, outcome) {
   return claim.phase === "claimed" && (outcome.phase === "observed" || outcome.phase === "started") && ["operationId", "runId", "callerCorrelation", "role", "tool", "digest", "profile", "target", "requestId", "consentSource", "permissionCorrelation"].every((key) => claim[key] === outcome[key]);
 }
+function fileEvidence(claim, observed) {
+  if (claim.phase !== "claimed" || claim.tool === "bash" || claim.target === void 0 || claim.targetHash === void 0 || claim.targetHash === "unreadable" || claim.requestId === void 0 || claim.operationId !== operationId(claim.runId, claim.requestId) || observed !== void 0 && (!sameClaim(claim, observed) || observed.execution !== "outcome-unknown" || observed.containment !== "not-applicable")) return void 0;
+  return createHash11("sha256").update(canonicalJson({ claim, observed: observed ?? null })).digest("hex");
+}
+async function readRelease(root, identity2, id, evidenceDigest) {
+  try {
+    const text2 = await readBounded(resolve14(root, `${id}.released.json`), 2048);
+    if (text2 === void 0) return false;
+    const value = JSON.parse(text2);
+    return canonicalJson(value) === text2 && Object.keys(value).sort().join(",") === "consent,currentHash,disposition,evidenceDigest,operationId,permissionCorrelation,recordedAt,repositoryId,schema,targetIdentity,worktreeId" && value.schema === RELEASE_SCHEMA && value.operationId === id && value.evidenceDigest === evidenceDigest && value.repositoryId === identity2.repositoryId && value.worktreeId === identity2.worktreeId && value.disposition === "release-file-hold" && value.consent === "parent-human-confirmation" && typeof value.currentHash === "string" && (value.currentHash === "absent" || OPERATION_ID2.test(value.currentHash)) && typeof value.targetIdentity === "string" && OPERATION_ID2.test(value.targetIdentity) && typeof value.permissionCorrelation === "string" && OPERATION_ID2.test(value.permissionCorrelation) && typeof value.recordedAt === "string" && new Date(value.recordedAt).toISOString() === value.recordedAt;
+  } catch {
+    return false;
+  }
+}
 async function openDelegationJournal(worktree, io = {}) {
   const commonDir = await resolveGitCommonDir(worktree);
   if (commonDir === void 0) return void 0;
   const root = await ensureJournalRoot(commonDir, io.existingOnly);
   if (root === void 0) return void 0;
-  const canonicalWorktree = await realpath6(worktree);
-  const rootIdentity = await lstat4(root);
-  const pathIdentity = (path) => createHash10("sha256").update(process.platform === "win32" ? path.toLowerCase() : path).digest("hex");
+  const canonicalWorktree = await realpath7(worktree);
+  const rootIdentity = await lstat5(root);
+  const pathIdentity = (path) => createHash11("sha256").update(process.platform === "win32" ? path.toLowerCase() : path).digest("hex");
   const identity2 = Object.freeze({ repositoryId: pathIdentity(commonDir), worktreeId: pathIdentity(canonicalWorktree) });
   const readOwned = (name) => readRecord(root, name, identity2);
   const encodeStored = (record2) => canonicalJson({ schema: STORAGE_SCHEMA, ...identity2, record: JSON.parse(encodeJournalRecord(record2)) });
   const stillOwned = async () => {
     try {
-      const current = await lstat4(root);
-      return current.dev === rootIdentity.dev && current.ino === rootIdentity.ino && await plainDirectory(root) && await realpath6(root) === root && await realpath6(worktree) === canonicalWorktree && await resolveGitCommonDir(worktree) === commonDir;
+      const current = await lstat5(root);
+      return current.dev === rootIdentity.dev && current.ino === rootIdentity.ino && await plainDirectory(root) && await realpath7(root) === root && await realpath7(worktree) === canonicalWorktree && await resolveGitCommonDir(worktree) === commonDir;
     } catch {
       return false;
     }
   };
+  const inspect = async (id, target, reserved = false) => {
+    if (!OPERATION_ID2.test(id) || !await stillOwned()) return void 0;
+    if (!reserved) {
+      try {
+        await lstat5(resolve14(root, `${id}.released.json`));
+        return void 0;
+      } catch (error) {
+        if (error.code !== "ENOENT") return void 0;
+      }
+    }
+    const claim = await readOwned(`${id}.claimed.json`);
+    const observed = await readOwned(`${id}.observed.json`);
+    const started = await readOwned(`${id}.started.json`);
+    if (!claim.record || observed.unreadable || observed.foreign || started.present) return void 0;
+    const evidenceDigest = fileEvidence(claim.record, observed.record);
+    if (!evidenceDigest) return void 0;
+    const file = target ?? await snapshotTarget(canonicalWorktree, claim.record.target);
+    if (!file || file.relative !== claim.record.target || !targetStillCurrent(file)) return void 0;
+    return Object.freeze({
+      operationId: id,
+      target: file.relative,
+      previousHash: claim.record.targetHash,
+      currentHash: file.hash,
+      targetIdentity: file.identity,
+      evidenceDigest,
+      observation: "target-state-only",
+      execution: "outcome-unknown"
+    });
+  };
   return Object.freeze({
     root,
     identity: identity2,
+    async inspectFile(target, operationId2) {
+      if (operationId2 !== void 0) return await inspect(operationId2, target);
+      const pending = await this.unresolved();
+      const match = pending.find((entry) => entry.claim?.tool !== "bash" && entry.claim?.target === target.relative);
+      return match === void 0 ? void 0 : await inspect(match.operationId, target);
+    },
+    async releaseFile(observation, permissionCorrelation, current) {
+      try {
+        const id = observation.operationId;
+        if (!OPERATION_ID2.test(id) || !OPERATION_ID2.test(permissionCorrelation) || await current() !== true || !await stillOwned() || (await boundedNames(root)).length >= MAX_SCAN_RECORDS) return false;
+        const fresh = await inspect(id);
+        if (!fresh || canonicalJson(fresh) !== canonicalJson(observation) || !await stillOwned()) return false;
+        const text2 = canonicalJson({
+          schema: RELEASE_SCHEMA,
+          ...identity2,
+          operationId: id,
+          evidenceDigest: fresh.evidenceDigest,
+          currentHash: fresh.currentHash,
+          targetIdentity: fresh.targetIdentity,
+          disposition: "release-file-hold",
+          consent: "parent-human-confirmation",
+          permissionCorrelation,
+          recordedAt: (/* @__PURE__ */ new Date()).toISOString()
+        });
+        if (await current() !== true) return false;
+        const stillApproved = async () => {
+          const target = await snapshotTarget(canonicalWorktree, fresh.target);
+          if (!target) return false;
+          const retained = await inspect(id, target, true);
+          return retained !== void 0 && canonicalJson(retained) === canonicalJson(fresh) && await current() === true && targetStillCurrent(target);
+        };
+        if (await createExclusive(root, `${id}.released.json`, text2, io, stillApproved) !== "created") return false;
+        return await stillOwned() && await readRelease(root, identity2, id, fresh.evidenceDigest);
+      } catch {
+        return false;
+      }
+    },
     async claim(record2) {
       if (record2.phase !== "claimed" || !OPERATION_ID2.test(record2.operationId) || !await stillOwned()) {
         return { state: "unavailable" };
@@ -10265,19 +10618,25 @@ async function openDelegationJournal(worktree, io = {}) {
       }
       const ids = /* @__PURE__ */ new Set();
       const observedIds = /* @__PURE__ */ new Set();
+      const releasedIds = /* @__PURE__ */ new Set();
       for (const name of names) {
         const match = RECORD_FILE.exec(name);
         if (match === null) continue;
         ids.add(match[1]);
         if (match[2] === "observed") observedIds.add(match[1]);
+        if (match[2] === "released") releasedIds.add(match[1]);
       }
       const result3 = [];
       for (const id of ids) {
         const claim = await readOwned(`${id}.claimed.json`);
         const observed = observedIds.has(id) ? await readOwned(`${id}.observed.json`) : void 0;
         const started = await readOwned(`${id}.started.json`);
-        if (claim.foreign || observed?.foreign || started.foreign) continue;
-        if (observed?.record !== void 0 && claim.record !== void 0 && sameClaim(claim.record, observed.record) && observed.record.execution !== "outcome-unknown" && observed.record.containment !== "unverified" && !claim.unreadable && !started.unreadable && (started.record === void 0 || sameClaim(claim.record, started.record))) continue;
+        if (claim.foreign) continue;
+        if (releasedIds.has(id) && claim.record && !observed?.unreadable && !observed?.foreign && !started.present) {
+          const evidence = fileEvidence(claim.record, observed?.record);
+          if (evidence && await readRelease(root, identity2, id, evidence)) continue;
+        }
+        if (observed?.record !== void 0 && claim.record !== void 0 && sameClaim(claim.record, observed.record) && observed.record.execution !== "outcome-unknown" && observed.record.containment !== "unverified" && !claim.unreadable && !started.unreadable && !started.foreign && (started.record === void 0 || sameClaim(claim.record, started.record))) continue;
         result3.push(Object.freeze({
           operationId: id,
           claim: claim.record,
@@ -10295,9 +10654,9 @@ async function readDelegationRecovery(worktree) {
   if (commonDir === void 0) return unavailable2();
   let cursor = commonDir;
   for (const segment of JOURNAL_SEGMENTS) {
-    cursor = resolve13(cursor, segment);
+    cursor = resolve14(cursor, segment);
     try {
-      const observed = await lstat4(cursor);
+      const observed = await lstat5(cursor);
       if (!observed.isDirectory() || observed.isSymbolicLink()) return unavailable2();
     } catch (error) {
       return error.code === "ENOENT" ? { state: "clear", count: 0, operationIds: [] } : unavailable2();
@@ -10307,10 +10666,20 @@ async function readDelegationRecovery(worktree) {
     const journal = await openDelegationJournal(worktree, { existingOnly: true });
     if (journal === void 0) return unavailable2();
     const operations = await journal.unresolved();
+    const files = [];
+    for (const operation of operations.slice(0, 8)) {
+      const claim = operation.claim;
+      if (!claim?.target || !fileEvidence(claim, operation.observed)) continue;
+      const target = await snapshotTarget(worktree, claim.target);
+      if (!target || target.relative !== claim.target) continue;
+      const inspected = await journal.inspectFile(target, operation.operationId);
+      if (inspected?.operationId === operation.operationId) files.push(inspected);
+    }
     return {
       state: operations.length === 0 ? "clear" : "pending",
       count: operations.length,
-      operationIds: operations.slice(0, 8).map((operation) => operation.operationId)
+      operationIds: operations.slice(0, 8).map((operation) => operation.operationId),
+      ...files.length === 0 ? {} : { files }
     };
   } catch {
     return unavailable2();
@@ -10318,14 +10687,13 @@ async function readDelegationRecovery(worktree) {
 }
 
 // src/delegated-executor.ts
-import { createHash as createHash11 } from "node:crypto";
-import { constants as fsConstants3 } from "node:fs";
-import { lstat as lstat5, open as open5, realpath as realpath7 } from "node:fs/promises";
-import { isAbsolute as isAbsolute9, relative as relative4, resolve as resolve14, sep } from "node:path";
+import { createHash as createHash12 } from "node:crypto";
+import { mkdir as mkdir3, mkdtemp as mkdtemp2, rm as rm2 } from "node:fs/promises";
+import { tmpdir as tmpdir2 } from "node:os";
+import { join as join2 } from "node:path";
 var DEFAULT_BASH_TIMEOUT_SECONDS = 120;
 var MAX_BASH_TIMEOUT_SECONDS2 = 600;
 var OUTPUT_TRUNCATED = "\n[codeArbiter: output truncated]";
-var MAX_OBSERVED_TARGET_BYTES = 16 * 1024 * 1024;
 var WINDOWS_COMMAND_BASELINE = [
   "SystemRoot",
   "WINDIR",
@@ -10363,74 +10731,27 @@ function credentialBlindHostEnvironment(parent, platform = process.platform) {
   return env;
 }
 function credentialBlindCommandEnvironment(parent, platform = process.platform) {
-  return { ...credentialBlindHostEnvironment(parent, platform), CODEARBITER_DELEGATED: "1" };
+  const env = credentialBlindHostEnvironment(parent, platform);
+  for (const name of ["HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "TMPDIR", "TMP", "TEMP"]) delete env[name];
+  return { ...env, CODEARBITER_DELEGATED: "1" };
+}
+async function commandEnvironment(home, parent, platform) {
+  const env = credentialBlindCommandEnvironment(parent, platform);
+  const directories = platform === "win32" ? { APPDATA: join2(home, "AppData", "Roaming"), LOCALAPPDATA: join2(home, "AppData", "Local") } : { XDG_CONFIG_HOME: join2(home, ".config"), XDG_CACHE_HOME: join2(home, ".cache"), XDG_DATA_HOME: join2(home, ".local", "share") };
+  const temp = join2(home, "tmp");
+  for (const path of [...Object.values(directories), temp]) await mkdir3(path, { recursive: true, mode: 448 });
+  return {
+    ...env,
+    ...directories,
+    HOME: home,
+    ...platform === "win32" ? { USERPROFILE: home } : {},
+    TEMP: temp,
+    TMP: temp,
+    TMPDIR: temp
+  };
 }
 function sha256(bytes) {
-  return createHash11("sha256").update(bytes).digest("hex");
-}
-async function admitTarget(worktree, raw, platform = process.platform) {
-  if (typeof raw !== "string" || raw === "" || raw.length > 4096 || /[\u0000-\u001f\u007f]/u.test(raw)) return void 0;
-  if (platform === "win32") {
-    if (/^[\\/]{2}/u.test(raw) || /^[A-Za-z]:(?![\\/])/u.test(raw) || raw.slice(2).includes(":")) return void 0;
-  }
-  let root;
-  try {
-    root = await realpath7(worktree);
-  } catch {
-    return void 0;
-  }
-  const absolute = isAbsolute9(raw) ? resolve14(raw) : resolve14(root, raw);
-  if (!lexicallyInside(absolute, root) || absolute === root) return void 0;
-  const rel = relative4(root, absolute);
-  const parts = rel.split(sep);
-  if (parts.some((part) => part === "" || part === ".." || part.toLowerCase() === ".git")) return void 0;
-  let cursor = root;
-  for (let index = 0; index < parts.length; index += 1) {
-    cursor = resolve14(cursor, parts[index]);
-    let stats;
-    try {
-      stats = await lstat5(cursor);
-    } catch (error) {
-      if (error.code === "ENOENT") break;
-      return void 0;
-    }
-    if (stats.isSymbolicLink()) return void 0;
-    const last = index === parts.length - 1;
-    if (last ? !stats.isFile() || stats.nlink !== 1 : !stats.isDirectory()) return void 0;
-    try {
-      if (!lexicallyInside(await realpath7(cursor), root)) return void 0;
-    } catch {
-      return void 0;
-    }
-  }
-  return Object.freeze({ absolute, relative: rel.split(sep).join("/") });
-}
-async function observeTarget(path) {
-  let handle;
-  try {
-    const stats = await lstat5(path);
-    if (!stats.isFile() || stats.isSymbolicLink() || stats.nlink !== 1 || stats.size > MAX_OBSERVED_TARGET_BYTES) return "unreadable";
-    handle = await open5(path, fsConstants3.O_RDONLY | (fsConstants3.O_NOFOLLOW ?? 0));
-    const opened = await handle.stat();
-    if (!opened.isFile() || opened.nlink !== 1 || opened.dev !== stats.dev || opened.ino !== stats.ino || opened.size !== stats.size || opened.size > MAX_OBSERVED_TARGET_BYTES) return "unreadable";
-    const digest = createHash11("sha256");
-    const chunk = Buffer.alloc(64 * 1024);
-    let offset = 0;
-    while (true) {
-      const read = await handle.read(chunk, 0, chunk.length, offset);
-      if (read.bytesRead === 0) break;
-      offset += read.bytesRead;
-      if (offset > opened.size || offset > MAX_OBSERVED_TARGET_BYTES) return "unreadable";
-      digest.update(chunk.subarray(0, read.bytesRead));
-    }
-    const after = await lstat5(path);
-    if (offset !== opened.size || after.isSymbolicLink() || after.nlink !== 1 || after.dev !== opened.dev || after.ino !== opened.ino || after.size !== opened.size || after.mtimeMs !== opened.mtimeMs) return "unreadable";
-    return digest.digest("hex");
-  } catch (error) {
-    return error.code === "ENOENT" ? "absent" : "unreadable";
-  } finally {
-    await handle?.close().catch(() => void 0);
-  }
+  return createHash12("sha256").update(bytes).digest("hex");
 }
 function boundedText2(text2) {
   text2 = redactSecrets2(text2);
@@ -10461,6 +10782,17 @@ function createDelegatedExecutor(ports) {
   let tail = Promise.resolve();
   let containmentHeld = false;
   const stopped = (request) => {
+    if (request.authorized !== void 0 && !request.authorized()) {
+      return Object.freeze({
+        requestId: request.requestId,
+        admission: "revoked",
+        execution: "not-started",
+        containment: "not-applicable",
+        observation: "unavailable",
+        recovery: "new-operation-required",
+        reason: "grant-revoked"
+      });
+    }
     const cancelled = request.signal.aborted;
     if (!cancelled && performance.now() < request.grant.expiresAtMonotonicMs) return void 0;
     return Object.freeze({
@@ -10539,46 +10871,39 @@ function createDelegatedExecutor(ports) {
       containment: reply.containment
     }));
     if (persisted) return reply;
+    const containment = reply.containment === "running" ? "unverified" : reply.containment;
     return axes(
       request.requestId,
       "outcome-unknown",
-      reply.containment === "running" ? "unverified" : reply.containment,
+      containment,
       "unavailable",
-      "read-only-reconciliation",
+      containment === "unverified" ? "dependent-resource-held" : "read-only-reconciliation",
       { reason: "journal-unknown" }
     );
   };
   const fileOperation = async (request) => {
-    const target = await admitTarget(request.grant.worktree, request.params.path, platform);
-    if (target === void 0) {
+    const target = await snapshotTarget(request.grant.worktree, request.params.path, platform);
+    const prepared = request.prepared;
+    if (target === void 0 || prepared !== void 0 && (prepared.target.hash !== target.hash || prepared.target.identity !== target.identity || prepared.target.absolute !== target.absolute)) {
       return Object.freeze({
         requestId: request.requestId,
         admission: "denied",
         execution: "not-started",
         containment: "not-applicable",
-        observation: "unavailable",
+        observation: "stale",
         recovery: "new-operation-required",
         reason: "target-invalid"
       });
     }
-    const before = await observeTarget(target.absolute);
-    if (before === "unreadable") {
-      return Object.freeze({
-        requestId: request.requestId,
-        admission: "denied",
-        execution: "not-started",
-        containment: "not-applicable",
-        observation: "unavailable",
-        recovery: "new-operation-required",
-        reason: "target-invalid"
-      });
-    }
+    const before = target.hash;
+    const stale = await revalidate(request);
+    if (stale !== void 0) return stale;
     const stop = await claim(request, { target: target.relative, targetHash: before });
     if (stop !== void 0) return stop;
-    const cancelled = await revalidate(request);
+    const cancelled = stopped(request);
     if (cancelled !== void 0) return await finish(request, cancelled, { target: target.relative, targetHash: before });
-    const recheck = await admitTarget(request.grant.worktree, request.params.path, platform);
-    if (recheck === void 0 || recheck.absolute !== target.absolute || await observeTarget(target.absolute) !== before) {
+    const recheck = await snapshotTarget(request.grant.worktree, request.params.path, platform);
+    if (recheck?.absolute !== target.absolute || recheck.identity !== target.identity || recheck.hash !== before) {
       return await finish(request, axes(
         request.requestId,
         "failed",
@@ -10590,10 +10915,33 @@ function createDelegatedExecutor(ports) {
     }
     let native;
     try {
-      const cancelled2 = await revalidate(request);
-      if (cancelled2 !== void 0) return await finish(request, cancelled2, { target: target.relative, targetHash: before });
-      const definition = (request.tool === "write" ? ports.write : ports.edit)(request.grant.worktree);
-      native = await definition.execute(request.toolCallId, { ...request.params, path: target.absolute }, request.signal);
+      const definition = prepared?.definition ?? (request.tool === "write" ? ports.write : ports.edit)(request.grant.worktree);
+      const revoked = await revalidate(request);
+      if (revoked !== void 0) return await finish(request, revoked, { target: target.relative, targetHash: before });
+      const execute = definition.execute;
+      if (prepared && (definition.name !== request.tool || execute !== prepared.execute)) {
+        return await finish(request, axes(
+          request.requestId,
+          "not-started",
+          "not-applicable",
+          "unavailable",
+          "new-operation-required",
+          { reason: "executor-unavailable" }
+        ), { target: target.relative, targetHash: before });
+      }
+      const retired = stopped(request);
+      if (retired !== void 0) return await finish(request, retired, { target: target.relative, targetHash: before });
+      if (!targetStillCurrent(recheck)) {
+        return await finish(request, axes(
+          request.requestId,
+          "failed",
+          "not-applicable",
+          "stale",
+          "new-operation-required",
+          { reason: "target-invalid" }
+        ), { target: target.relative, targetHash: before });
+      }
+      native = await Reflect.apply(execute, definition, [request.toolCallId, { ...request.params, path: target.absolute }, request.signal]);
     } catch {
       const after2 = await observeTarget(target.absolute);
       const changed = after2 !== before;
@@ -10639,17 +10987,62 @@ function createDelegatedExecutor(ports) {
     }
     const stop = await claim(request, {});
     if (stop !== void 0) return stop;
+    let home;
+    try {
+      let env;
+      try {
+        home = await mkdtemp2(join2(tmpdir2(), "codearbiter-pi-command-"));
+        env = await commandEnvironment(home, ports.environment, platform);
+      } catch {
+        return await finish(request, axes(
+          request.requestId,
+          "not-started",
+          "not-applicable",
+          "unavailable",
+          "new-operation-required",
+          { reason: "executor-unavailable" }
+        ), {});
+      }
+      return await runCommand(request, launch, env);
+    } finally {
+      if (home !== void 0) await rm2(home, { recursive: true, force: true, maxRetries: 2 });
+    }
+  };
+  const runCommand = async (request, launch, env) => {
     const cancelled = await revalidate(request);
     if (cancelled !== void 0) return await finish(request, cancelled, {});
     const timeoutSeconds = Math.min(MAX_BASH_TIMEOUT_SECONDS2, request.params.timeout ?? DEFAULT_BASH_TIMEOUT_SECONDS);
     let tree;
+    let retired;
     try {
       tree = await (ports.openTree ?? openProcessTree)(launch.command, launch.args, {
         cwd: request.grant.worktree,
-        env: credentialBlindCommandEnvironment(ports.environment, platform),
-        stdio: ["pipe", "pipe", "pipe", "pipe"]
+        env,
+        stdio: ["pipe", "pipe", "pipe", "pipe"],
+        startAuthority: {
+          revalidate: async () => {
+            retired = await revalidate(request);
+            return retired === void 0;
+          },
+          current: () => {
+            retired ??= stopped(request);
+            return retired === void 0;
+          }
+        }
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof UncertainProcessTreeLaunch) {
+        containmentHeld = true;
+        return await finish(request, axes(
+          request.requestId,
+          "outcome-unknown",
+          "unverified",
+          "unavailable",
+          "dependent-resource-held",
+          { reason: "containment-unverified" }
+        ), { processId: error.processId });
+      }
+      if (retired !== void 0) return await finish(request, retired, {});
       return await finish(request, axes(
         request.requestId,
         "failed",
@@ -10682,8 +11075,8 @@ function createDelegatedExecutor(ports) {
       child.once("close", (code2) => resolveExit(code2));
     });
     const processId = Number.isSafeInteger(child.pid) && child.pid > 0 ? child.pid : null;
-    const retireSpawned = async (retired) => {
-      const termination2 = await cleanup.terminate(retired.admission === "expired" ? "timeout" : "cancelled").catch(() => void 0);
+    const retireSpawned = async (retired2) => {
+      const termination2 = await cleanup.terminate(retired2.admission === "expired" ? "timeout" : "cancelled").catch(() => void 0);
       const containment2 = termination2?.verified === true ? "verified-stopped" : "unverified";
       containmentHeld ||= containment2 === "unverified";
       return await finish(request, axes(
@@ -10692,7 +11085,7 @@ function createDelegatedExecutor(ports) {
         containment2,
         "unavailable",
         containmentHeld ? "dependent-resource-held" : "read-only-reconciliation",
-        { reason: retired.reason }
+        { reason: retired2.reason }
       ), { processId });
     };
     const afterSpawn = await revalidate(request);
@@ -10756,10 +11149,37 @@ function createDelegatedExecutor(ports) {
     return await finish(request, reply, { processId });
   };
   return {
+    async prepareFile(grant, tool, path) {
+      const target = await snapshotTarget(grant.worktree, path, platform);
+      if (!target) return void 0;
+      const definition = (tool === "write" ? ports.write : ports.edit)(grant.worktree);
+      if (definition.name !== tool || typeof definition.execute !== "function") return void 0;
+      const release = await ports.journal.inspectFile(target);
+      return Object.freeze({ target, definition, execute: definition.execute, release });
+    },
     async execute(request) {
       const execution = tail.then(async () => {
         const stop = await revalidate(request);
         if (stop !== void 0) return stop;
+        const release = request.prepared?.release;
+        if (release !== void 0) {
+          const released = request.permissionCorrelation !== void 0 && await ports.journal.releaseFile(
+            release,
+            request.permissionCorrelation,
+            async () => await revalidate(request) === void 0 && stopped(request) === void 0
+          );
+          return {
+            ...axes(
+              request.requestId,
+              "not-started",
+              "not-applicable",
+              released ? "target-state-only" : "unavailable",
+              released ? "new-operation-required" : "dependent-resource-held",
+              { reason: "journal-unknown" }
+            ),
+            admission: "unavailable"
+          };
+        }
         try {
           const pending = await ports.journal.unresolved();
           containmentHeld ||= pending.some((operation) => operation.claim === void 0 || operation.observed?.containment === "unverified" || operation.claim.tool === "bash" && operation.observed === void 0);
@@ -11426,7 +11846,7 @@ function installPiDispatch(pi, options) {
       const lease = currentLifecycle();
       if (lease === void 0 || !hasAffirmativeProjectTrust(context) || typeof context.cwd !== "string") return void 0;
       try {
-        if (!await isEnabled(context.cwd) || currentLifecycle() !== lease) return void 0;
+        if (!await isEnabled(context.cwd) || currentLifecycle() !== lease || !hasAffirmativeProjectTrust(context)) return void 0;
         return { lease, isCurrent: (candidate) => currentLifecycle() === candidate };
       } catch {
         return void 0;
@@ -11448,14 +11868,18 @@ function installPiDispatch(pi, options) {
         parentEnv: process.env,
         platform: process.platform,
         ...options.openDelegation === void 0 || parentToolCallId === void 0 || lease === void 0 ? {} : {
-          openDelegation: (role, runId, signal) => options.openDelegation(
-            context,
-            parentToolCallId,
-            role,
-            runId,
-            signal,
-            () => currentLifecycle() === lease && hasAffirmativeProjectTrust(context)
-          )
+          openDelegation: async (role, runId, signal) => {
+            const current = () => currentLifecycle() === lease && lease.mode === "execute" && !lease.signal?.aborted && hasAffirmativeProjectTrust(context);
+            if (!current() || lease.signal === void 0) throw new Error("Parent delegation authority is unavailable.");
+            return await options.openDelegation(
+              context,
+              parentToolCallId,
+              role,
+              runId,
+              AbortSignal.any([signal, lease.signal]),
+              current
+            );
+          }
         }
       };
     },
@@ -11597,6 +12021,14 @@ function installParent(pi, dependencies) {
   let lifecycleSequence = 0;
   let activeLifecycle;
   let readyLifecycle;
+  let dispatchAbort = new AbortController();
+  let dispatchLease = Object.freeze({ mode: "execute", signal: dispatchAbort.signal });
+  const retireDispatch = (mode = "execute") => {
+    const previous = dispatchAbort;
+    dispatchAbort = new AbortController();
+    dispatchLease = Object.freeze({ mode, signal: dispatchAbort.signal });
+    previous.abort();
+  };
   let nativePlanRegistered = false;
   let nativeJobsRegistered = false;
   let activity;
@@ -11605,7 +12037,8 @@ function installParent(pi, dependencies) {
     packageRoot: dependencies.packageRoot,
     bridge: dependencies.bridge,
     currentLifecycle: () => readyLifecycle,
-    appendEntry: dependencies.appendPlanEntry
+    appendEntry: dependencies.appendPlanEntry,
+    onModeChange: retireDispatch
   });
   const currentActivity2 = () => activity;
   const background = dependencies.installBackground?.(() => readyLifecycle, currentActivity2);
@@ -11633,7 +12066,7 @@ function installParent(pi, dependencies) {
     noColor: () => Object.prototype.hasOwnProperty.call(process.env, "NO_COLOR")
   });
   const readActivation = dependencies.readActivation ?? isEnabled;
-  dependencies.installDispatch?.(() => personaReady ? readyLifecycle : void 0, currentActivity2);
+  dependencies.installDispatch?.(() => personaReady && readyLifecycle !== void 0 ? dispatchLease : void 0, currentActivity2);
   dependencies.installCompaction?.(() => readyLifecycle);
   dependencies.installFarmPreview?.(() => readyLifecycle);
   const publishStatus = (context, text2) => {
@@ -11750,6 +12183,7 @@ function installParent(pi, dependencies) {
   pi.on("session_start", async (_event, context) => {
     activeLifecycle = void 0;
     readyLifecycle = void 0;
+    retireDispatch();
     if (background !== void 0) await background.stop("session-switch");
     sidebar.dispose();
     activity?.dispose();
@@ -11831,7 +12265,7 @@ function installParent(pi, dependencies) {
       void dependencies.readDelegationRecovery(context.cwd).then((recovery) => {
         if (!isCurrent() || !hasAffirmativeProjectTrust(context)) return;
         if (recovery.state === "pending") context.ui.notify(
-          `Pi delegation has ${recovery.count} unresolved operation(s). Run /ca-doctor; inspect retained outcomes before any new attempt.`,
+          `Pi delegation has ${recovery.count} unresolved operation(s). Run /ca-doctor to inspect current file state before retrying.`,
           "warning"
         );
         else if (recovery.state === "unavailable") context.ui.notify(
@@ -11918,6 +12352,7 @@ ${recoveryText}`
   const stopSession = async (reason, context) => {
     readyLifecycle = void 0;
     activeLifecycle = void 0;
+    retireDispatch();
     await background?.stop(reason);
     sidebar.dispose();
     activity?.dispose();
@@ -12055,14 +12490,14 @@ async function codeArbiterPi(pi) {
   const runtime = await loadPiRuntime(runtimeIdentity);
   const loadFooterMetrics = createPiFooterMetricsLoader(runtime);
   const modulePath = await realpath9(fileURLToPath5(import.meta.url));
-  let packageRoot = dirname7(modulePath);
+  let packageRoot = dirname8(modulePath);
   while (true) {
     try {
       const manifest = JSON.parse(await readFile6(resolve17(packageRoot, "package.json"), "utf8"));
       if (manifest.name === "@arbiterforge/ca-pi") break;
     } catch {
     }
-    const parent = dirname7(packageRoot);
+    const parent = dirname8(packageRoot);
     if (parent === packageRoot) throw new Error("codeArbiter could not locate the ca-pi package; run /ca-doctor.");
     packageRoot = parent;
   }
@@ -12165,15 +12600,26 @@ async function codeArbiterPi(pi) {
           throw new Error("Parent delegation unavailable (no-parent-ui).");
         }
         if (typeof context.cwd !== "string" || !isCurrent()) throw new Error("Parent delegation context is unavailable.");
-        const worktree = await realpath9(context.cwd);
+        const cwd = context.cwd;
+        const worktree = await realpath9(cwd);
+        const worktreeIdentity = await lstat6(worktree, { bigint: true });
+        const live = () => isCurrent() && !signal.aborted && context.cwd === cwd && enforcement.delegationReady(context);
+        if (!live()) throw new Error("Parent delegation context is unavailable.");
         const observeCommandBinding = async () => {
           const settings = runtime.SettingsManager.create(worktree, runtime.getAgentDir(), { projectTrusted: true });
           const shellPath = await resolvePiBackgroundShell(settings.getShellPath(), process.env, process.platform);
           if (shellPath === void 0) return null;
-          return Object.freeze({ shellPath, commandPrefix: settings.getShellCommandPrefix() });
+          const stat3 = await lstat6(shellPath, { bigint: true });
+          if (!stat3.isFile() || stat3.isSymbolicLink()) return null;
+          return Object.freeze({
+            shellPath,
+            commandPrefix: settings.getShellCommandPrefix(),
+            executable: [stat3.dev, stat3.ino, stat3.size, stat3.mtimeNs, stat3.ctimeNs].join("/")
+          });
         };
         const commandBinding = await observeCommandBinding();
         const commandIdentity = JSON.stringify(commandBinding);
+        if (!live()) throw new Error("Parent delegation context is unavailable.");
         let executor = delegatedExecutors.get(worktree);
         if (executor === void 0) {
           executor = (async () => {
@@ -12202,9 +12648,13 @@ async function codeArbiterPi(pi) {
           parentToolCallId,
           worktree,
           signal,
-          isCurrent,
+          isCurrent: live,
           commandBinding,
-          enabled: async () => await isEnabled(worktree) && JSON.stringify(await observeCommandBinding()) === commandIdentity,
+          enabled: async () => {
+            if (!live() || await realpath9(cwd) !== worktree || !await isEnabled(worktree) || !live()) return false;
+            const current = await lstat6(worktree, { bigint: true });
+            return current.isDirectory() && current.dev === worktreeIdentity.dev && current.ino === worktreeIdentity.ino && live() && JSON.stringify(await observeCommandBinding()) === commandIdentity;
+          },
           executor: await executor,
           gate: async (request, operationSignal, effect, description) => await enforcement.executeDelegated(
             request.tool,
@@ -12337,7 +12787,7 @@ async function codeArbiterPi(pi) {
         activeTools: pi.getActiveTools(),
         allTools: pi.getAllTools(),
         expansionFingerprints,
-        childFingerprint: "37631652c5f382bac4c8d5bb93c7a46b32f433df425be8230aaff24a98f94691"
+        childFingerprint: "14e3d19bd08de355d434fd67227a86bd9162de919d7978c1b21a80385eb75338"
       });
       const wrapperSelfTest = await runPiWrapperSelfTest({
         enabled: enabledForDoctor,
@@ -12345,8 +12795,15 @@ async function codeArbiterPi(pi) {
         executeBash: async () => await enforcement.runDoctorWrapperSelfTest(context.signal)
       });
       const recovery = enabledForDoctor && trustedForDoctor ? await readDelegationRecovery(context.cwd) : void 0;
-      const recoveryText = recovery === void 0 ? "not inspected (project trust or activation unavailable)" : recovery.state === "clear" ? "no unresolved retained operations observed" : recovery.state === "unavailable" ? "observation unavailable; unknown outcomes remain unknown" : `${recovery.count} unresolved operation(s); read-only observation required, never automatic effect replay
-` + recovery.operationIds.join("\n");
+      const recoveryText = recovery === void 0 ? "not inspected (project trust or activation unavailable)" : recovery.state === "clear" ? "no unresolved retained operations observed" : recovery.state === "unavailable" ? "observation unavailable; unknown outcomes remain unknown" : `${recovery.count} unresolved operation(s). This inspection does not replay effects.
+` + recovery.operationIds.map((id) => {
+        const file = recovery.files?.find((row) => row.operationId === id);
+        if (file === void 0) return `${id} \u2014 no safe file observation available`;
+        const target = safeDiagnosticLine(file.target, 280);
+        return `${id} \u2014 ${target} \u2014 outcome unknown
+Before: ${file.previousHash}
+Current: ${file.currentHash}`;
+      }).join("\n");
       const parentUI = context.mode === "tui" && context.hasUI === true && typeof context.ui?.confirm === "function";
       return formatPiDoctorReport([...diagnosePi(input), wrapperSelfTest, {
         id: "author-delegation",
@@ -12357,7 +12814,7 @@ async function codeArbiterPi(pi) {
         id: "delegation-recovery",
         state: recovery?.state === "pending" || recovery?.state === "unavailable" ? "degraded" : "healthy",
         message: recoveryText,
-        remediation: "Inspect retained observations before retrying dependent effects; never replay uncertain operations automatically."
+        remediation: recovery?.files?.length ? "Review the current file. A fresh delegated request for it offers Release file hold. A separate request and approval are needed to write." : "Inspect retained observations before retrying dependent effects. Never replay uncertain operations automatically."
       }, {
         id: "private-artifact-approval",
         state: "healthy",
