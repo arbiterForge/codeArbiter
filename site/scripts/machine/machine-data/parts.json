@@ -1074,7 +1074,7 @@
     "kind": "World",
     "name": "Feature branches",
     "tagline": "Every change travels on a branch.",
-    "what": "Work happens on branches and reaches the default branch through a pull request; a direct commit or push to `main` or `master` is refused (H-01). Spike branches (`spike/*`) are disposable; the spike lane never merges one or opens a pull request from it. When asked, codeArbiter isolates parallel units in git worktrees and folds them back onto one working branch, which then takes a single commit-gate pass.",
+    "what": "Work happens on branches and reaches the default branch through a pull request; a direct commit or push to `main` or `master` is refused (H-01), and force-push is refused on every branch (H-02). Spike branches (`spike/*`) are disposable; the spike lane never merges one or opens a pull request from it. When asked, codeArbiter isolates parallel units in git worktrees and folds them back onto one working branch, which then takes a single commit-gate pass.",
     "machine": "The rails leading from the working tree toward the vault.",
     "related": [
       "main-vault",
@@ -1083,7 +1083,7 @@
     ],
     "simple": "Side tracks where changes are built and tested before they are allowed near the main line.",
     "hooks": [
-      "H-01"
+      "H-02"
     ]
   },
   "main-vault": {
