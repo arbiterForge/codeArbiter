@@ -142,6 +142,9 @@ site/**/*.ts      text eol=lf
 site/**/*.json    text eol=lf
 .claude-plugin/*.json text eol=lf
 
+# Preserve the exact installed Codex dispatch record from release 0.9.4.
+/docs/reports/evidence/codex-agent-dispatch/ca-codex-0.9.4-architecture-drift-reviewer.json -text
+
 # Major state-contract program intake corpus (docs/state-contracts-major/). Its
 # MANIFEST.json binds 105 files by SHA-256; never normalize these bytes. The
 # live execution/ records beside the intake are ordinary branch bookkeeping.
