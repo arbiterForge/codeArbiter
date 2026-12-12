@@ -150,7 +150,7 @@ class SourceContracts(unittest.TestCase):
             '--source-payload','$RUNNER_TEMP/sandbox-source-inputs',
             '--raw-results','$RUNNER_TEMP/ca-sandbox-vitest.json',
             '--output','$RUNNER_TEMP/sandbox-vitest-observation.json','--','npm','test','--',
-            '--reporter=default','--reporter=github-actions','--reporter=json',
+            '--reporter=default','--reporter=github-actions','--reporter=json','--coverage',
             '--outputFile.json=$RUNNER_TEMP/ca-sandbox-vitest.json'])
         self.assertEqual(source.count('npm test'),1)
         self.assertLess(source.index(pull),suite.start())
@@ -166,6 +166,121 @@ class SourceContracts(unittest.TestCase):
         self.assertNotIn('|| true',checks[0])
         self.assertLess(suite.start(),source.index(checks[0]))
         return '      - '+pull
+
+    def coverage_step(self, source):
+        import re
+        steps = re.split(r'(?m)^      - ', source)[1:]
+        def one(name):
+            matches = [step for step in steps if step.startswith("name: " + name + "\n")]
+            self.assertEqual(len(matches), 1, name)
+            self.assertNotRegex(matches[0], r'(?m)^        (?:if|continue-on-error):')
+            return matches[0]
+        self.assertIn("runs-on: ubuntu-latest", source)
+        self.assertNotRegex(source, r'\b(?:npm run coverage|npx vitest)\b')
+        capture = one("Retain numeric Sandbox coverage summary")
+        upload = one("Upload Sandbox coverage evidence")
+        self.assertLess(source.index("name: Assert every real-container layer executed"), source.index(capture))
+        self.assertLess(source.index(capture), source.index("name: Rebuild sandbox.js"))
+        self.assertLess(source.index(capture), source.index(upload))
+        self.assertIn("        shell: python\n        run: |\n", capture)
+        for line in (
+            "uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+            "name: sandbox-coverage-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path: ${{ runner.temp }}/sandbox-coverage",
+            "if-no-files-found: error", "retention-days: 14", "include-hidden-files: false", "overwrite: false",
+        ):
+            self.assertIn(line, upload)
+        return "\n".join(line[10:] for line in capture.split("        run: |\n", 1)[1].splitlines())
+
+    def test_sandbox_coverage_is_bound_to_the_original_docker_run(self):
+        import hashlib
+        source, _ = self.source_image_inputs()
+        script = self.coverage_step(source)
+        config = (HERE.parents[1] / "plugins/ca-sandbox/tools/vitest.config.ts").read_text(encoding="utf8")
+        self.assertIn('reporter: ["text-summary", "html", "json-summary"]', config)
+        result, evidence, raw, observed = self.run_coverage_step(script)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(evidence["coverage-summary.json"], raw)
+        record = json.loads(evidence["source.json"])
+        self.assertEqual(record["checkout_sha"], "a"*40)
+        self.assertEqual((record["workflow_run"], record["workflow_attempt"], record["runner_os"]), ("7", "2", "Linux"))
+        self.assertEqual(record["coverage_summary_sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertEqual(record["observation_sha256"], hashlib.sha256(observed).hexdigest())
+        self.assertEqual(record["totals"], json.loads(raw)["total"])
+        # The caller applies the maturity floor. CI must retain both actual numbers.
+        self.assertEqual(record["totals"]["branches"]["pct"], 66.66)
+
+    def run_coverage_step(self, script, change=None):
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            temp = root / "temp"
+            temp.mkdir()
+            (root / "coverage").mkdir()
+            totals = {"lines": {"total": 10, "covered": 8, "pct": 80, "skipped": 0},
+                      "branches": {"total": 3, "covered": 2, "pct": 66.66, "skipped": 0}}
+            observation = {"producer": "vitest-json-observer", "exit_code": 0, "source_stable": True,
+                           "source_commit": "a"*40, "ci_run_id": 7, "argv": ["npm", "test", "--", "--coverage"],
+                           "source_input_binding": {"profile": "sandbox-tools-v1"}}
+            if change:
+                change(totals, observation)
+            raw = json.dumps({"total": totals}).encode()
+            observed = json.dumps(observation).encode()
+            (root / "coverage/coverage-summary.json").write_bytes(raw)
+            (temp / "sandbox-vitest-observation.json").write_bytes(observed)
+            env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "ComSpec", "PATHEXT") if k in os.environ}
+            env.update(RUNNER_TEMP=str(temp), GITHUB_SHA="a"*40, GITHUB_RUN_ID="7",
+                       GITHUB_RUN_ATTEMPT="2", RUNNER_OS="Linux", CA_SANDBOX_REQUIRE_DOCKER="1")
+            outcome = subprocess.run([sys.executable, "-I", "-B", "-c", script], cwd=root,
+                                     capture_output=True, text=True, timeout=30, env=env)
+            evidence = {p.name: p.read_bytes() for p in (temp / "sandbox-coverage").glob("*")}
+            return outcome, evidence, raw, observed
+
+    def test_sandbox_coverage_rejects_incomplete_or_mismatched_proof(self):
+        source, _ = self.source_image_inputs()
+        script = self.coverage_step(source)
+        for label, change in {
+            "missing-lines": lambda t, o: t.pop("lines"),
+            "missing-branches": lambda t, o: t.pop("branches"),
+            "empty": lambda t, o: t["lines"].update(total=0),
+            "invented-rate": lambda t, o: t["branches"].update(pct=100),
+            "inflated-rate": lambda t, o: t["branches"].update(total=10000, covered=6999, pct=70),
+            "boolean": lambda t, o: t["lines"].update(covered=True),
+            "non-finite": lambda t, o: t["lines"].update(pct=float("nan")),
+            "other-run": lambda t, o: o.update(ci_run_id=8),
+            "other-commit": lambda t, o: o.update(source_commit="b"*40),
+            "other-tree": lambda t, o: o["source_input_binding"].update(profile="pi-tools-v1"),
+            "not-measured": lambda t, o: o["argv"].remove("--coverage"),
+            "argument-string": lambda t, o: o.update(argv="npm test -- --coverage"),
+            "different-tool": lambda t, o: o.update(argv=["other", *o["argv"][1:]]),
+            "invalid-exit-code": lambda t, o: o.update(exit_code=False),
+            "skipped-branches": lambda t, o: t["branches"].update(skipped=1),
+            "unstable-source": lambda t, o: o.update(source_stable=False),
+            "failed-run": lambda t, o: o.update(exit_code=1),
+        }.items():
+            with self.subTest(change=label):
+                result, evidence, _, _ = self.run_coverage_step(script, change)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(evidence)
+
+    def test_coverage_transport_rejects_missing_or_skippable_steps(self):
+        source, _ = self.source_image_inputs()
+        self.coverage_step(source)
+        upload = "name: Upload Sandbox coverage evidence"
+        capture = "name: Retain numeric Sandbox coverage summary"
+        for label, candidate in {
+            "capture": source.replace(capture, "name: Missing"),
+            "upload": source.replace(upload, "name: Missing"),
+            "skipped": source.replace(capture, capture + "\n        if: false"),
+            "ignored": source.replace(upload, upload + "\n        continue-on-error: true"),
+            "duplicated": source + "\n      - " + upload + "\n",
+            "replay": source + "\n      - run: npm run coverage\n",
+            "wrong-report": source.replace("/sandbox-coverage\n", "/other\n"),
+            "other-attempt": source.replace("sandbox-coverage-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}",
+                                              "sandbox-coverage-${{ github.sha }}"),
+        }.items():
+            with self.subTest(mutation=label), self.assertRaises(AssertionError):
+                self.coverage_step(candidate)
 
     def source_image_inputs(self):
         import re
@@ -194,6 +309,9 @@ class SourceContracts(unittest.TestCase):
             'ignored-failure':source.replace(pull,pull.replace('        run:',"        continue-on-error: true\n        run:",1),1),
             'unknown-wrapper':source.replace('major_qualification_report.py observe-vitest','major_qualification_report.py other',1),
             'filtered-suite':source.replace('npm test --','npm test -- cli.test.ts',1),
+            'coverage-not-collected':source.replace('--coverage', '', 1),
+            'coverage-twice':source.replace('--coverage', '--coverage --coverage', 1),
+            'coverage-exclusion':source.replace('--coverage', '--coverage --coverage.exclude=*.ts', 1),
             'suppressed-suite':source.replace('--outputFile.json="$RUNNER_TEMP/ca-sandbox-vitest.json"','--outputFile.json="$RUNNER_TEMP/ca-sandbox-vitest.json" || true',1),
             'skipped-suite':source.replace('      - name: Test (Docker required - a missing daemon fails the run)\n','      - name: Test (Docker required - a missing daemon fails the run)\n        if: false\n',1),
             'missing-suite':source.replace('name: Test (Docker required - a missing daemon fails the run)','name: removed source suite',1),

@@ -1174,6 +1174,17 @@ class ReviewedPythonSourceEventGuardTest(unittest.TestCase):
                 reviewed_python_source_event_guards(changed)
 
 
+_SANDBOX_OBSERVER_ARGV = [
+    "python3", "-B", "../../../.github/scripts/major_qualification_report.py", "observe-vitest",
+    "--repo", "../../..", "--execution-cwd", "plugins/ca-sandbox/tools",
+    "--source-payload", "$RUNNER_TEMP/sandbox-source-inputs",
+    "--raw-results", "$RUNNER_TEMP/ca-sandbox-vitest.json",
+    "--output", "$RUNNER_TEMP/sandbox-vitest-observation.json", "--",
+    "npm", "test", "--", "--reporter=default", "--reporter=github-actions", "--reporter=json",
+    "--coverage", "--outputFile.json=$RUNNER_TEMP/ca-sandbox-vitest.json",
+]
+
+
 class WorkflowContractTest(unittest.TestCase):
     def test_pi_failure_diagnostics_survive_the_failed_owning_step(self):
         ci = CI_WORKFLOW.read_text(encoding="utf-8")
@@ -1471,7 +1482,7 @@ class WorkflowContractTest(unittest.TestCase):
         separator = tokens.index("--")
         self.assertEqual(tokens[separator + 1:], [
             "npm", "test", "--", "--reporter=default", "--reporter=github-actions", "--reporter=json",
-            "--outputFile.json=$RUNNER_TEMP/ca-sandbox-vitest.json",
+            "--coverage", "--outputFile.json=$RUNNER_TEMP/ca-sandbox-vitest.json",
         ], "reporters may add transport, never a file/name filter or error suppression")
         self.assertIn("--source-payload", tokens[:separator])
         self.assertNotIn("continue-on-error:", test_step)
@@ -1500,6 +1511,7 @@ class WorkflowContractTest(unittest.TestCase):
         # Exercise the real owning guards against deliberate directive drift.
         for old, new, guard in (
             ("--reporter=json", "", self.test_sandbox_retains_original_named_results_without_filtering_console_run),
+            ("--coverage", "", self.test_sandbox_retains_original_named_results_without_filtering_console_run),
             ("--reporter=default", "", self.test_sandbox_retains_original_named_results_without_filtering_console_run),
             ("--reporter=github-actions", "", self.test_sandbox_retains_original_named_results_without_filtering_console_run),
             ("--outputFile.json=", "dephash.test.ts --outputFile.json=", self.test_sandbox_retains_original_named_results_without_filtering_console_run),
@@ -1527,7 +1539,7 @@ class WorkflowContractTest(unittest.TestCase):
             body = suite_step["body"]
             self.assertEqual(body.count("run: >-\n"), 1, "owned folded original invocation required")
             tokens = shlex.split(" ".join(line.strip() for line in body.split("run: >-\n", 1)[1].splitlines()))
-            self.assertEqual(tokens, ['python3', '-B', '../../../.github/scripts/major_qualification_report.py', 'observe-vitest', '--repo', '../../..', '--execution-cwd', 'plugins/ca-sandbox/tools', '--source-payload', '$RUNNER_TEMP/sandbox-source-inputs', '--raw-results', '$RUNNER_TEMP/ca-sandbox-vitest.json', '--output', '$RUNNER_TEMP/sandbox-vitest-observation.json', '--', 'npm', 'test', '--', '--reporter=default', '--reporter=github-actions', '--reporter=json', '--outputFile.json=$RUNNER_TEMP/ca-sandbox-vitest.json'], "the one complete original argv must not be filtered or suppressed")
+            self.assertEqual(tokens, _SANDBOX_OBSERVER_ARGV, "the one complete original argv must not be filtered or suppressed")
             self.assertEqual(block.count("npm test"), 1, "duplicate or missing original suite invocation")
             self.assertNotIn("continue-on-error:", body)
             self.assertNotIn("if:", body, "the original required suite cannot be skipped")
@@ -1565,7 +1577,7 @@ class WorkflowContractTest(unittest.TestCase):
             body = suite_step["body"]
             self.assertEqual(body.count("run: >-\n"), 1, "owned folded original invocation required")
             tokens = shlex.split(" ".join(line.strip() for line in body.split("run: >-\n", 1)[1].splitlines()))
-            self.assertEqual(tokens, ['python3', '-B', '../../../.github/scripts/major_qualification_report.py', 'observe-vitest', '--repo', '../../..', '--execution-cwd', 'plugins/ca-sandbox/tools', '--source-payload', '$RUNNER_TEMP/sandbox-source-inputs', '--raw-results', '$RUNNER_TEMP/ca-sandbox-vitest.json', '--output', '$RUNNER_TEMP/sandbox-vitest-observation.json', '--', 'npm', 'test', '--', '--reporter=default', '--reporter=github-actions', '--reporter=json', '--outputFile.json=$RUNNER_TEMP/ca-sandbox-vitest.json'], "the one complete original argv must not be filtered or suppressed")
+            self.assertEqual(tokens, _SANDBOX_OBSERVER_ARGV, "the one complete original argv must not be filtered or suppressed")
             self.assertEqual(block.count("npm test"), 1, "duplicate or missing original suite invocation")
             self.assertNotIn("continue-on-error:", body)
             self.assertNotIn("if:", body, "the original required suite cannot be skipped")
@@ -3941,7 +3953,7 @@ class GateCommandTest(unittest.TestCase):
             broken, [],
             "tech-stack.md names npm scripts that do not exist: " + "; ".join(broken))
 
-    def _tested_trees(self):
+    def _tested_trees(self, root=REPO_ROOT):
         """Every tree in the repo that runs tests, keyed off `test`, NOT off `coverage`.
 
         Keying off `coverage` derived the obligation from the very thing being
@@ -3955,8 +3967,8 @@ class GateCommandTest(unittest.TestCase):
         to derive from is not complete.
         """
         trees = {}
-        for manifest in sorted(REPO_ROOT.rglob("package.json")):
-            relative = manifest.relative_to(REPO_ROOT).as_posix()
+        for manifest in sorted(root.rglob("package.json")):
+            relative = manifest.relative_to(root).as_posix()
             if "node_modules" in relative or ".claude/worktrees/" in relative:
                 continue
             try:
@@ -3964,7 +3976,7 @@ class GateCommandTest(unittest.TestCase):
             except json.JSONDecodeError:
                 continue
             if "test" in scripts:
-                trees[manifest.parent.relative_to(REPO_ROOT).as_posix()] = scripts
+                trees[manifest.parent.relative_to(root).as_posix()] = scripts
         return trees
 
     def test_every_tested_tree_has_its_coverage_command_documented(self):
@@ -4064,25 +4076,29 @@ class GateCommandTest(unittest.TestCase):
         documented coverage command - a green suite that depends on the
         developer's local worktree state.
         """
-        branch = "test-tested-trees-worktree-676"
-        worktree = REPO_ROOT / ".claude" / "worktrees" / branch
-        subprocess.run(
-            ["git", "worktree", "add", str(worktree), "-b", branch],
-            cwd=REPO_ROOT, check=True, capture_output=True, text=True)
-        try:
-            trees = self._tested_trees()
-        finally:
-            subprocess.run(
-                ["git", "worktree", "remove", str(worktree), "--force"],
-                cwd=REPO_ROOT, check=True, capture_output=True, text=True)
-            subprocess.run(
-                ["git", "branch", "-D", branch],
-                cwd=REPO_ROOT, check=True, capture_output=True, text=True)
-        leaked = sorted(tree for tree in trees if ".claude/worktrees/" in tree)
-        self.assertEqual(
-            leaked, [],
-            "a linked worktree's own package.json trees leaked into _tested_trees(): "
-            + ", ".join(leaked))
+        # A shared branch name in a contributor checkout collides across runs.
+        # Exercise real Git worktree metadata entirely inside this fixture.
+        with tempfile.TemporaryDirectory(prefix="tested-trees-") as folder:
+            root = Path(folder).resolve()
+            manifest = root / "site" / "package.json"
+            manifest.parent.mkdir()
+            manifest.write_text('{"scripts":{"test":"node --test"}}', encoding="utf-8")
+            env = {key: os.environ[key] for key in ("PATH", "SystemRoot", "WINDIR", "ComSpec", "PATHEXT",
+                                                      "TMP", "TEMP", "TMPDIR") if key in os.environ}
+            env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+
+            def git(*args):
+                subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, env=env)
+
+            git("init", "--quiet")
+            git("add", "--", "site/package.json")
+            git("-c", "user.name=Coverage fixture", "-c", "user.email=fixture@example.invalid",
+                "commit", "--quiet", "-m", "Add tested package")
+            worktree = root / ".claude" / "worktrees" / "linked"
+            git("worktree", "add", "--quiet", "--detach", str(worktree), "HEAD")
+            self.assertTrue((worktree / ".git").is_file())
+            self.assertEqual((worktree / "site" / "package.json").read_bytes(), manifest.read_bytes())
+            self.assertEqual(self._tested_trees(root), {"site": {"test": "node --test"}})
 
 
 class SiteCoverageEvidenceTest(unittest.TestCase):
@@ -5766,7 +5782,7 @@ class VitestSourceQualificationWiringTest(unittest.TestCase):
         self.assertIn("--execution-cwd plugins/ca-pi/tools", observed)
         self.assertIn("coverage_union.py prepare --check", step(pi, "Recheck coverage inputs after execution"))
         self.assertLess(pi.index("name: Recheck coverage inputs after execution"), pi.index("name: Upload Pi source-test inputs"))
-        self.assertEqual(sandbox.count("-- npm test -- --reporter=default --reporter=github-actions --reporter=json"), 1)
+        self.assertEqual(sandbox.count("-- npm test -- --reporter=default --reporter=github-actions --reporter=json --coverage"), 1)
         body = step(sandbox, "Test (Docker required - a missing daemon fails the run)")
         self.assertIn("--execution-cwd plugins/ca-sandbox/tools", body)
         self.assertIn('--outputFile.json="$RUNNER_TEMP/ca-sandbox-vitest.json"', body)

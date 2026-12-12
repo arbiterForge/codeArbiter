@@ -207,7 +207,7 @@ class OriginalDocsSourceTests(unittest.TestCase):
         api.assert_called_once_with('actions/jobs/51/logs',binary=True)
         scripts = [call.args[0]['script'] for call in components.call_args_list]
         self.assertEqual(scripts,['.github/scripts/test_generated_output.py','.github/scripts/test_sync_core.py'])
-        self.assertEqual([len(c['selectors']) for c in value['core_components']],[9,3])
+        self.assertEqual([len(c['selectors']) for c in value['core_components']],[17,3])
         self.assertEqual((value['docs_run_id'],value['docs_run_attempt'],value['docs_job_id']),(17,1,29))
 
         with mock.patch.object(owner,'api') as api:
@@ -634,7 +634,7 @@ class OriginalDocsSourceTests(unittest.TestCase):
 
     def test_build_g01_requires_a_complete_original_component_reader(self):
         self.generation_fixture()
-        self.assertEqual([len(c['selectors']) for c in docs.build_generation_core_components()],[11,3,3])
+        self.assertEqual([len(c['selectors']) for c in docs.build_generation_core_components()],[19,3,3])
         self.assertEqual(len(docs.BUILD_G01_DOCS_SELECTORS),14)
 
     def test_build_g01_authenticates_packages_through_the_production_verifier(self):
@@ -721,7 +721,7 @@ class OriginalDocsSourceTests(unittest.TestCase):
              mock.patch.object(docs.reports,'source_component_evidence',side_effect=component) as reader:
             got=docs.build_generation_components(req,artifacts,[core,assembly],run=run,repo=Path('.'))
         self.assertEqual(reader.call_count,3)
-        self.assertEqual(sum(len(c['selectors']) for c in got['core_components']),17)
+        self.assertEqual(sum(len(c['selectors']) for c in got['core_components']),25)
         self.assertEqual(len(got['docs_source']['build_generation_selectors']),14)
         self.assertEqual(got['cell'],docs.BUILD_G01_CELL)
         def missing(c,*args,**kwargs):

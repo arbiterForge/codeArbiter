@@ -456,11 +456,25 @@ class CrossJobSourceFindingTest(unittest.TestCase):
             (self.jobs[0], reports.Q02_SOURCE_PROFILE, reports.source_profile(reports.Q02_SOURCE_PROFILE),
              '.github/scripts/test_release_workflow.py', 'python-source-observations-' + self.req['source_commit'] + '-7-3',
              'Retain original Python source-test observations', 'python-q02-release-observation.json',
-             {'SourceSelectionTest': ('route_publication_is_observed_after_every_target_settles',)}),
+             {'SourceSelectionTest': ('route_publication_is_observed_after_every_target_settles',
+                                      'route_observation_token_only_reaches_the_api_request')}),
             (self.jobs[1], self.surface_profile, surface_spec, '.github/scripts/test_command_route_release_state.py',
              'route-release-state-observation-' + self.req['source_commit'] + '-7-3',
              'Retain original release-state classifier observation', 'route-release-state-observation.json',
-             {'ReleaseStateClassifierTest': ('absent_tag_and_absent_release_is_a_planned_candidate',
+             {'RecordedObservationTest': (
+                 'record_git_reads_cannot_inherit_api_or_repository_authority',
+                 'published_draft_tag_only_and_identity_are_recorded',
+                 'missing_tag_is_planned_and_api_failure_is_unknown_not_published',
+                 'public_list_cannot_prove_draft_absence',
+                 'identity_mismatch_is_not_publication',
+                 'branch_named_target_commitish_is_not_identity_evidence',
+                 'site_observes_highest_stable_tag_without_moving_the_route_clock',
+                 'control_plane_observes_historical_source_without_its_cli_or_route_policy',
+                 'site_stable_metadata_tie_uses_first_git_refname',
+                 'repeat_observation_is_idempotent_and_grants_no_removal',
+                 'policy_declarations_alone_never_produce_published_evidence',
+             ),
+              'ReleaseStateClassifierTest': ('absent_tag_and_absent_release_is_a_planned_candidate',
                  'exact_non_draft_release_is_published', 'tag_without_a_release_is_not_publication',
                  'draft_release_is_not_publication', 'api_unavailability_is_distinct_and_fail_closed',
                  'release_tag_mismatch_is_not_publication', 'release_target_mismatch_is_not_publication',
@@ -492,13 +506,92 @@ class CrossJobSourceFindingTest(unittest.TestCase):
                 observations['python-publisher-observation.json'] = b'{}'
             self.archive(name, job, upload, observations)
 
+    def test_source_recipes_require_the_real_boundary_cases(self):
+        import major_qualification_report as reports
+
+        def selected(cell, filename):
+            component, = [item for item in reports.SOURCE_FINDING_COMPOSITIONS[cell]
+                          if item['script'] == '.github/scripts/' + filename]
+            return {selector.split(':__main__.', 1)[1] for selector in component['selectors']}
+
+        def methods(filename, name):
+            import ast
+            source = path.with_name(filename).read_text(encoding='utf-8')
+            cls, = [c for c in ast.parse(source).body if isinstance(c, ast.ClassDef) and c.name == name]
+            return {name + '.' + fn.name for fn in cls.body if isinstance(fn, ast.FunctionDef)
+                    and fn.name.startswith('test_')}
+
+        release = 'test_command_route_release_state.py'
+        observation = methods(release, 'RecordedObservationTest')
+        retirement = methods(release, 'RetirementGateTest')
+        self.assertEqual((len(observation), len(retirement)), (11, 11))
+        with self.subTest(cell=self.cell):
+            self.assertLessEqual(observation, selected(self.cell, release))
+        for finding in ('SF14', 'W-F09'):
+            with self.subTest(finding=finding):
+                self.assertLessEqual(retirement, selected('disposition:findings:' + finding, release))
+        with self.subTest(finding='SF13'):
+            generated = selected(reports.SF13_CELL, 'test_generated_output.py')
+            self.assertLessEqual({
+                'GeneratedOutputTests.test_surface_excludes_competing_writer_before_delta_publication',
+                'GeneratedOutputTests.test_surface_check_refuses_mixed_publication',
+                'GeneratedOutputTests.test_core_check_refuses_mixed_publication',
+                'GeneratedOutputTests.test_readers_share_without_new_paths_and_release_on_failure',
+                'GeneratedOutputTests.test_checks_preserve_pending_input_owner_before_discovery',
+                'GeneratedOutputTests.test_core_excludes_competing_writer_before_delta_publication',
+                'GeneratedOutputTests.test_writer_covers_first_cli_read_and_releases_after_discovery_fault',
+                'GeneratedOutputTests.test_writer_cannot_overlap_input_owner_or_publish_after_release',
+            }, generated)
+        with self.subTest(finding='W-F08'):
+            severity = methods('test_review_funnel.py', 'SeverityDispositionPolicyTest')
+            self.assertEqual(len(severity), 8)
+            self.assertEqual(severity, selected('disposition:findings:W-F08', 'test_review_funnel.py'))
+        with self.subTest(receipts='test_release_target'):
+            self.assertLessEqual({
+                'PlanTests.test_malformed_release_id_never_becomes_a_planned_endpoint',
+                'CompletionModelTests.test_matching_names_at_this_source_still_require_readback',
+                'FaultInjectionTests.test_fully_attached_release_requires_channel_readback_without_repromotion',
+                'PlanTests.test_malformed_records_and_asset_collections_cannot_schedule_creation',
+                'PlanTests.test_conflicting_names_in_listings_and_receipts_are_refused',
+            }, selected('scenario:SEQ-22', 'test_release_target.py'))
+        with self.subTest(receipts='test_release_workflow'):
+            self.assertLessEqual({
+                'ReceiptShellBoundaryTest.test_complete_inventory_still_checks_bytes_and_receipt_without_writes',
+                'ReceiptShellBoundaryTest.test_finish_refuses_stale_or_unplanned_drafts_before_patch',
+                'ReceiptShellBoundaryTest.test_finish_publishes_only_the_planned_draft_and_verifies_the_result',
+                'ReceiptShellBoundaryTest.test_local_readers_do_not_receive_the_publisher_credential',
+                'ReceiptShellBoundaryTest.test_finish_refuses_package_drift_before_or_after_patch',
+                'ReceiptShellBoundaryTest.test_digestless_package_is_read_back_by_id_on_both_sides_of_patch',
+                'ReceiptShellBoundaryTest.test_stale_plan_refuses_package_or_receipt_upload_before_post',
+                'ReceiptShellBoundaryTest.test_duplicate_receipt_fields_cannot_hide_a_conflicting_publication',
+                'ReceiptShellBoundaryTest.test_only_a_typed_draft_can_receive_the_verified_package',
+                'ReceiptShellBoundaryTest.test_moved_tag_never_receives_an_obsolete_publication_receipt',
+            }, selected('scenario:SEQ-22', 'test_release_workflow.py'))
+        with self.subTest(receipts='test_marketplace_git_channels'):
+            self.assertLessEqual({
+                'ClaudeChannelTests.test_claude_publisher_token_is_limited_to_remote_transport',
+                'CodexGitChannelTests.test_codex_publisher_token_is_limited_to_remote_transport',
+                'ClaudeChannelTests.test_readback_finds_the_promotion_after_the_channel_moved_on',
+                'CodexGitChannelTests.test_readback_finds_the_channel_promotion_after_a_newer_release',
+                'ClaudeChannelTests.test_readback_refuses_an_unpromoted_or_substituted_version',
+                'CodexGitChannelTests.test_readback_refuses_a_distribution_tag_the_channel_never_promoted',
+                'ClaudeChannelTests.test_push_response_loss_recovers_only_by_readback_without_repush',
+                'UncertainPushTests.test_conflicting_or_unobservable_readback_never_retries',
+            }, selected('scenario:SEQ-22', 'test_marketplace_git_channels.py'))
+        for cell in (reports.DEBUG_RESUBMISSION_FINDING, reports.DEBUG_RESUBMISSION_SCENARIO):
+            with self.subTest(cell=cell):
+                native = methods('test_review_resubmission.py', 'NativeEngineResubmissionTest')
+                self.assertEqual(len(native), 2)
+                self.assertLessEqual(native | {'ReviewResubmissionTest.test_steered_successor_cannot_pass_or_relabel_its_later_stop'},
+                                     selected(cell, 'test_review_resubmission.py'))
+
     def test_complete_cross_job_originals_form_the_only_pass(self):
         self.complete_components()
         record = owner.produce(self.req, self.artifacts, self.jobs)
         cell, = record['results']
         self.assertEqual((cell['cell'], cell['result']), (self.cell, 'PASSED'))
         self.assertEqual([c['job_id'] for c in cell['source_components']], [20, 21])
-        self.assertEqual([len(c['selectors']) for c in cell['source_components']], [1, 11])
+        self.assertEqual([len(c['selectors']) for c in cell['source_components']], [2, 22])
         readiness = self.archive('major-readiness-' + self.req['source_commit'], self.jobs[-1],
                                  'Upload major readiness record', {'major-readiness.json': b'{}'})
         args = dict(record=record, requirements=self.req, run=self.run, artifact=readiness,
@@ -524,6 +617,15 @@ class CrossJobSourceFindingTest(unittest.TestCase):
 
     def test_selected_surface_skip_refuses_otherwise_authenticated_components(self):
         self.complete_components(lambda observation: observation['tests'][0].update(result='skipped'))
+        with self.assertRaisesRegex(owner.ReadinessError, 'selected named test'):
+            owner.produce(self.req, self.artifacts, self.jobs)
+
+    def test_new_publication_evidence_must_run_in_the_original_unfiltered_observer(self):
+        def skip(observation):
+            method = 'test_repeat_observation_is_idempotent_and_grants_no_removal'
+            next(row for row in observation['tests'] if row['id'].endswith(method))['result'] = 'skipped'
+
+        self.complete_components(skip)
         with self.assertRaisesRegex(owner.ReadinessError, 'selected named test'):
             owner.produce(self.req, self.artifacts, self.jobs)
 
@@ -611,6 +713,126 @@ if __name__ == "__main__":
             self.assertNotIn('test_result_scope', legacy)
             self.assertEqual([test['result'] for test in legacy['tests']], ['passed', 'passed', 'failed'])
 
+    def original_component_jobs(self, req, grouped, source, *, omit=None, scope=True, failed=None):
+        import major_qualification_report as reports
+
+        self.artifacts.clear()
+        self.blobs.clear()
+        self.logs.clear()
+        jobs = [dict(job, steps=[]) for job in self.jobs]
+        by_job = {job['name']: job for job in jobs}
+        captures = {}
+        manifests = {}
+        for profile in req['source_finding_inputs']:
+            spec = reports.source_profile(profile)
+            if spec['job'] not in by_job:
+                job = dict(self.jobs[0], id=20 + len(jobs), name=spec['job'], steps=[])
+                jobs.append(job)
+                by_job[spec['job']] = job
+            job = by_job[spec['job']]
+            files = dict.fromkeys(sorted(spec['paths']), source)
+            manifest = dict(format=reports.SOURCE_FORMAT, profile=profile, source_commit=req['source_commit'],
+                            source_tree=req['source_tree'], ci_run_id=7, producer_job_name=job['name'],
+                            workflow='.github/workflows/ci.yml', members=[dict(path=path, git_mode='100644',
+                                bytes=len(data), sha256=owner.digest(data)) for path, data in files.items()])
+            files[reports.SOURCE_MANIFEST] = json.dumps(manifest).encode()
+            manifests[profile] = owner.digest(files[reports.SOURCE_MANIFEST])
+            self.archive(spec['payload'], job, spec['upload'], files)
+        for script, (component, selectors) in grouped.items():
+            profile = component['profile']
+            spec = reports.source_profile(profile)
+            observed = dict(format=reports.OBSERVATION, source_commit=req['source_commit'], source_tree=req['source_tree'],
+                ci_run_id=7, source_stable=True, clean=True, proof_kind='source-test', producer='python-test-result-observer',
+                argv=['python', script], exit_code=0, source_input_binding=dict(format=reports.SOURCE_BINDING,
+                    profile=profile, payload_name=spec['payload'], manifest_sha256=manifests[profile]),
+                tests=[dict(id=selector, result='skipped' if selector == failed else 'passed')
+                       for selector in sorted(selectors) if selector != omit])
+            if scope and (profile, script) in reports.OUTER_UNITTEST_ENTRYPOINTS:
+                observed['test_result_scope'] = reports.OUTER_UNITTEST_RESULT
+            role = (spec['job'], component['artifact_prefix'], component['upload'])
+            members = captures.setdefault(role, {})
+            self.assertNotIn(component['member'], members)
+            members[component['member']] = json.dumps(observed).encode()
+        for (job, prefix, upload), members in captures.items():
+            if 'python-route-generator-observation.json' in members:
+                members.setdefault('python-q02-release-observation.json', b'{}')
+            self.archive(prefix + req['source_commit'] + '-7-3', by_job[job], upload, members)
+        return jobs
+
+    def test_release_tasks_bind_original_publication_selection_and_history_evidence(self):
+        import ast
+        import major_qualification_report as reports
+
+        hooks = reports.Q02_SOURCE_JOB
+        impact = '[CHECK] | [REPO] | Impact planner contract'
+        routes = {'task:BUILD-G02': hooks, 'task:R-01': hooks, 'task:R-02': hooks,
+                  'task:R-04': hooks, 'task:R-05': impact}
+        cells = sorted(routes)
+        policy = reports.load_json(reports.ROOT / '.github/major-qualification-policy.json')
+        self.assertLessEqual(set(cells), set(policy['source_finding_composite_cells']))
+        self.assertEqual({cell: policy['cell_job_bindings'][cell] for cell in cells}, routes)
+        expected = {
+            'task:BUILD-G02': ('test_retirement_policy_is_closed_and_rendered_from_its_owner',
+                               'test_finalization_requires_independent_unchanged_release_evidence',
+                               'test_source_route_set_is_frozen_except_explicit_retirement'),
+            'task:R-01': ('test_eligible_and_plan_agree_for_every_publication_state',
+                          'test_receipt_recovery_survives_a_channel_that_moved_on',
+                          'test_push_response_loss_recovers_only_by_readback_without_repush',
+                          'test_finish_refuses_package_drift_before_or_after_patch'),
+            'task:R-02': ('test_newer_failed_head_selects_the_older_successful_source_and_says_so',
+                          'test_selection_that_differs_from_the_approved_candidate_is_refused',
+                          'test_every_publisher_receives_the_selected_source_and_ci_run',
+                          'test_wrong_source_tree_run_and_manifests_refuse',
+                          'test_wrong_or_expired_payload_artifact_refuses'),
+            'task:R-04': ('test_route_publication_is_observed_after_every_target_settles',
+                          'test_repeat_observation_is_idempotent_and_grants_no_removal',
+                          'test_approved_named_removal_requires_complete_published_history'),
+            'task:R-05': ('test_docs_pull_request_selection_covers_every_push_input',
+                          'test_docs_validation_triggers_never_grant_deploy',
+                          'test_docs_release_applicability_inputs_trigger_full_history_builds'),
+        }
+        grouped, witnesses = {}, {}
+        for cell in cells:
+            selected = set()
+            for component in reports.SOURCE_FINDING_COMPOSITIONS[cell]:
+                script = component['script']
+                tree = ast.parse((reports.ROOT / script).read_text(encoding='utf-8'))
+                actual = {f'python:{script}:__main__.{cls.name}.{test.name}' for cls in tree.body
+                          if isinstance(cls, ast.ClassDef) for test in cls.body if isinstance(test, ast.FunctionDef)}
+                self.assertLessEqual(set(component['selectors']), actual)
+                self.assertIn(script, reports.source_profile(component['profile'])['paths'])
+                original, selectors = grouped.setdefault(script, (component, set()))
+                self.assertEqual(original['profile'], component['profile'])
+                self.assertEqual(original['member'], component['member'])
+                selectors.update(component['selectors'])
+                selected.update(component['selectors'])
+            for name in expected[cell]:
+                witness, = [item for item in selected if item.endswith('.' + name)]
+                witnesses.setdefault(cell, witness)
+        source = b'original release source fixture'
+        req = dict(self.req, cells=cells, cell_jobs=routes, source_finding_composite_cells=cells)
+        req['source_finding_inputs'] = reports.source_finding_input_pins(cells, req['source_commit'],
+                                                                       lambda _source, _path: source)
+        jobs = self.original_component_jobs(req, grouped, source)
+        record = owner.produce(req, self.artifacts, jobs)
+        self.assertEqual([row['cell'] for row in record['results']], cells)
+        self.assertEqual(len(record['artifacts']), len(req['source_finding_inputs']))
+        # Hook observations come from a single authenticated upload, even when
+        # two distinct immutable input profiles produced the original tests.
+        receipt = next(row for row in record['results'] if row['cell'] == 'task:R-01')
+        self.assertEqual(len({item['observation_artifact_id'] for item in receipt['source_components']}), 1)
+        self.assertEqual(len(receipt['evidence_artifact_ids']), 2)
+        for cell in cells:
+            with self.subTest(cell=cell, fault='foreign owner'), self.assertRaisesRegex(
+                    owner.ReadinessError, 'release task route owner'):
+                wrong = {**routes, cell: 'another successful job'}
+                owner.produce(dict(req, cell_jobs=wrong), self.artifacts, jobs)
+        for index, cell in enumerate(cells):
+            fault = 'omit' if index % 2 else 'failed'
+            jobs = self.original_component_jobs(req, grouped, source, **{fault: witnesses[cell]})
+            with self.subTest(cell=cell, fault=fault), self.assertRaisesRegex(owner.ReadinessError, 'selected named test'):
+                owner.produce(req, self.artifacts, jobs)
+
     def test_compatibility_findings_require_their_distinct_original_populations(self):
         import major_qualification_report as reports
 
@@ -626,45 +848,13 @@ if __name__ == "__main__":
         req['source_finding_inputs'] = reports.source_finding_input_pins(req['cells'], req['source_commit'],
                                                                        lambda _source, _path: source)
 
-        def fixtures(omit=None, scope=True):
-            self.artifacts.clear()
-            self.blobs.clear()
-            self.logs.clear()
-            jobs = [dict(job, steps=[]) for job in self.jobs]
-            by_job = {job['name']: job for job in jobs}
-            manifests = {}
-            for profile in req['source_finding_inputs']:
-                spec = reports.source_profile(profile)
-                job = by_job[spec['job']]
-                files = dict.fromkeys(sorted(spec['paths']), source)
-                manifest = dict(format=reports.SOURCE_FORMAT, profile=profile, source_commit=req['source_commit'],
-                                source_tree=req['source_tree'], ci_run_id=7, producer_job_name=job['name'],
-                                workflow='.github/workflows/ci.yml', members=[dict(path=path, git_mode='100644',
-                                    bytes=len(data), sha256=owner.digest(data)) for path, data in files.items()])
-                files[reports.SOURCE_MANIFEST] = json.dumps(manifest).encode()
-                manifests[profile] = owner.digest(files[reports.SOURCE_MANIFEST])
-                self.archive(spec['payload'], job, spec['upload'], files)
-            for script, (component, selectors) in grouped.items():
-                profile = component['profile']
-                spec = reports.source_profile(profile)
-                observed = dict(format=reports.OBSERVATION, source_commit=req['source_commit'], source_tree=req['source_tree'],
-                    ci_run_id=7, source_stable=True, clean=True, proof_kind='source-test', producer='python-test-result-observer',
-                    argv=['python', script], exit_code=0, source_input_binding=dict(format=reports.SOURCE_BINDING,
-                        profile=profile, payload_name=spec['payload'], manifest_sha256=manifests[profile]),
-                    tests=[dict(id=selector, result='passed') for selector in sorted(selectors) if selector != omit])
-                if scope and script == reports.ROUTE_COMPATIBILITY_SCRIPT:
-                    observed['test_result_scope'] = reports.OUTER_UNITTEST_RESULT
-                members = {component['member']: json.dumps(observed).encode()}
-                if script == reports.ROUTE_GENERATOR_SCRIPT:
-                    members['python-q02-release-observation.json'] = b'{}'
-                self.archive(component['artifact_prefix'] + req['source_commit'] + '-7-3', by_job[spec['job']],
-                             component['upload'], members)
-            return jobs
+        def fixtures(**options):
+            return self.original_component_jobs(req, grouped, source, **options)
 
         jobs = fixtures()
         record = owner.produce(req, self.artifacts, jobs)
         self.assertEqual([list(map(lambda c: len(c['selectors']), row['source_components'])) for row in record['results']],
-                         [[1, 11, 13], [3, 4, 2]])
+                         [[1, 22, 13], [3, 15, 2]])
         self.assertEqual([c['job_id'] for c in record['results'][0]['source_components']], [20, 21, 21])
         self.assertEqual(len(record['artifacts']), 2)
         for own_cell, other_cell, missing in (
@@ -741,7 +931,7 @@ if __name__ == "__main__":
                 self.archive(prefix + req['source_commit'] + '-7-3', by_job[job], step_name, files)
             record = owner.produce(req, self.artifacts, jobs)
             row, = record['results']
-            self.assertEqual([len(item['selectors']) for item in row['source_components']], [4, 3, 6])
+            self.assertEqual([len(item['selectors']) for item in row['source_components']], [4, 3, 8])
             self.assertEqual(len(row['evidence_artifact_ids']), 3)
             self.assertEqual([item['job_id'] for item in row['source_components']], [21, 20, 20])
             self.assertEqual(row['source_components'][1]['observation_artifact_id'], row['source_components'][2]['observation_artifact_id'])
@@ -835,7 +1025,15 @@ if __name__ == "__main__":
         raw = b'owned immutable source fixture'
         req['source_finding_inputs'] = reports.source_finding_input_pins([cell], req['source_commit'], lambda _s, _p: raw)
 
-        def fixtures(change=None):
+        binary = b'inert resubmission fixture'
+        filename = reports.RECOVERY_NATIVE_BINARY
+        release = json.dumps({'format': 'codearbiter.artifact-release/0.1.0', 'version': '0.1.0',
+            'protocol': 'codearbiter.artifact-api/0.1.0', 'schema_version': '0.3.2',
+            'binaries': {'windows/amd64': {'file': filename, 'sha256': owner.digest(binary), 'native_tested': True}}}).encode()
+        identity = dict(manifest_sha256=owner.digest(release), binary_sha256=owner.digest(binary))
+        native_prefix = 'workflow-recovery-native-'
+
+        def fixtures(change=None, native_change=None):
             self.artifacts.clear()
             self.blobs.clear()
             self.logs.clear()
@@ -864,6 +1062,17 @@ if __name__ == "__main__":
                     observation['debug_runtime'] = {'python': '3.14', 'lock_sha256': owner.digest(raw)}
                     if change:
                         change(observation)
+                if script == reports.DEBUG_RESUBMISSION_SCRIPT:
+                    job['steps'].append(dict(name='Qualify one native installation for workflow recovery',
+                                             status='completed', conclusion='success'))
+                    self.archive(native_prefix + req['source_commit'] + '-7-3', job,
+                                 'Upload original workflow recovery native installation',
+                                 {'release.json': release, filename: binary})
+                    observation['workflow_recovery_installation'] = dict(
+                        format='codearbiter.workflow-recovery-installation/1', fixture='NativeEngineResubmissionTest',
+                        platform='windows/amd64', installation=identity, fixture_copy=identity)
+                    if native_change:
+                        native_change(observation)
                 self.archive(component['artifact_prefix'] + req['source_commit'] + '-7-3', job, component['upload'],
                              {component['member']: json.dumps(observation).encode()})
             return [*jobs, dict(self.jobs[-1], steps=[])]
@@ -872,8 +1081,12 @@ if __name__ == "__main__":
         record = owner.produce(req, self.artifacts, jobs)
         result, = record['results']
         self.assertEqual(result['cell'], cell)
-        self.assertEqual([len(c['selectors']) for c in result['source_components']], [2, 1, 5])
-        self.assertEqual(len(result['evidence_artifact_ids']), 3)
+        self.assertEqual([len(c['selectors']) for c in result['source_components']], [2, 1, 9])
+        self.assertEqual(len(result['evidence_artifact_ids']), 4)
+        self.assertEqual(result['source_components'][-1]['consumed_native_installation'], identity)
+        self.assertEqual(set(result['evidence_artifact_ids']), {a['artifact_id'] for a in record['artifacts']})
+        with self.assertRaisesRegex(owner.ReadinessError, 'native installation archive required'):
+            owner.produce(req, [a for a in self.artifacts if not a['name'].startswith(native_prefix)], jobs)
         with self.assertRaisesRegex(owner.ReadinessError, 'exact original component artifact'):
             owner.produce(req, self.artifacts[:-1], jobs)
         for change, expected in (
@@ -883,6 +1096,24 @@ if __name__ == "__main__":
         ):
             jobs = fixtures(change)
             with self.subTest(expected=expected), self.assertRaisesRegex(ValueError, expected):
+                owner.produce(req, self.artifacts, jobs)
+        for change in (
+            lambda doc: doc.pop('workflow_recovery_installation'),
+            lambda doc: doc['workflow_recovery_installation'].update(fixture='InstalledRecoveryTest'),
+            lambda doc: doc['workflow_recovery_installation'].update(fixture_copy=dict(identity, binary_sha256='0' * 64)),
+            lambda doc: doc['workflow_recovery_installation'].update(installation=dict(identity, manifest_sha256='f' * 64)),
+        ):
+            jobs = fixtures(native_change=change)
+            with self.subTest(change=change), self.assertRaisesRegex(owner.ReadinessError, 'consumed installation differs'):
+                owner.produce(req, self.artifacts, jobs)
+        for method in ('test_only_the_original_unchanged_job_installation_can_be_recorded',
+                       'test_claude_successor_is_accepted_by_real_native_engine',
+                       'test_codex_protocol_successor_is_accepted_by_real_native_engine',
+                       'test_steered_successor_cannot_pass_or_relabel_its_later_stop'):
+            def skip(doc):
+                next(test for test in doc['tests'] if test['id'].endswith(method))['result'] = 'skipped'
+            jobs = fixtures(native_change=skip)
+            with self.subTest(method=method), self.assertRaisesRegex(owner.ReadinessError, 'selected named test'):
                 owner.produce(req, self.artifacts, jobs)
         jobs = fixtures()
         ready = self.archive('major-readiness-' + req['source_commit'], jobs[-1], 'Upload major readiness record',
@@ -1124,6 +1355,28 @@ if __name__ == "__main__":
         with self.assertRaisesRegex(owner.ReadinessError, 'immutable source'):
             reports.workflow_recovery_runtime_evidence(self.req, self.run, self.artifacts, [job], load)
 
+    def test_resubmission_sources_include_the_installed_bridge_and_its_fixtures(self):
+        import major_qualification_report as reports
+
+        actual = reports.source_profile(reports.RECOVERY_RUNTIME_PROFILE)['paths']
+        expected = {
+            ".github/scripts/test_artifact_git_excludes.py",
+            ".github/scripts/test_artifact_installed_host.py",
+            ".github/scripts/test_artifact_npm_nested_launch.py",
+            "core/pysrc/_contextreportlib.py",
+            "core/pysrc/_contextselectlib.py",
+            "core/pysrc/_contextsnapshotlib.py",
+            "core/pysrc/_provenancelib.py",
+            "core/pysrc/artifact-authority.py",
+            "plugins/ca/hooks/_artifactlib.py",
+            "plugins/ca/hooks/_artifactmanifestlib.py",
+            "plugins/ca/hooks/_approvallib.py",
+            "plugins/ca/hooks/_prerequisitelib.py",
+        }
+        self.assertLessEqual(expected, actual)
+        for name in expected:
+            self.assertTrue((path.parents[2] / name).is_file(), name)
+
     def test_recovery_fixture_reports_consumed_copies_for_both_original_classes(self):
         import os
         import shutil
@@ -1281,6 +1534,12 @@ if __name__ == "__main__":
         self.assertEqual(job.count('.github/scripts/test_workflow_recovery_cli.py'), 2)
         self.assertEqual(job.count('.github/scripts/test_workflow_recovery_hosts.py'), 2)
         self.assertEqual(job.count('observe-python'), 4)
+        resubmission = job.split('      - name: Observe original fresh linked review resubmission\n', 1)[1].split(
+            '      - name:', 1)[0]
+        observation = 'WORKFLOW_RECOVERY_INSTALLATION_OBSERVATION: ${{ runner.temp }}/workflow-recovery-resubmission-installation.json'
+        self.assertIn("if: matrix.os == 'windows-latest'", resubmission)
+        self.assertIn(observation, resubmission)
+        self.assertEqual(job.count(observation), 1)
         fragments = ('python tools/build-artifacts.py', '-- .github/scripts/test_workflow_recovery.py',
                      'run: python .github/scripts/test_workflow_recovery_cli.py',
                      '-- .github/scripts/test_workflow_recovery_cli.py',

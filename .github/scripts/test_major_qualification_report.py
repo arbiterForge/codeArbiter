@@ -1823,6 +1823,7 @@ TS_PROFILE_FIXTURES = {'pi-tools-v1': {'job': 'Coverage union (Pi)  <os: windows
                            'plugins/ca-pi/tools/src/delegation-contract.ts',
                            'plugins/ca-pi/tools/src/delegation-journal.ts',
                            'plugins/ca-pi/tools/src/delegation-session.ts',
+                           'plugins/ca-pi/tools/src/delegation-target.ts',
                            'plugins/ca-pi/tools/src/dispatch.ts',
                            'plugins/ca-pi/tools/src/doctor.ts',
                            'plugins/ca-pi/tools/src/extension.ts',
@@ -3042,6 +3043,7 @@ SDK_PYTHON_FIXTURE_PATHS = frozenset(('.github/fixtures/pi-hosts/1.5.0/.npmrc',
  'plugins/ca-pi/tools/src/delegation-contract.ts',
  'plugins/ca-pi/tools/src/delegation-journal.ts',
  'plugins/ca-pi/tools/src/delegation-session.ts',
+ 'plugins/ca-pi/tools/src/delegation-target.ts',
  'plugins/ca-pi/tools/src/dispatch.ts',
  'plugins/ca-pi/tools/src/doctor.ts',
  'plugins/ca-pi/tools/src/extension.ts',
@@ -3145,6 +3147,13 @@ class SdkPythonSourceProfileTests(unittest.TestCase):
         req.update(cells=selection["groups"][0]["cells"],cell_jobs={cell:f["job"] for cell in selection["groups"][0]["cells"]})
         return owner.build_report(req,job_name=f["job"],job_id=9,selections=selection,
                                   observations={"sdk":observed},payloads={f["payload"]:payload})
+
+    def test_pi_destination_validator_is_pinned_for_typescript_and_sdk_observations(self):
+        target = 'plugins/ca-pi/tools/src/delegation-target.ts'
+        for profile, paths in (('pi-tools-v1', owner.TS_PROFILE_PATHS['pi-tools-v1']),
+                               ('pi-sdk', owner.SDK_SOURCE_PATHS)):
+            with self.subTest(profile=profile):
+                self.assertIn(target, paths)
 
     def test_public_closed_sdk_profile_observes_one_original_python_invocation(self):
         with sdk_python_source_fixture() as f:
@@ -3528,7 +3537,25 @@ class QualificationOutputFilenameTests(unittest.TestCase):
 
 
 
-HOOK_REVIEW_FIXTURE_SELECTORS = frozenset(['python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_author_collection_does_not_invoke_review_verdict', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_checkpoint_persistence_is_explicit_and_non_overwriting', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_checkpoint_writer_reports_the_selected_dated_filename', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_curated_review_projection_uses_the_read_only_terminal', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_dispatch_contract_uses_canonical_routes_and_preserves_findings', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_inbound_pr_review_route_is_byte_invariant', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_triage_requires_the_complete_batch_contract', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_verdict_has_unambiguous_incomplete_precedence_and_schema', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_working_diff_review_route_is_byte_invariant', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_dependency_owner_assigns_medium_to_maintenance_only', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_index_blocks_column_matches_owner_severities', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_no_reviewer_body_declares_a_non_blocking_high', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_security_highs_block_in_the_dependency_owner', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_shared_contract_states_one_rule_and_the_single_exception', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_triage_never_conditions_high_blocking'])
+HOOK_REVIEW_FIXTURE_SELECTORS = frozenset([
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_author_collection_does_not_invoke_review_verdict',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_checkpoint_persistence_is_explicit_and_non_overwriting',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_checkpoint_writer_reports_the_selected_dated_filename',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_curated_review_projection_uses_the_read_only_terminal',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_dispatch_contract_uses_canonical_routes_and_preserves_findings',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_inbound_pr_review_route_is_byte_invariant',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_triage_requires_the_complete_batch_contract',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_verdict_has_unambiguous_incomplete_precedence_and_schema',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_working_diff_review_route_is_byte_invariant',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_architecture_drift_uses_the_shared_gate_in_every_host',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_catalog_exceptions_cannot_reverse_a_blocking_rule',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_dependency_owner_assigns_medium_to_maintenance_only',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_index_blocks_column_matches_owner_severities',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_no_reviewer_body_declares_a_non_blocking_high',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_security_highs_block_in_the_dependency_owner',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_shared_contract_states_one_rule_and_the_single_exception',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_triage_never_conditions_high_blocking',
+])
 
 
 class HookReviewObservationProfileTests(unittest.TestCase):
@@ -3612,8 +3639,8 @@ class HookReviewObservationProfileTests(unittest.TestCase):
         self.assertTrue(all(t["result"] == "passed" for t in f["observed"]["tests"]))
         report = self.admit(f)
         self.assertEqual([r["cell"] for r in report["results"]], ["disposition:findings:W-F03"])
-        self.assertEqual(report["results"][0]["selected_population"], 6)
-        self.assertEqual(report["results"][0]["executed_population"], 6)
+        self.assertEqual(report["results"][0]["selected_population"], 8)
+        self.assertEqual(report["results"][0]["executed_population"], 8)
 
     def test_b_foreign_filtered_and_missing_payload_commands_refuse_before_original_execution(self):
         f = self.original()
@@ -3736,6 +3763,56 @@ class PiSandboxFiniteFindingRoutingTests(unittest.TestCase):
     """Pure report admission over inert named outcomes; no TS/Docker/Pi execution."""
     EXPECTED = {'disposition:findings:SF01': {'profile': 'pi-tools-v1', 'selectors': ['vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects child proxy crosses real channel and parent final gate before durable file effect', 'vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session lifecycle loss aborts active execution while its owned cleanup can settle', 'vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session real loopback client sends only exact tool data, serializes concurrent requests and revokes', 'vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session authenticates and joins duplicate requests; changed request identity never repeats effects', 'vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session bounds sequence and grant operation population', 'vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session expiry, lifecycle loss, explicit revoke and forged authority never admit effects'], 'scope': 'Finite SF01 source-test behavior: real loopback child proxy and parent gate precede exact owned file effects; bridge refusal, disabled/untrusted lifecycle, token/replay/expiry/sequence bounds refuse effects. Permission callback and native factories are fixture ports. No human TUI, installed author, shell containment or whole PI-D task qualification.'}, 'disposition:findings:SF02': {'profile': 'pi-tools-v1', 'selectors': ['vitest:plugins/ca-pi/tools/test/activation.test.ts:Pi activation persona readiness is independent of bridge health (PI-L01) persona failure followed by bridge success alone stays persona-unavailable', 'vitest:plugins/ca-pi/tools/test/activation.test.ts:Pi activation persona readiness is independent of bridge health (PI-L01) a successful persona retry in the current lifecycle restores prompt and readiness once', 'vitest:plugins/ca-pi/tools/test/activation.test.ts:Pi activation persona readiness is independent of bridge health (PI-L01) a healthy start reports starting then governed, never persona unavailable', 'vitest:plugins/ca-pi/tools/test/activation.test.ts:Pi activation persona readiness is independent of bridge health (PI-L01) an empty persona cannot mark the session governed', 'vitest:plugins/ca-pi/tools/test/activation.test.ts:Pi activation persona readiness is independent of bridge health (PI-L01) a late persona from a retired session never populates the next session'], 'scope': 'Finite SF02 source-test persona readiness, failure, healthy/retry and retired-session behavior through shipped parent installation with fixture host/bridge ports; no model or installed-host qualification.'}, 'disposition:findings:SF03': {'profile': 'pi-tools-v1', 'selectors': ['vitest:plugins/ca-pi/tools/test/sidebar-manager.test.ts:sidebar manager disposal while installation is pending (PI-L02) off while metrics are pending keeps native hooks after metrics resolve', 'vitest:plugins/ca-pi/tools/test/sidebar-manager.test.ts:sidebar manager disposal while installation is pending (PI-L02) dispose while metrics are pending, then resolve: nothing installs', 'vitest:plugins/ca-pi/tools/test/sidebar-manager.test.ts:sidebar manager disposal while installation is pending (PI-L02) off during pending metrics does not persist into a new session', 'vitest:plugins/ca-pi/tools/test/sidebar-manager.test.ts:sidebar manager disposal while installation is pending (PI-L02) a metrics failure after dispose does not report the next session degraded', 'vitest:plugins/ca-pi/tools/test/sidebar-manager.test.ts:sidebar manager disposal while installation is pending (PI-L02) old and new session metrics resolve old-first: only the new session installs, once', 'vitest:plugins/ca-pi/tools/test/sidebar-manager.test.ts:sidebar manager disposal while installation is pending (PI-L02) old and new session metrics resolve new-first: only the new session installs, once'], 'scope': 'Finite SF03 source-test late metrics cannot install into disposed/off sessions or degrade the current session; both completion orders preserve current-session installation and native rendering. Fixture TUI ports; no visible-host or terminal qualification.'}, 'disposition:findings:SF12': {'profile': 'pi-tools-v1', 'selectors': ['vitest:plugins/ca-pi/tools/test/package.test.ts:ca-pi package private artifact approval stays unavailable on the admitted host and legacy evidence grants no ordinary support', 'vitest:plugins/ca-pi/tools/test/approval-dialog.test.ts:isolated Pi native approval dialog passes only the exact native return with pending, session and fresh generation bindings', 'vitest:plugins/ca-pi/tools/test/approval-dialog.test.ts:isolated Pi native approval dialog refuses RPC, missing trust and active tools before constructing a bridge', 'vitest:plugins/ca-pi/tools/test/approval-dialog.test.ts:isolated Pi native approval dialog does not normalize a wrong reply into an approval', 'vitest:plugins/ca-pi/tools/test/approval-dialog.test.ts:isolated Pi native approval dialog reports an uncertain outcome after a consume transport failure', 'vitest:plugins/ca-pi/tools/test/approval-dialog.test.ts:isolated Pi native approval dialog requires one exact closed CLI launch and rejects added commands, tools, extensions or preloads'], 'scope': 'Finite SF12 source-test compatibility declares private approval unavailable on Pi 1.5.0 and legacy runtime-gated only; isolated dialog controls are synthetic and never ordinary installed approval or human consent evidence. No production doctor or host-observed approval qualification.'}, 'disposition:findings:SF08': {'profile': 'sandbox-tools-v1', 'selectors': ['vitest:plugins/ca-sandbox/tools/state-contracts.test.ts:SBX-C01 equal inputs in different checkout basenames select a verified stable key', 'vitest:plugins/ca-sandbox/tools/state-contracts.test.ts:SBX-C01 existence alone is a cache miss and toolchain identity changes the tag', 'vitest:plugins/ca-sandbox/tools/state-contracts.test.ts:SBX-C01 malformed builder observation blocks reuse and invalid provenance forces rebuild', 'vitest:plugins/ca-sandbox/tools/state-contracts.test.ts:SBX-C01 real probe output cannot launder malformed version prose into a cache identity', 'vitest:plugins/ca-sandbox/tools/state-contracts.test.ts:SBX-C01 create uses the observed immutable image despite a mutable cache tag', 'vitest:plugins/ca-sandbox/tools/state-contracts.test.ts:SBX-C01 manifest observation distinguishes absent inputs, valid bytes and unreadable declared inputs', 'vitest:plugins/ca-sandbox/tools/state-contracts.test.ts:SBX-C01 dangling declared configuration is unavailable rather than a missing input', 'vitest:plugins/ca-sandbox/tools/cache-provenance.test.ts:SBX-C01 real two-create cache provenance dockerfile-fallback: distinct staging names reuse the exact labeled image and preserve another box', 'vitest:plugins/ca-sandbox/tools/cache-provenance.test.ts:SBX-C01 real two-create cache provenance nixpacks: distinct staging names reuse the exact labeled image and preserve another box'], 'scope': 'Finite SF08 requires pure cache-key/provenance/refusal guards AND both original real Docker builder cases: distinct staging names reuse the labeled immutable image, changed dependency bytes rebuild, concurrent cold requests converge and deleting one box preserves another. No remote clone/auth, arbitrary image or installed CLI credit.'}, 'disposition:findings:SF10': {'profile': 'sandbox-tools-v1', 'selectors': ['vitest:plugins/ca-sandbox/tools/state-contracts.test.ts:SBX-C03 reports failed resource observations as unavailable, not empty', 'vitest:plugins/ca-sandbox/tools/state-contracts.test.ts:SBX-C03 cancellation cannot cancel compensation and unknown cleanup retains exact references', 'vitest:plugins/ca-sandbox/tools/state-contracts.test.ts:SBX-C03 cancelled firewall setup keeps exact cleanup live and never invents destruction', 'vitest:plugins/ca-sandbox/tools/state-contracts.test.ts:SBX-C03 partial failure stdout cannot authorize destruction of an unobserved target'], 'scope': 'Finite SF10 source-test unavailable discovery, cancellation-independent compensation, retained unknown cleanup references and refusal to destroy unobserved targets through actual production functions with injected Docker observations. No universal cleanup, real daemon outage or host containment claim.'}, 'disposition:findings:SF09': {'profile': 'sandbox-tools-v1', 'selectors': ['vitest:plugins/ca-sandbox/tools/state-contracts.test.ts:SBX-C02 treats overflow as lost observation and verifies target containment', 'vitest:plugins/ca-sandbox/tools/deadline.test.ts:#394 — a real hung command terminates within its deadline SBX-C02 real output overflow stops only its exact target and preserves another running box'], 'scope': 'Finite SF09 requires the original real Docker overflow case plus unit stop/inspect guard: actual capped exec overflows without timeout, exact target independently inspects stopped and a separate running box remains alive. No arbitrary workload, global cleanup or installed CLI qualification.'}}
 
+    EXPECTED["scenario:SEQ-13"] = {
+        "profile": "pi-tools-v1",
+        "selectors": [
+            "vitest:plugins/ca-pi/tools/test/dispatch.test.ts:Pi dispatch contract only catalog authors receive the internal parent delegation closure",
+            "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 exact Pi child launch never writes task content after failed or uncorrelated handshake acknowledgement",
+            "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 enforcement-only child adapter attestation context mismatch, unavailable UI, or rejected confirmation never marks ready",
+            "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority the registered author uses the host call, approval, and durable parent executor exactly once",
+            "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority refuses a plan parent before opening an author grant",
+            "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority the registered author cannot use an outside path, link or repository metadata to widen a file grant",
+            "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on session switch change during approval, even after restoration",
+            "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on plan round trip change during approval, even after restoration",
+            "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on dispatch registry change during approval, even after restoration",
+            "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on shell prefix at decline change during approval, even after restoration",
+            "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session a header population over the channel bound never admits a request or consumes its sequence",
+            "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session an old run cannot use a new channel or broaden its permitted tools",
+            "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session observed trust loss permanently retires the run even between monitor ticks",
+            "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session authenticates and joins duplicate requests; changed request identity never repeats effects",
+            "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session expiry, lifecycle loss, explicit revoke and forged authority never admit effects",
+            "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows target admission refuses ambiguous directory entries before creating any file",
+            "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor performs approved file bytes once and observes exact replay without another effect",
+            "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor invokes only the checked file executor when a later method lookup would substitute another effect",
+        ],
+        "scope": "Exercise the parent grant and child channel with the production extension and temporary worktrees. Check session and role binding, consent, path and replay limits. The host, prompt, bridge and native tools use test fixtures.",
+    }
+    EXPECTED["scenario:SEQ-14"] = {
+        "profile": "pi-tools-v1",
+        "selectors": [
+            "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on session switch change during approval, even after restoration",
+            "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 exact Pi child launch cancelled before late success cleanup outcome preserves actual delegated effects in the structured result",
+            "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 exact Pi child launch a delegation channel cleanup failure cannot strand the isolated environment",
+            "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 exact Pi child launch delegation activates only on handshake and retires before async cleanup on child-exit",
+            "vitest:plugins/ca-pi/tools/test/runner-broker-lifecycle.test.ts:#455 broker listener lifetime the Windows Job exit revokes an activated delegation before stdout drains",
+            "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session revocation stops the old authority monitor before async settlement",
+            "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session lifecycle loss aborts active execution while its owned cleanup can settle",
+            "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor lost file outcome can be inspected and separately released without replay after restart",
+            "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor retains uncertain effect when outcome persistence fails",
+            "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor the full channel preserves post-started cancelled observations",
+            "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows lost STARTED and lost observation keep the original claim held",
+            "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor an unresolved file effect holds its target while a disjoint edit can proceed",
+            "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START after authority is expired during supervisor setup",
+            "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal exactly one concurrent claimant wins; restart exposes uncertain outcome without execution",
+            "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal interrupted exclusive claim is retained as unknown and never claimable again",
+            "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal recovery inspection does not create state or restore authority",
+            "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (approve)",
+            "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (decline)",
+            "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (changed)",
+            "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (trust)",
+        ],
+        "scope": "Exercise grant retirement, delayed child success and cleanup after cancellation. Inspect committed file bytes and durable claims after a lost outcome. Test a separate release with fresh consent and no automatic replay. Windows process pipes and Pi host interactions use fixtures.",
+    }
     EXPECTED["scenario:SEQ-20"] = {
         "profile": "sandbox-tools-v1",
         "selectors": [
@@ -3830,7 +3907,17 @@ class PiSandboxFiniteFindingRoutingTests(unittest.TestCase):
                 body = (owner.ROOT / path).read_text(encoding="utf-8")
                 # Concrete source name witnesses: dynamic builder/order titles
                 # retain their exact two finite expansions, not regex selectors.
-                if ": distinct staging names" in title:
+                if cell in {"scenario:SEQ-13", "scenario:SEQ-14"}:
+                    # Validate only concrete titles, including literal case tables
+                    # and Windows-only tests in this Windows job's source tree.
+                    import re
+                    prefix = r'test(?:\.runIf\(process\.platform === "win32"\))?'
+                    titles = set(re.findall(prefix + r'\("([^"\n]+)"', body))
+                    for values, pattern in re.findall(
+                            prefix + r'\.each\(\[([^\]]+)\] as const\)\(\s*"([^"\n]+)"', body):
+                        titles.update(pattern.replace("%s", value) for value in re.findall(r'"([^"\n]+)"', values))
+                    self.assertTrue(any(title.endswith(" " + t) for t in titles), selector)
+                elif ": distinct staging names" in title:
                     self.assertIn("distinct staging names reuse the exact labeled image and preserve another box", body)
                     self.assertIn('["dockerfile-fallback", "nixpacks"]', body)
                 elif "old and new session metrics resolve" in title:

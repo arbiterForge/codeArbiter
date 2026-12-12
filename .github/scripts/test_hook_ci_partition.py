@@ -98,6 +98,8 @@ def recovery_consumer_steps() -> list[str]:
     steps.append(named('Test atomic contract generation') + '        run: ' + RECOVERY_COMMANDS[3] + '\n')
     steps.append(named('Test fresh linked review resubmission') + RECOVERY_OTHER_HOSTS + '        run: ' + RECOVERY_COMMANDS[4] + '\n')
     steps.append(named('Observe original fresh linked review resubmission') + RECOVERY_WINDOWS
+                 + '        env:\n          WORKFLOW_RECOVERY_INSTALLATION_OBSERVATION: '
+                 + '${{ runner.temp }}/workflow-recovery-resubmission-installation.json\n'
                  + RECOVERY_BINDING_RUN + 'observe-python\n' + RECOVERY_PROFILE
                  + '          --source-payload "' + RECOVERY_INPUTS + '"\n'
                  + '          --output "${{ runner.temp }}/review-resubmission-observation.json"\n'
@@ -1140,6 +1142,11 @@ class RecoveryContractTests(unittest.TestCase):
 
     def test_valid_recovery_three_host_contract(self):
         self.assertEqual(validate_recovery(recovery_fixture())['cells'], 3)
+
+    def test_resubmission_owns_a_distinct_installation_observation(self):
+        output = 'workflow-recovery-resubmission-installation.json'
+        self.assertEqual(recovery_fixture().count(output), 1)
+        self.bad(output, 'workflow-recovery-cli-installation.json')
 
     def test_recovery_requires_preparation_and_every_original_command(self):
         self.bad(RECOVERY_PREPARE, '')

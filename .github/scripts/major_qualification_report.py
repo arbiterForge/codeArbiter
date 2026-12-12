@@ -517,6 +517,7 @@ TS_PROFILE_PATHS = {
      'plugins/ca-pi/tools/src/delegation-contract.ts',
      'plugins/ca-pi/tools/src/delegation-journal.ts',
      'plugins/ca-pi/tools/src/delegation-session.ts',
+     'plugins/ca-pi/tools/src/delegation-target.ts',
      'plugins/ca-pi/tools/src/dispatch.ts',
      'plugins/ca-pi/tools/src/doctor.ts',
      'plugins/ca-pi/tools/src/extension.ts',
@@ -768,6 +769,56 @@ TS_FINDING_RECIPES = {
     ))},
 }
 
+TS_FINDING_RECIPES["scenario:SEQ-13"] = {
+    "profile": "pi-tools-v1",
+    "selectors": frozenset((
+        "vitest:plugins/ca-pi/tools/test/dispatch.test.ts:Pi dispatch contract only catalog authors receive the internal parent delegation closure",
+        "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 exact Pi child launch never writes task content after failed or uncorrelated handshake acknowledgement",
+        "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 enforcement-only child adapter attestation context mismatch, unavailable UI, or rejected confirmation never marks ready",
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority the registered author uses the host call, approval, and durable parent executor exactly once",
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority refuses a plan parent before opening an author grant",
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority the registered author cannot use an outside path, link or repository metadata to widen a file grant",
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on session switch change during approval, even after restoration",
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on plan round trip change during approval, even after restoration",
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on dispatch registry change during approval, even after restoration",
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on shell prefix at decline change during approval, even after restoration",
+        "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session a header population over the channel bound never admits a request or consumes its sequence",
+        "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session an old run cannot use a new channel or broaden its permitted tools",
+        "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session observed trust loss permanently retires the run even between monitor ticks",
+        "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session authenticates and joins duplicate requests; changed request identity never repeats effects",
+        "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session expiry, lifecycle loss, explicit revoke and forged authority never admit effects",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows target admission refuses ambiguous directory entries before creating any file",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor performs approved file bytes once and observes exact replay without another effect",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor invokes only the checked file executor when a later method lookup would substitute another effect",
+    )),
+}
+
+TS_FINDING_RECIPES["scenario:SEQ-14"] = {
+    "profile": "pi-tools-v1",
+    "selectors": frozenset((
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on session switch change during approval, even after restoration",
+        "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 exact Pi child launch cancelled before late success cleanup outcome preserves actual delegated effects in the structured result",
+        "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 exact Pi child launch a delegation channel cleanup failure cannot strand the isolated environment",
+        "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 exact Pi child launch delegation activates only on handshake and retires before async cleanup on child-exit",
+        "vitest:plugins/ca-pi/tools/test/runner-broker-lifecycle.test.ts:#455 broker listener lifetime the Windows Job exit revokes an activated delegation before stdout drains",
+        "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session revocation stops the old authority monitor before async settlement",
+        "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session lifecycle loss aborts active execution while its owned cleanup can settle",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor lost file outcome can be inspected and separately released without replay after restart",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor retains uncertain effect when outcome persistence fails",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor the full channel preserves post-started cancelled observations",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows lost STARTED and lost observation keep the original claim held",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor an unresolved file effect holds its target while a disjoint edit can proceed",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START after authority is expired during supervisor setup",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal exactly one concurrent claimant wins; restart exposes uncertain outcome without execution",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal interrupted exclusive claim is retained as unknown and never claimable again",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal recovery inspection does not create state or restore authority",
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (approve)",
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (decline)",
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (changed)",
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (trust)",
+    )),
+}
+
 TS_FINDING_RECIPES["scenario:SEQ-15"] = {
     "profile": "pi-tools-v1",
     "selectors": (TS_FINDING_RECIPES["disposition:findings:SF02"]["selectors"] |
@@ -982,6 +1033,7 @@ SDK_SOURCE_PATHS = frozenset(('.github/fixtures/pi-hosts/1.5.0/.npmrc',
  'plugins/ca-pi/tools/src/delegation-contract.ts',
  'plugins/ca-pi/tools/src/delegation-journal.ts',
  'plugins/ca-pi/tools/src/delegation-session.ts',
+ 'plugins/ca-pi/tools/src/delegation-target.ts',
  'plugins/ca-pi/tools/src/dispatch.ts',
  'plugins/ca-pi/tools/src/doctor.ts',
  'plugins/ca-pi/tools/src/extension.ts',
@@ -1096,7 +1148,9 @@ ROUTE_RELEASE_SOURCE = {
 }
 RECOVERY_RUNTIME_PROFILE = "workflow-recovery-runtime-v1"
 RECOVERY_RUNTIME_SCRIPT = ".github/scripts/test_workflow_recovery.py"
+DEBUG_RESUBMISSION_SCRIPT = ".github/scripts/test_review_resubmission.py"
 RECOVERY_INSTALLED_SCRIPTS = {
+    DEBUG_RESUBMISSION_SCRIPT: ("resubmission", "NativeEngineResubmissionTest"),
     ".github/scripts/test_workflow_recovery_cli.py": ("cli", "InstalledRecoveryTest"),
     ".github/scripts/test_workflow_recovery_hosts.py": ("hosts", "RecoveryHostTest"),
 }
@@ -1111,7 +1165,6 @@ DEBUG_RESUBMISSION_SCENARIO = "scenario:SEQ-09"
 DEBUG_LAUNCHER = ".github/scripts/test_ci_impact.py"
 DEBUG_WORKFLOW_SUITE = ".github/scripts/test_debug_workflow.py"
 DEBUG_HANDOFF_SUITE = ".github/scripts/test_debug_handoff.py"
-DEBUG_RESUBMISSION_SCRIPT = ".github/scripts/test_review_resubmission.py"
 DEBUG_LOCKED_PROFILE = "debug-reference-component-v1"
 DEBUG_LOCK_PATH = ".github/requirements/artifact-conformance-py314.lock"
 DEBUG_HOOK_PROFILE = "hooks-single-owner-findings-v1"
@@ -1265,10 +1318,9 @@ PYTHON_COMPONENT_PROFILES = {
         "job": "[CHECK] | [CORE] | Workflow recovery  <os: windows-latest>",
         "payload": "major-source-inputs-workflow-recovery-runtime",
         "upload": "Upload workflow recovery runtime source inputs",
-        "scripts": (RECOVERY_RUNTIME_SCRIPT, DEBUG_RESUBMISSION_SCRIPT, *RECOVERY_INSTALLED_SCRIPTS),
+        "scripts": (RECOVERY_RUNTIME_SCRIPT, *RECOVERY_INSTALLED_SCRIPTS),
         "paths": frozenset((
             RECOVERY_RUNTIME_SCRIPT,
-            DEBUG_RESUBMISSION_SCRIPT,
             ".github/scripts/fixtures/claude-hooks/agent-posttooluse.json",
             ".github/scripts/fixtures/claude-hooks/agent-pretooluse.json",
             ".github/scripts/fixtures/claude-hooks/subagentstart.json",
@@ -1282,6 +1334,9 @@ PYTHON_COMPONENT_PROFILES = {
             ".github/scripts/major_readiness.py",
             ".github/scripts/test_artifact_authoring.py",
             ".github/scripts/test_artifact_authority_adapter.py",
+            ".github/scripts/test_artifact_git_excludes.py",
+            ".github/scripts/test_artifact_installed_host.py",
+            ".github/scripts/test_artifact_npm_nested_launch.py",
             ".github/workflows/ci.yml",
             "core/artifact-release-manifest.json",
             "core/pysrc/_activationlib.py",
@@ -1290,24 +1345,33 @@ PYTHON_COMPONENT_PROFILES = {
             "core/pysrc/_artifactlib.py",
             "core/pysrc/_artifactmanifestlib.py",
             "core/pysrc/_artifactpromptlib.py",
+            "core/pysrc/_contextreportlib.py",
+            "core/pysrc/_contextselectlib.py",
+            "core/pysrc/_contextsnapshotlib.py",
             "core/pysrc/_gitexec.py",
             "core/pysrc/_hooklib.py",
             "core/pysrc/_modelib.py",
             "core/pysrc/_pathnorm.py",
             "core/pysrc/_protectedlib.py",
             "core/pysrc/_protectedstatelib.py",
+            "core/pysrc/_provenancelib.py",
             "core/pysrc/_replylib.py",
             "core/pysrc/_scopelib.py",
             "core/pysrc/_sensitivelib.py",
             "core/pysrc/_taskboardlib.py",
             "core/pysrc/_workflowrecoverylib.py",
             "core/pysrc/_worklib.py",
+            "core/pysrc/artifact-authority.py",
             "core/pysrc/hostapi.py",
             "core/pysrc/taskwrite.py",
             "core/pysrc/work.py",
             "core/pysrc/workflow-recovery.py",
             "core/workflow-recovery-contract.json",
             "plugins/ca/.claude-plugin/plugin.json",
+            "plugins/ca/hooks/_approvallib.py",
+            "plugins/ca/hooks/_artifactlib.py",
+            "plugins/ca/hooks/_artifactmanifestlib.py",
+            "plugins/ca/hooks/_prerequisitelib.py",
             "plugins/ca/hooks/prompt-submit.py",
             "plugins/ca/hooks/session-start.py",
             "plugins/ca/hooks/workflow-recovery.py",
@@ -1993,8 +2057,35 @@ HOOK_REVIEW_SOURCE_PAYLOAD = "major-source-inputs-hooks-findings-windows-contrac
 HOOK_REVIEW_SOURCE_UPLOAD = "Upload hook finding source-test inputs"
 HOOK_REVIEW_SOURCE_SCRIPT = ".github/scripts/test_review_funnel.py"
 HOOK_REVIEW_SOURCE_PATHS = SOURCE_PATHS | frozenset(['.github/major-qualification-policy.json', '.github/major-test-selections.json', '.github/scripts/test_hook_ci_partition.py', '.github/scripts/test_review_funnel.py', '.github/workflows/ci.yml', 'docs/state-contracts-major/PROGRAM.md', 'docs/state-contracts-major/contracts/decisions.json', 'docs/state-contracts-major/contracts/finding-dispositions.json', 'docs/state-contracts-major/contracts/tasks.json', 'plugins/ca-codex/agents/INDEX.md', 'plugins/ca-codex/agents/architecture-drift-reviewer.md', 'plugins/ca-codex/agents/auth-crypto-reviewer.md', 'plugins/ca-codex/agents/backend-author.md', 'plugins/ca-codex/agents/checkpoint-aggregator.md', 'plugins/ca-codex/agents/coverage-auditor.md', 'plugins/ca-codex/agents/decision-challenger.md', 'plugins/ca-codex/agents/dependency-reviewer.md', 'plugins/ca-codex/agents/design-quality-reviewer.md', 'plugins/ca-codex/agents/finding-triage.md', 'plugins/ca-codex/agents/frontend-author.md', 'plugins/ca-codex/agents/grader.md', 'plugins/ca-codex/agents/infra-author.md', 'plugins/ca-codex/agents/map-deps.md', 'plugins/ca-codex/agents/map-structure.md', 'plugins/ca-codex/agents/migration-reviewer.md', 'plugins/ca-codex/agents/scout.md', 'plugins/ca-codex/agents/security-reviewer.md', 'plugins/ca-codex/agents/tribunal-lens-reviewer.md', 'plugins/ca-codex/agents/verdict-aggregator.md', 'plugins/ca-codex/includes/reviewer-contract.md', 'plugins/ca-pi/agents/INDEX.md', 'plugins/ca-pi/agents/architecture-drift-reviewer.md', 'plugins/ca-pi/agents/auth-crypto-reviewer.md', 'plugins/ca-pi/agents/backend-author.md', 'plugins/ca-pi/agents/checkpoint-aggregator.md', 'plugins/ca-pi/agents/coverage-auditor.md', 'plugins/ca-pi/agents/decision-challenger.md', 'plugins/ca-pi/agents/dependency-reviewer.md', 'plugins/ca-pi/agents/design-quality-reviewer.md', 'plugins/ca-pi/agents/finding-triage.md', 'plugins/ca-pi/agents/frontend-author.md', 'plugins/ca-pi/agents/grader.md', 'plugins/ca-pi/agents/infra-author.md', 'plugins/ca-pi/agents/map-deps.md', 'plugins/ca-pi/agents/map-structure.md', 'plugins/ca-pi/agents/migration-reviewer.md', 'plugins/ca-pi/agents/scout.md', 'plugins/ca-pi/agents/security-reviewer.md', 'plugins/ca-pi/agents/tribunal-lens-reviewer.md', 'plugins/ca-pi/agents/verdict-aggregator.md', 'plugins/ca-pi/includes/reviewer-contract.md', 'plugins/ca/agents/INDEX.md', 'plugins/ca/agents/architecture-drift-reviewer.md', 'plugins/ca/agents/auth-crypto-reviewer.md', 'plugins/ca/agents/authority-reviewer.md', 'plugins/ca/agents/backend-author.md', 'plugins/ca/agents/checkpoint-aggregator.md', 'plugins/ca/agents/coverage-auditor.md', 'plugins/ca/agents/decision-challenger.md', 'plugins/ca/agents/dependency-reviewer.md', 'plugins/ca/agents/design-quality-reviewer.md', 'plugins/ca/agents/finding-triage.md', 'plugins/ca/agents/frontend-author.md', 'plugins/ca/agents/grader.md', 'plugins/ca/agents/infra-author.md', 'plugins/ca/agents/map-deps.md', 'plugins/ca/agents/map-structure.md', 'plugins/ca/agents/migration-reviewer.md', 'plugins/ca/agents/scout.md', 'plugins/ca/agents/security-reviewer.md', 'plugins/ca/agents/tribunal-lens-reviewer.md', 'plugins/ca/agents/verdict-aggregator.md', 'plugins/ca/includes/reviewer-contract.md', 'site/src/curated/commands/review.md'])
-HOOK_REVIEW_REQUIRED_SELECTORS = frozenset(['python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_author_collection_does_not_invoke_review_verdict', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_checkpoint_persistence_is_explicit_and_non_overwriting', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_checkpoint_writer_reports_the_selected_dated_filename', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_curated_review_projection_uses_the_read_only_terminal', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_dispatch_contract_uses_canonical_routes_and_preserves_findings', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_inbound_pr_review_route_is_byte_invariant', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_triage_requires_the_complete_batch_contract', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_verdict_has_unambiguous_incomplete_precedence_and_schema', 'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_working_diff_review_route_is_byte_invariant', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_dependency_owner_assigns_medium_to_maintenance_only', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_index_blocks_column_matches_owner_severities', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_no_reviewer_body_declares_a_non_blocking_high', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_security_highs_block_in_the_dependency_owner', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_shared_contract_states_one_rule_and_the_single_exception', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_triage_never_conditions_high_blocking'])
-HOOK_REVIEW_FINDING_SELECTORS = frozenset(['python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_dependency_owner_assigns_medium_to_maintenance_only', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_index_blocks_column_matches_owner_severities', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_no_reviewer_body_declares_a_non_blocking_high', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_security_highs_block_in_the_dependency_owner', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_shared_contract_states_one_rule_and_the_single_exception', 'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_triage_never_conditions_high_blocking'])
+HOOK_REVIEW_REQUIRED_SELECTORS = frozenset([
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_author_collection_does_not_invoke_review_verdict',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_checkpoint_persistence_is_explicit_and_non_overwriting',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_checkpoint_writer_reports_the_selected_dated_filename',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_curated_review_projection_uses_the_read_only_terminal',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_dispatch_contract_uses_canonical_routes_and_preserves_findings',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_inbound_pr_review_route_is_byte_invariant',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_triage_requires_the_complete_batch_contract',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_verdict_has_unambiguous_incomplete_precedence_and_schema',
+    'python:.github/scripts/test_review_funnel.py:__main__.ReadOnlyReviewFunnelTest.test_working_diff_review_route_is_byte_invariant',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_architecture_drift_uses_the_shared_gate_in_every_host',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_catalog_exceptions_cannot_reverse_a_blocking_rule',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_dependency_owner_assigns_medium_to_maintenance_only',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_index_blocks_column_matches_owner_severities',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_no_reviewer_body_declares_a_non_blocking_high',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_security_highs_block_in_the_dependency_owner',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_shared_contract_states_one_rule_and_the_single_exception',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_triage_never_conditions_high_blocking',
+])
+HOOK_REVIEW_FINDING_SELECTORS = frozenset([
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_architecture_drift_uses_the_shared_gate_in_every_host',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_catalog_exceptions_cannot_reverse_a_blocking_rule',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_dependency_owner_assigns_medium_to_maintenance_only',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_index_blocks_column_matches_owner_severities',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_no_reviewer_body_declares_a_non_blocking_high',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_security_highs_block_in_the_dependency_owner',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_shared_contract_states_one_rule_and_the_single_exception',
+    'python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_triage_never_conditions_high_blocking',
+])
 HOOK_REVIEW_FINDING_CELL = "disposition:findings:W-F03"
 
 
@@ -3542,7 +3633,35 @@ def route_generator_component(cases):
         "python-route-generator-observation.json", cases)
 
 
-ROUTE_RELEASE_COMPONENT = route_release_component((
+# Publication observations and retirement authority answer different questions.
+# Neither a candidate declaration nor an observed release grants removal.
+RECORDED_PUBLICATION_CASES = (
+    "RecordedObservationTest.test_record_git_reads_cannot_inherit_api_or_repository_authority",
+    "RecordedObservationTest.test_published_draft_tag_only_and_identity_are_recorded",
+    "RecordedObservationTest.test_missing_tag_is_planned_and_api_failure_is_unknown_not_published",
+    "RecordedObservationTest.test_public_list_cannot_prove_draft_absence",
+    "RecordedObservationTest.test_identity_mismatch_is_not_publication",
+    "RecordedObservationTest.test_branch_named_target_commitish_is_not_identity_evidence",
+    "RecordedObservationTest.test_site_observes_highest_stable_tag_without_moving_the_route_clock",
+    "RecordedObservationTest.test_control_plane_observes_historical_source_without_its_cli_or_route_policy",
+    "RecordedObservationTest.test_site_stable_metadata_tie_uses_first_git_refname",
+    "RecordedObservationTest.test_repeat_observation_is_idempotent_and_grants_no_removal",
+    "RecordedObservationTest.test_policy_declarations_alone_never_produce_published_evidence",
+)
+RETIREMENT_AUTHORITY_CASES = (
+    "RetirementGateTest.test_version_floor_and_policy_do_not_authorize_a_missing_alias",
+    "RetirementGateTest.test_approved_named_removal_requires_complete_published_history",
+    "RetirementGateTest.test_approval_cannot_cover_other_routes_versions_or_duplicate_decisions",
+    "RetirementGateTest.test_actual_payload_versions_must_meet_each_floor",
+    "RetirementGateTest.test_tagged_notice_must_name_the_exact_replacement",
+    "RetirementGateTest.test_missing_tagged_notice_cannot_be_replaced_by_candidate_prose",
+    "RetirementGateTest.test_tagged_payload_must_contain_the_named_alias",
+    "RetirementGateTest.test_tagged_payload_must_match_the_declared_version",
+    "RetirementGateTest.test_finalization_requires_independent_unchanged_release_evidence",
+    "RetirementGateTest.test_retirement_refuses_remote_ref_drift_and_rechecks_candidate",
+    "RetirementGateTest.test_offline_checks_cannot_reuse_observation_as_retirement_authority",
+)
+CLASSIFIED_RELEASE_CASES = (
     "ReleaseStateClassifierTest.test_absent_tag_and_absent_release_is_a_planned_candidate",
     "ReleaseStateClassifierTest.test_exact_non_draft_release_is_published",
     "ReleaseStateClassifierTest.test_tag_without_a_release_is_not_publication",
@@ -3554,7 +3673,7 @@ ROUTE_RELEASE_COMPONENT = route_release_component((
     "ObserveIntegrationTest.test_exact_tags_payloads_and_release_responses_pass_end_to_end",
     "ObserveIntegrationTest.test_observer_refuses_missing_retirement_prerequisites_or_unknown_policy",
     "ObserveIntegrationTest.test_tag_only_response_fails_the_aggregate_end_to_end",
-))
+)
 ROUTE_GENERATOR_REVIEW_COMPONENT = route_generator_component((
     "CommandCatalogTest.test_real_registry_taxonomy_and_host_gaps_are_frozen",
     "CommandCatalogTest.test_retirement_policy_is_closed_and_rendered_from_its_owner",
@@ -3891,6 +4010,10 @@ SOURCE_FINDING_COMPOSITIONS = {
                 "ReviewResubmissionTest.test_denied_unknown_and_arbitrary_terminal_failure_cannot_be_cleared",
                 "ReviewResubmissionTest.test_exact_retry_after_each_persisted_boundary_never_creates_another_successor",
                 "ReviewResubmissionTest.test_malformed_first_report_gets_fresh_linked_capture_without_mutating_original",
+                "ReviewResubmissionTest.test_steered_successor_cannot_pass_or_relabel_its_later_stop",
+                "ResubmissionInstallationBindingTest.test_only_the_original_unchanged_job_installation_can_be_recorded",
+                "NativeEngineResubmissionTest.test_codex_protocol_successor_is_accepted_by_real_native_engine",
+                "NativeEngineResubmissionTest.test_claude_successor_is_accepted_by_real_native_engine",
             )),
     ),
     "scenario:SEQ-01": (
@@ -3974,6 +4097,9 @@ SOURCE_FINDING_COMPOSITIONS = {
         source_component("hooks-single-owner-findings-v1", ".github/scripts/test_release_target.py",
             "python-source-observations-", "Retain original Python source-test observations",
             "python-finite-release-receipt-observation.json", (
+                "PlanTests.test_malformed_release_id_never_becomes_a_planned_endpoint",
+                "CompletionModelTests.test_matching_names_at_this_source_still_require_readback",
+                "FaultInjectionTests.test_fully_attached_release_requires_channel_readback_without_repromotion",
                 "FaultInjectionTests.test_every_phase_interruption_resumes_only_missing_effects",
                 "FaultInjectionTests.test_receipt_failure_after_public_schedules_only_the_receipt",
                 "FaultInjectionTests.test_receipt_recovery_survives_a_channel_that_moved_on",
@@ -3981,15 +4107,39 @@ SOURCE_FINDING_COMPOSITIONS = {
                 "FaultInjectionTests.test_wrong_package_bytes_on_rerun_are_refused",
                 "FaultInjectionTests.test_registry_mismatch_is_not_completed",
                 "FaultInjectionTests.test_public_pi_release_never_republishes_npm",
+                "PlanTests.test_malformed_records_and_asset_collections_cannot_schedule_creation",
+                "PlanTests.test_conflicting_names_in_listings_and_receipts_are_refused",
+            )),
+        source_component("hooks-single-owner-findings-v1", ".github/scripts/test_marketplace_git_channels.py",
+            "python-source-observations-", "Retain original Python source-test observations",
+            "python-finite-git-channel-observation.json", (
+                "ClaudeChannelTests.test_claude_publisher_token_is_limited_to_remote_transport",
+                "CodexGitChannelTests.test_codex_publisher_token_is_limited_to_remote_transport",
+                "ClaudeChannelTests.test_readback_finds_the_promotion_after_the_channel_moved_on",
+                "CodexGitChannelTests.test_readback_finds_the_channel_promotion_after_a_newer_release",
+                "ClaudeChannelTests.test_readback_refuses_an_unpromoted_or_substituted_version",
+                "CodexGitChannelTests.test_readback_refuses_a_distribution_tag_the_channel_never_promoted",
+                "ClaudeChannelTests.test_push_response_loss_recovers_only_by_readback_without_repush",
+                "UncertainPushTests.test_conflicting_or_unobservable_readback_never_retries",
             )),
         source_component(Q02_SOURCE_PROFILE, ".github/scripts/test_release_workflow.py",
             "python-source-observations-", "Retain original Python source-test observations",
             "python-q02-release-observation.json", (
+                "ReceiptShellBoundaryTest.test_complete_inventory_still_checks_bytes_and_receipt_without_writes",
+                "ReceiptShellBoundaryTest.test_finish_refuses_stale_or_unplanned_drafts_before_patch",
+                "ReceiptShellBoundaryTest.test_finish_publishes_only_the_planned_draft_and_verifies_the_result",
                 "ReceiptShellBoundaryTest.test_missing_receipt_is_uploaded_once_and_replay_only_reads",
                 "ReceiptShellBoundaryTest.test_uploaded_receipt_with_lost_response_is_observed_before_retry",
                 "ReceiptShellBoundaryTest.test_same_named_wrong_receipt_is_downloaded_and_refused_without_overwrite",
                 "ConsumerSafetyGateTest.test_release_goes_public_only_after_every_channel",
                 "ConsumerSafetyGateTest.test_receipt_is_written_after_the_release_is_public",
+                "ReceiptShellBoundaryTest.test_local_readers_do_not_receive_the_publisher_credential",
+                "ReceiptShellBoundaryTest.test_finish_refuses_package_drift_before_or_after_patch",
+                "ReceiptShellBoundaryTest.test_digestless_package_is_read_back_by_id_on_both_sides_of_patch",
+                "ReceiptShellBoundaryTest.test_stale_plan_refuses_package_or_receipt_upload_before_post",
+                "ReceiptShellBoundaryTest.test_duplicate_receipt_fields_cannot_hide_a_conflicting_publication",
+                "ReceiptShellBoundaryTest.test_only_a_typed_draft_can_receive_the_verified_package",
+                "ReceiptShellBoundaryTest.test_moved_tag_never_receives_an_obsolete_publication_receipt",
             )),
     ),
     "scenario:SEQ-23": (
@@ -4075,6 +4225,14 @@ SOURCE_FINDING_COMPOSITIONS = {
             "python-source-observations-", "Retain original Python source-test observations",
             "python-publisher-observation.json", (
             'GeneratedOutputTests.test_concurrent_writer_refuses_without_deleting_other_marker',
+            'GeneratedOutputTests.test_surface_excludes_competing_writer_before_delta_publication',
+            'GeneratedOutputTests.test_surface_check_refuses_mixed_publication',
+            'GeneratedOutputTests.test_core_check_refuses_mixed_publication',
+            'GeneratedOutputTests.test_readers_share_without_new_paths_and_release_on_failure',
+            'GeneratedOutputTests.test_checks_preserve_pending_input_owner_before_discovery',
+            'GeneratedOutputTests.test_core_excludes_competing_writer_before_delta_publication',
+            'GeneratedOutputTests.test_writer_covers_first_cli_read_and_releases_after_discovery_fault',
+            'GeneratedOutputTests.test_writer_cannot_overlap_input_owner_or_publish_after_release',
             'GeneratedOutputTests.test_consumers_refuse_any_pending_contract_publication',
             'GeneratedOutputTests.test_foreign_target_refuses_and_handwritten_files_survive',
             'GeneratedOutputTests.test_late_rename_failure_rolls_back_and_clean_rerun_converges',
@@ -4097,12 +4255,13 @@ SOURCE_FINDING_COMPOSITIONS = {
             "python-source-observations-", "Retain original Python source-test observations",
             "python-q02-release-observation.json", (
                 "SourceSelectionTest.test_route_publication_is_observed_after_every_target_settles",
+                "SourceSelectionTest.test_route_observation_token_only_reaches_the_api_request",
             )),
-        ROUTE_RELEASE_COMPONENT,
+        route_release_component((*CLASSIFIED_RELEASE_CASES, *RECORDED_PUBLICATION_CASES)),
     ),
     "disposition:findings:SF14": (
         route_generator_component(("CommandCatalogTest.test_retirement_policy_is_closed_and_rendered_from_its_owner",)),
-        ROUTE_RELEASE_COMPONENT,
+        route_release_component((*CLASSIFIED_RELEASE_CASES, *RETIREMENT_AUTHORITY_CASES)),
         route_compatibility_component((
             "CommandRouteCompatibilityTest.test_source_route_set_is_frozen_except_explicit_retirement",
             "CommandRouteCompatibilityTest.test_canonical_argument_hints_expose_modes_without_stealing_pr_titles",
@@ -4137,6 +4296,7 @@ SOURCE_FINDING_COMPOSITIONS = {
     "disposition:findings:W-F09": (
         ROUTE_GENERATOR_REVIEW_COMPONENT,
         route_release_component((
+            *RETIREMENT_AUTHORITY_CASES,
             "ObserveIntegrationTest.test_observer_refuses_missing_retirement_prerequisites_or_unknown_policy",
             "ReleaseStateClassifierTest.test_api_unavailability_is_distinct_and_fail_closed",
             "ReleaseStateClassifierTest.test_draft_release_is_not_publication",
@@ -4151,6 +4311,75 @@ SOURCE_FINDING_COMPOSITIONS = {
 
 
 SOURCE_FINDING_COMPOSITIONS[DEBUG_RESUBMISSION_SCENARIO] = SOURCE_FINDING_COMPOSITIONS[DEBUG_RESUBMISSION_FINDING]
+
+
+def _extend_component(component, *, cases=(), finding=None):
+    """Select additional cases from the same original observation exactly once."""
+    script = component["script"]
+    selectors = set(component["selectors"])
+    if finding is not None:
+        if (finding["script"] != script or finding.get("profile", Q02_SOURCE_PROFILE) != component["profile"]
+                or component["member"] != "python-" + finding["observation"] + "-observation.json"):
+            raise ValueError("release task finding must share the original observation")
+        selectors.update(finding["selectors"])
+    selectors.update(f"python:{script}:__main__.{case}" for case in cases)
+    return {**component, "selectors": sorted(selectors)}
+
+
+# These task rows consume source-test evidence only. The release workflow
+# must still authenticate the selected run, artifacts and publication state.
+def _release_task_components():
+    planner, channels, publish = SOURCE_FINDING_COMPOSITIONS["scenario:SEQ-22"]
+    readiness_checks, selection = SOURCE_FINDING_COMPOSITIONS["scenario:SEQ-23"]
+    observation, history = SOURCE_FINDING_COMPOSITIONS["disposition:findings:C-F04"]
+    docs = PYTHON_FINDING_RECIPES["disposition:findings:C-F05"]
+    return {
+        "task:BUILD-G02": SOURCE_FINDING_COMPOSITIONS["disposition:findings:SF14"],
+        "task:R-01": (
+            _extend_component(planner, finding=PYTHON_FINDING_RECIPES["disposition:findings:C-F01"], cases=(
+                "CompositionContractTests.test_plan_receives_the_declared_assets_and_verified_digest",
+                "CliTests.test_plan_cli_writes_outputs_and_conflict_exits_nonzero",
+            )),
+            channels,
+            _extend_component(publish, cases=(
+                "TriggerTest.test_each_release_job_rechecks_before_publishing",
+                "ConsumerSafetyGateTest.test_tag_is_read_back_against_the_release_commit",
+                "ConsumerSafetyGateTest.test_attached_package_reads_back_byte_identical",
+                "ConsumerSafetyGateTest.test_npm_readback_requires_the_ci_built_integrity",
+                "ConsumerSafetyGateTest.test_receipt_is_written_after_the_release_is_public",
+            )),
+        ),
+        "task:R-02": (
+            readiness_checks,
+            _extend_component(selection, finding=Q02_FINDING_RECIPES["disposition:findings:C-F02"], cases=(
+                "TriggerTest.test_dispatch_is_refused_off_the_default_branch",
+                "TriggerTest.test_dispatch_uses_the_newest_main_commit_with_successful_ci",
+                "TriggerTest.test_selection_is_reported_and_bindable_to_an_approved_candidate",
+                "TriggerTest.test_hosted_targets_refuse_expired_ci_artifacts",
+                "TriggerTest.test_every_publisher_receives_the_selected_source_and_ci_run",
+                "IndependenceTest.test_release_jobs_check_out_the_exact_planned_commit",
+                "ConsumerSafetyGateTest.test_pi_publish_refuses_a_different_workflow_commit",
+            )),
+        ),
+        "task:R-04": (
+            _extend_component(observation, cases=(
+                "SourceSelectionTest.test_route_observer_uses_only_read_permission_and_declares_public_visibility",
+            )),
+            _extend_component(history, cases=RETIREMENT_AUTHORITY_CASES),
+        ),
+        "task:R-05": (
+            _extend_component(source_component(docs["profile"], docs["script"],
+                "impact-source-observations-", "Retain original Impact source-test observations",
+                "python-finite-cf05-observation.json", (
+                    "WorkflowContractTest.test_docs_release_applicability_inputs_trigger_full_history_builds",
+                    "WorkflowContractTest.test_the_docs_workflow_runs_on_changes_to_the_docs_workflow",
+                )), finding=docs),
+        ),
+    }
+
+
+RELEASE_TASK_COMPONENTS = _release_task_components()
+SOURCE_FINDING_COMPOSITIONS.update(RELEASE_TASK_COMPONENTS)
 
 
 def source_finding_profiles(cells):
@@ -4271,12 +4500,16 @@ def source_component_evidence(component, req, run, artifacts, jobs, *, job_log=N
                       "selected named test missing, repeated, skipped or failed in original component")
     binary_fields = {}
     if component["script"] in RECOVERY_INSTALLED_SCRIPTS:
-        _, fixture = RECOVERY_INSTALLED_SCRIPTS[component["script"]]
-        readiness.require(installation is not None and observed.get("workflow_recovery_installation") == {
+        role, fixture = RECOVERY_INSTALLED_SCRIPTS[component["script"]]
+        expected = {
             "format": "codearbiter.workflow-recovery-installation/1", "fixture": fixture, "platform": RECOVERY_NATIVE_PLATFORM,
             "installation": installation, "fixture_copy": installation,
-            "hosts": dict.fromkeys(("claude", "codex", "pi"), installation),
-        }, "workflow recovery consumed installation differs from the original native archive")
+        }
+        # Both resubmission protocols use the same installed native fixture.
+        if role != "resubmission":
+            expected["hosts"] = dict.fromkeys(("claude", "codex", "pi"), installation)
+        readiness.require(installation is not None and observed.get("workflow_recovery_installation") == expected,
+                          "workflow recovery consumed installation differs from the original native archive")
         binary_fields = {"consumed_native_installation": installation}
     return ({"job_id": job["id"], "run_attempt": run["run_attempt"], "source_artifact_id": source["id"],
              "observation_artifact_id": capture["id"], "observation_archive_sha256": readiness.digest(capture_archive),
@@ -4300,7 +4533,7 @@ def source_finding_evidence(req, artifacts, jobs, *, run=None, producing=False):
     readiness.validate_run(run, req, producing=producing)
     readiness.require(type(run.get("run_attempt")) is int and run["run_attempt"] > 0, "original component run attempt missing")
     rows, payloads = {}, {}
-    recovery = None
+    recovery = resubmission = None
     statusline_cells = _STATUSLINE_CASES.keys() & set(cells)
     readiness.require(all(req["cell_jobs"].get(cell) == source_profile(STATUSLINE_PROFILE)["job"]
                           for cell in statusline_cells), "statusline isolation route owner differs")
@@ -4308,6 +4541,10 @@ def source_finding_evidence(req, artifacts, jobs, *, run=None, producing=False):
     readiness.require("scenario:SEQ-11" not in recovery_cells
                       or req["cell_jobs"].get("scenario:SEQ-11") == source_profile(RECOVERY_RUNTIME_PROFILE)["job"],
                       "workflow recovery scenario route owner differs")
+    for cell in RELEASE_TASK_COMPONENTS.keys() & set(cells):
+        primary = RELEASE_TASK_COMPONENTS[cell][0]["profile"]
+        readiness.require(req["cell_jobs"].get(cell) == source_profile(primary)["job"],
+                          "release task route owner differs")
     shared_cells = recovery_cells | (PROGRAM_INTEGRITY_CASES.keys() & set(cells)) | statusline_cells
     selectors_by_profile, shared_evidence = {}, {}
     for cell in shared_cells:
@@ -4324,6 +4561,7 @@ def source_finding_evidence(req, artifacts, jobs, *, run=None, producing=False):
             rows[cell] = {"cell": cell, "result": "PASSED", **recovery}
             continue
         components, owners, captures, capture_members = [], {}, {}, set()
+        native_payload = None
         for component in SOURCE_FINDING_COMPOSITIONS[cell]:
             if cell in shared_cells:
                 profile = component["profile"]
@@ -4333,6 +4571,17 @@ def source_finding_evidence(req, artifacts, jobs, *, run=None, producing=False):
                         {**component, "selectors": sorted(selectors_by_profile[profile])}, req, run, artifacts, jobs)
                 original, payload = shared_evidence[profile]
                 evidence = {**original, "selectors": component["selectors"]}
+            elif component["script"] == DEBUG_RESUBMISSION_SCRIPT:
+                if resubmission is None:
+                    job = source_component_job(source_profile(RECOVERY_RUNTIME_PROFILE), run, jobs)
+                    log = readiness.api(f"actions/jobs/{job['id']}/logs", binary=True)
+                    installation, archive = workflow_recovery_native_archive(req, run, artifacts, job, log)
+                    observed = source_component_evidence(component, req, run, artifacts, jobs,
+                                                         job_log=log, installation=installation)
+                    resubmission = observed, archive
+                (evidence, payload), native_payload = resubmission
+                readiness.require(component["selectors"] == evidence["selectors"],
+                                  "resubmission finding and scenario require the same original tests")
             else:
                 evidence, payload = source_component_evidence(component, req, run, artifacts, jobs)
             components.append(evidence)
@@ -4350,6 +4599,15 @@ def source_finding_evidence(req, artifacts, jobs, *, run=None, producing=False):
         three_owner_cells = (CATALOG_FINDING_CELL, DEBUG_RESUBMISSION_FINDING, DEBUG_RESUBMISSION_SCENARIO)
         identities = readiness.bounded_payload_ids(sorted(artifact_id for _, artifact_id in owners.values()),
                                                    limit=3 if cell in three_owner_cells else 2)
+        if cell in (DEBUG_RESUBMISSION_FINDING, DEBUG_RESUBMISSION_SCENARIO):
+            # The bound above still applies to original *source* payloads. Only these
+            # two cells additionally consume the exact Windows installation archive.
+            readiness.require(native_payload is not None and len(identities) == 3,
+                              "resubmission requires three original sources and the native installation")
+            native_id = native_payload["artifact_id"]
+            readiness.require(native_id not in identities and payloads.setdefault(native_id, native_payload) == native_payload,
+                              "resubmission native archive identity collides with another payload")
+            identities = sorted([*identities, native_id])
         expected_jobs = {source_profile(profile)["job"] for profile in owners}
         readiness.require(len({job_id for job_id, _ in owners.values()}) == len(expected_jobs),
                           "original source profiles require their exact owning jobs")

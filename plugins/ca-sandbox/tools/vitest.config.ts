@@ -46,7 +46,7 @@ export default defineConfig({
       provider: "v8",
       include: ["*.ts"],
       exclude: ["*.test.ts", "*.config.ts", "__fixtures__/**"],
-      reporter: ["text-summary", "html"],
+      reporter: ["text-summary", "html", "json-summary"],
     },
   },
 });
