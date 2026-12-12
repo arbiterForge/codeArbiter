@@ -292,7 +292,7 @@
     "kind": "Harness",
     "name": "Host permissions",
     "tagline": "The harness’s own allow, ask and deny rules.",
-    "what": "Claude Code and Codex each have their own permission system: rules, set per user or project, that allow a tool call, ask you first or deny it, plus sandboxing options. On Pi, codeArbiter’s package supplies the ask-and-allow rules itself. Either way the rules match tools and command patterns. They do not know the state of your work, such as whether the tests ran or which branch you are on.",
+    "what": "Claude Code and Codex each have their own permission system: rules, set per user or project, that allow a tool call, ask you first or deny it, plus sandboxing options. On Pi, in an enabled and trusted repository, codeArbiter’s package supplies the allow, ask and deny rules itself. Either way the rules match tools and command patterns. They do not know the state of your work, such as whether the tests ran or which branch you are on.",
     "machine": "The valve wheel at the tool rack’s inlet. codeArbiter’s guards sit further out and add checks that know the repository’s state.",
     "watch": "Frequent permission prompts train people to click “allow”. A gate that blocks with a named reason and offers a logged override path is harder to wave through.",
     "related": [
@@ -337,7 +337,7 @@
     "kind": "Harness",
     "name": "Write and edit tools",
     "tagline": "How the agent changes files.",
-    "what": "Write replaces a whole file; Edit replaces an exact span of text. In an enabled repository, every call to the host’s write and edit tools passes codeArbiter’s write gate first. The post-write reminders follow Write and Edit calls; on Claude Code they are not registered for MultiEdit or NotebookEdit.",
+    "what": "Write replaces a whole file; Edit replaces an exact span of text. In an enabled repository, every call to the host’s write and edit tools passes codeArbiter’s write gate first. The post-write reminders follow Write and Edit calls, and apply_patch on Codex; on Claude Code they are not registered for MultiEdit or NotebookEdit.",
     "machine": "The fabrication arm. It reaches the repository only through the write gate.",
     "related": [
       "guard-write",
@@ -351,7 +351,7 @@
     "kind": "Harness",
     "name": "Shell tool",
     "tagline": "Bash or PowerShell: tests, builds and git.",
-    "what": "The shell tool runs commands: the test suite, the linter, git. It is the most capable tool and the riskiest, because one string can commit, push, delete or publish. In an enabled repository, every shell command passes codeArbiter’s shell gate first. On Codex the hooks run only after you trust the plugin’s hook set, and on Pi only after you trust the project.",
+    "what": "The shell tool runs commands: the test suite, the linter, git. It is the most capable tool and the riskiest, because one string can commit, push, delete or publish. In an enabled repository, every shell command passes codeArbiter’s shell gate first. On Codex the hooks run only after you trust the plugin’s hook set. On Pi, until you trust an enabled project, codeArbiter blocks every tool except read.",
     "machine": "The heavy arm aimed at the shell gate.",
     "related": [
       "guard-bash",
@@ -460,7 +460,7 @@
     "tagline": "Claude Code, Codex CLI and Pi share one governance kernel.",
     "what": "codeArbiter ships three governance hosts generated from one shared core: `ca` for Claude Code, `ca-codex` for Codex CLI and `ca-pi` for Pi, which is a Feature Forge preview. Each adapter maps its host’s events and tools onto the same Python enforcement core and the same `.codearbiter/` record, so a repository can move between hosts without losing specs, plans, decisions or audit history.",
     "machine": "Three couplings under the loop. One is engaged at a time; the machine above them stays the same. Every command’s spelling follows the host, and each lane lists all three.",
-    "watch": "Hosts differ at the edges. Codex has no native read event, omits statusline and prune, and runs the hooks only after you trust them. Only Claude Code re-injects the rules after a compaction. Pi omits statusline, adds the rules to the system prompt every turn, uses its native compaction, blocks tools it cannot classify and requires affirmative project trust.",
+    "watch": "Hosts differ at the edges. Codex has no native read event, omits statusline and prune, and runs the hooks only after you trust them. Only Claude Code re-injects the rules after a compaction. Pi omits statusline, adds the rules to the system prompt every turn, uses its native compaction, blocks tools it cannot classify, and in an enabled project blocks every tool except read until you grant project trust.",
     "source": [
       "core/hosts.json",
       "docs/parity.md",
@@ -499,7 +499,7 @@
     "kind": "Enforcement",
     "name": "Activation switch",
     "tagline": "Dormant everywhere until a repository opts in.",
-    "what": "Install codeArbiter globally and it stays dormant. A repository opts in through `.codearbiter/CONTEXT.md` carrying `arbiter: enabled`. Without that flag, no rules are injected, no guard acts and no governance row appears. A malformed CONTEXT.md switches every guard off; on Claude Code and Codex session start prints a breadcrumb saying so. H-18 refuses Write and Edit calls that would drop the flag, and shell writes that name `.codearbiter/CONTEXT.md`; its shell check reads a command only as written. The supported way to disable a repository is to edit CONTEXT.md outside the agent’s tools. On Pi, an enabled repository also needs Pi’s project-trust decision before the guards act.",
+    "what": "Install codeArbiter globally and it stays dormant. A repository opts in through `.codearbiter/CONTEXT.md` carrying `arbiter: enabled`. Without that flag, no rules are injected, no guard acts and no governance row appears. A malformed CONTEXT.md switches every guard off; on Claude Code and Codex session start prints a breadcrumb saying so. H-18 refuses Write and Edit calls that would drop the flag, and shell writes that name `.codearbiter/CONTEXT.md`; its shell check reads a command only as written. The supported way to disable a repository is to edit CONTEXT.md outside the agent’s tools. On Pi, an enabled repository also needs Pi’s project-trust decision; until you grant it and start a fresh session, codeArbiter blocks every tool except read.",
     "machine": "The master key switch on the ring. Its plate reads `arbiter: enabled`.",
     "hooks": [
       "H-18"
@@ -731,7 +731,7 @@
     "tagline": "The orchestrator picks one owning lane.",
     "what": "With the rules loaded, the model acts as an orchestrator: it reads your intent and routes it to exactly one owning lane using the routing table. Three tiers apply. An unambiguous, non-destructive request routes directly. A probable request asks once about the missing fact. A genuinely unclear one asks about the intended outcome. Irreversible or gate-bypassing requests always ask first. Only the routed lane’s instructions load, which keeps the context small.",
     "machine": "The indexing head on top of the core. It turns to face the chosen lane and lights a beam to it. It sits on the model because routing is a model decision, guided by text.",
-    "watch": "Routing is probabilistic; the hooks are not. If the router picks the wrong lane, the hooks still run, but they check only their own conditions, such as the branch, staging and protected files, not whether the lane’s tests or reviews happened.",
+    "watch": "Routing is probabilistic; the hooks are not. If the router picks the wrong lane, the hooks still run, but they check only their own conditions, such as the branch, staging, protected files and the recorded security and migration review passes a commit needs (H-09b, H-10b, H-14), not whether the lane’s tests or its other reviews happened.",
     "source": [
       "plugins/ca/includes/routing-table.md",
       "plugins/ca/arbiter.md (§6)",
@@ -799,7 +799,7 @@
     "kind": "Agent",
     "name": "Author agents",
     "tagline": "backend-author, frontend-author and infra-author.",
-    "what": "Author agents write code under the `tdd` skill. The agent delegates to one when isolation, parallel work or specialist knowledge helps, and works directly when a focused change is clearer; a fresh author per task is not required. A delegated author gets bounded input: the objective, its paths, criterion IDs, constraints and observed state. `backend-author` handles APIs and services, `frontend-author` handles UI and calls the design-quality reviewer on user-facing output, and `infra-author` handles IaC, containers and CI. Each calls specialist reviewers for sensitive changes: all three call the security and auth-crypto reviewers for security-boundary and crypto changes, `backend-author` calls the migration reviewer, `backend-author` and `infra-author` call the dependency reviewer for package and lock files, and `frontend-author` sends a new dependency through {{add-dep}}.",
+    "what": "Author agents write code under the `tdd` skill. The agent delegates to one when isolation, parallel work or specialist knowledge helps, and works directly when a focused change is clearer; a fresh author per task is not required. A delegated author gets bounded input: the objective, its paths, criterion IDs, constraints and observed state. `backend-author` handles APIs and services, `frontend-author` handles UI and its charter calls for the design-quality reviewer on user-facing output, and `infra-author` handles IaC, containers and CI. Each author’s charter calls for specialist reviewers on sensitive changes. All three name the security and auth-crypto reviewers for security-boundary and crypto changes; `backend-author` also names the migration reviewer, `backend-author` and `infra-author` the dependency reviewer for package and lock files, and `frontend-author` sends a new dependency through {{add-dep}}.",
     "machine": "Three robot arms on one base. Each picks up one task, builds it and sets it down.",
     "stops": "An author fixes in-scope failures and returns any failing or unrun check with its actual results instead of hiding it. The rule against committing on a red suite still applies.",
     "source": [
@@ -821,7 +821,7 @@
     "tagline": "crypto-compliance and secret-handling.",
     "what": "When changed code uses crypto, hashing, signing, TLS or randomness, `crypto-compliance` scans for banned primitives, disabled TLS verification and home-made crypto against the approved list in `security-controls.md`. When code reads, writes or passes a secret, `secret-handling` classifies its origin, transport, sinks and lifetime. Both dispatch the `auth-crypto-reviewer` and, on a pass, record the marker the commit needs, bound to the exact staged diff and worktree; while that change still contains a sensitive line, any later change to it blocks the commit again.",
     "machine": "A sealed inspection booth beside the stamping press.",
-    "stops": "No raw secret in source, logs, error responses, telemetry, images or LLM prompts. That rule holds in every mode, but these skills run only when routed, and the one hook that checks for secrets scans staged changes at commit (H-09b, H-10b).",
+    "stops": "No raw secret in source, logs, error responses, telemetry, images or LLM prompts. That rule holds in every mode, but these skills run only when routed. The hooks block on it only at commit, through the staged-change checks (H-09b, H-10b); on Claude Code and Codex a write or edit also gets an advisory secret reminder (H-10).",
     "source": [
       "plugins/ca/skills/crypto-compliance/",
       "plugins/ca/skills/secret-handling/",

@@ -125,8 +125,10 @@ Pi's activation contract is the same `arbiter: enabled` flag as Claude Code and 
 addition: an enabled repository still requires Pi's own affirmative project-trust decision before
 repository-aware startup. The parent registers repository-aware dispatch, farm preview, and native
 compaction only after the current session reports that trust, the repository is enabled, and the
-enforcement lifecycle is ready. A session opened before trust is granted, or before the repo opted
-in, stays inert: nothing repository-aware runs.
+enforcement lifecycle is ready. A session opened before the repo opted in stays inert: nothing
+repository-aware runs. A session opened in an enabled repo before trust is granted shows a
+trust-required status and blocks every tool except read until you grant trust and start a fresh
+session.
 
 `codearbiter_dispatch` and `codearbiter_farm_preview` are **parent-only** EXEC tools. A child
 process spawned to do author or reviewer work cannot escalate itself into repository-aware dispatch

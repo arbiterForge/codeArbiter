@@ -67,7 +67,9 @@ Installing the plugin does not enforce anything. After inspecting the project, g
 trust, then start a fresh session. The parent only registers repository-aware dispatch, farm
 preview, and native compaction once the current session reports affirmative project trust, the
 repository is enabled, and the enforcement lifecycle is ready. Nothing repository-aware runs before
-that: a session started before trust was granted, or before it opted the repo in, stays inert.
+that. A session started before the repo was opted in stays inert; one started in an enabled repo
+before trust was granted blocks every tool except read until you grant trust and start a fresh
+session.
 
 ## 3. Scaffold and activate the repo
 
