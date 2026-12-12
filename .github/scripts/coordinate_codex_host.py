@@ -52,9 +52,8 @@ def main(argv=None):
         require(re.fullmatch(r'(?!0{40}$)[0-9a-f]{40}',source) is not None,'exact workflow source required')
         require(git_executable is not None,'Git unavailable before bootstrap')
         def git(*args,input=None):
-            env=dict(os.environ)
-            for key in list(env):
-                if key.startswith('GIT_'):env.pop(key,None)
+            # No project imports before source verification. The API token stays in the coordinator.
+            env={k:os.environ[k] for k in ('SystemRoot','SYSTEMROOT','WINDIR','ComSpec','PATHEXT') if k in os.environ}
             env.update(GIT_CONFIG_NOSYSTEM='1',GIT_CONFIG_GLOBAL=os.devnull,GIT_TERMINAL_PROMPT='0')
             return subprocess.run([git_executable,'--no-replace-objects','--no-lazy-fetch','-C',str(a.repo),*args],
                    env=env,input=input,capture_output=True,timeout=30,check=True).stdout

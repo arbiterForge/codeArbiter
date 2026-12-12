@@ -78,7 +78,8 @@ def main(argv=None):
     source=os.environ['GITHUB_SHA'];require(re.fullmatch(r'(?!0{40}$)[a-f0-9]{40}',source),'exact workflow source required')
     git_path=shutil.which('git');require(git_path,'Git unavailable before imports')
     def git(*args):
-        env={k:v for k,v in os.environ.items() if not k.upper().startswith('GIT_')}
+        # This bootstrap runs before verified project helpers can be imported.
+        env={k:os.environ[k] for k in ('SystemRoot','SYSTEMROOT','WINDIR','ComSpec','PATHEXT') if k in os.environ}
         env.update(GIT_CONFIG_NOSYSTEM='1',GIT_CONFIG_GLOBAL=os.devnull,GIT_TERMINAL_PROMPT='0')
         return subprocess.run([git_path,'--no-replace-objects','--no-lazy-fetch','-C',str(a.repo),*args],
                               env=env,capture_output=True,timeout=30,check=True).stdout
