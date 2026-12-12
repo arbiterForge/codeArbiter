@@ -4,14 +4,17 @@
 from __future__ import annotations
 
 import importlib.util
+import hashlib
 import io
 import json
 import copy
+import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from unittest import mock
+from contextlib import redirect_stderr, redirect_stdout
 
 
 HERE = Path(__file__).resolve().parent
@@ -222,6 +225,8 @@ class ObserveIntegrationTest(unittest.TestCase):
             check=True,
         )
         registry = {
+            "schemaVersion": 1,
+            "commands": json.loads((REPO / RELEASE_STATE.REGISTRY_PATH).read_bytes())["commands"],
             "compatibility": {
                 "clockStarts": "confirmed-non-draft-github-release",
                 "removalRequires": {
@@ -339,6 +344,249 @@ class ObserveIntegrationTest(unittest.TestCase):
         self.assertIn("claude: v2.17.0: tag-only", output)
 
 
+class RetirementGateTest(unittest.TestCase):
+    """A well-formed candidate and the declaration are not a retirement decision."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.repo = Path(temporary.name).resolve()
+        self.registry = json.loads((REPO / RELEASE_STATE.REGISTRY_PATH).read_bytes())
+        self.versions = self.registry['compatibility']['removalRequires']['minimumVersion']
+        for host, config in RELEASE_STATE.TARGETS.items():
+            self.write_json(config['manifest'], {'version': self.versions[host]})
+
+    def write_json(self, relative, value):
+        path = self.repo / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(value), encoding='utf-8')
+
+    def remove(self, alias):
+        commands = self.registry['commands']
+        previous = commands.pop(alias)
+        owner = commands[previous['canonical']]
+        owner['legacyRoutes'].remove(alias)
+        owner['modes'].remove(previous['replacement'].split(' ', 1)[1])
+        if not owner['modes']:
+            del owner['modes']
+        self.write_json(RELEASE_STATE.REGISTRY_PATH, self.registry)
+
+    def assess(self, *args):
+        errors = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(errors):
+            code = RELEASE_STATE.main(['declarations', '--repo', str(self.repo), *args])
+        return code, errors.getvalue()
+
+    def test_version_floor_and_policy_do_not_authorize_a_missing_alias(self):
+        self.remove('watch')
+        code, error = self.assess()
+        self.assertNotEqual(code, 0, 'candidate silently dropped watch without a named decision')
+        self.assertIn('watch', error)
+        self.assertIn('decision', error)
+
+    def prepare_history(self, *, notice='{{CMD:pr}} --watch', tag_version=None, alias=True):
+        # Synthetic first-containing tags have the historical metadata shape,
+        # not today's declaration. No test writes to the real repository.
+        historical = copy.deepcopy(self.registry)
+        policy = historical['compatibility']
+        policy['removalRequires'] = 'separately-approved-major'
+        if not alias:
+            del historical['commands']['watch']
+        for target, metadata in policy['targets'].items():
+            metadata['retainThrough'] = '2.x' if target == 'claude' else '0.x'
+            metadata['earliestRemoval'] = self.versions[target]
+            version = metadata['firstContainingRelease']
+            if target == 'codex' and tag_version:
+                version = tag_version
+            self.write_json(RELEASE_STATE.TARGETS[target]['manifest'], {'version': version})
+        self.write_json(RELEASE_STATE.REGISTRY_PATH, historical)
+        if notice is not None:
+            path = self.repo / 'core/surface/commands/watch.md'
+            path.parent.mkdir(parents=True)
+            path.write_text('<!-- catalog-compatibility-notice:start -->\n'
+                            f'> Compatibility route. Prefer `{notice}` for new usage.\n'
+                            '<!-- catalog-compatibility-notice:end -->\n', encoding='utf-8')
+
+        def git(*args):
+            return RELEASE_STATE._git(self.repo, *args).stdout.strip()
+
+        approved_spec = b"Fixture only: separately approved removal of watch.\n"
+        (self.repo / 'core/approved.md').write_bytes(approved_spec)
+        git('init', '--quiet')
+        git('add', '--', 'core', 'plugins')
+        git('-c', 'user.name=test', '-c', 'user.email=test@example.invalid',
+            'commit', '--quiet', '-m', 'first-containing payloads')
+        commit = git('rev-parse', 'HEAD')
+        self.refs = {}
+        self.releases = []
+        identities = []
+        for number, (target, config) in enumerate(RELEASE_STATE.TARGETS.items(), 1):
+            tag = config['tagPrefix'] + policy['targets'][target]['firstContainingRelease']
+            git('tag', tag)
+            self.refs['git/ref/tags/' + tag] = {
+                'ref': 'refs/tags/' + tag, 'object': {'type': 'commit', 'sha': commit}}
+            self.releases.append({'id': number, 'draft': False, 'tag_name': tag,
+                                  'target_commitish': 'main'})
+            identities.append(RELEASE_STATE.ReleaseIdentity(target, tag, commit, commit, number))
+            self.write_json(config['manifest'], {'version': self.versions[target]})
+        self.remove('watch')
+        self.decision = RELEASE_STATE.RetirementDecision(
+            'watch', git('rev-parse', 'HEAD:core/approved.md'), hashlib.sha256(approved_spec).hexdigest(),
+            tuple(sorted(self.versions.items())), tuple(identities))
+        self.initial = self.final = json.dumps([self.releases])
+
+    def approved(self, *decisions):
+        # This trusted, separately reviewed owner is empty in production.
+        # A candidate file or a CLI flag cannot manufacture an approval.
+        from major_readiness import command
+
+        readings = iter((self.initial, self.final))
+
+        def transport(argv, **kwargs):
+            if argv[0] == 'git':
+                return command(argv, **kwargs)
+            endpoint = 'repos/arbiterForge/codeArbiter/'
+            self.assertEqual(argv[:6], ['gh', 'api', '--hostname', 'github.com', '--method', 'GET'])
+            if argv[6:-1] == ['--paginate', '--slurp']:
+                self.assertEqual(argv[-1], endpoint + 'releases?per_page=100')
+                response = next(readings)
+                if response is None:
+                    raise OSError('API unavailable')
+                return response.encode('utf-8')
+            self.assertEqual(len(argv), 7)
+            self.assertTrue(argv[-1].startswith(endpoint + 'git/ref/tags/'))
+            return json.dumps(self.refs[argv[-1].removeprefix(endpoint)]).encode('utf-8')
+
+        errors = io.StringIO()
+        with mock.patch.object(RELEASE_STATE, 'APPROVED_RETIREMENTS', decisions or (self.decision,)), \
+             mock.patch('major_readiness.command', side_effect=transport), \
+             redirect_stdout(io.StringIO()), redirect_stderr(errors):
+            code = RELEASE_STATE.main(['retirement', '--repo', str(self.repo)])
+        if code == 0:
+            self.assertEqual(list(readings), [], 'qualification requires a fresh final API read')
+        return code, errors.getvalue()
+
+    def test_approved_named_removal_requires_complete_published_history(self):
+        self.prepare_history()
+        original = (self.repo / RELEASE_STATE.REGISTRY_PATH).read_bytes()
+        self.assertEqual(self.approved(), (0, ''))
+        self.assertEqual((self.repo / RELEASE_STATE.REGISTRY_PATH).read_bytes(), original)
+        for key, value in (('draft', True), ('tag_name', 'ca-codex-v0.9.1'),
+                           ('target_commitish', 'b' * 40), ('target_commitish', ' '),
+                           ('id', 999), ('id', True)):
+            with self.subTest(key=key, value=value):
+                rows = copy.deepcopy(self.releases)
+                rows[1][key] = value
+                self.initial = json.dumps([rows])
+                self.assertNotEqual(self.approved()[0], 0)
+        for value in ([self.releases[:-1]], [self.releases + self.releases[:1]], [], {}, [[None]]):
+            with self.subTest(value=value):
+                self.initial = json.dumps(value)
+                self.assertNotEqual(self.approved()[0], 0)
+        for response in (None, 'not-json', self.final.replace('"draft": false', '"draft": true, "draft": false')):
+            with self.subTest(response=response):
+                self.initial = response
+                self.assertNotEqual(self.approved()[0], 0)
+
+    def test_approval_cannot_cover_other_routes_versions_or_duplicate_decisions(self):
+        self.prepare_history()
+        for other in ('cleanup', 'new-skill', '*'):
+            with self.subTest(other=other):
+                self.assertNotEqual(self.approved(self.decision._replace(route=other))[0], 0)
+        self.assertNotEqual(self.approved(self.decision._replace(decision_sha256=''))[0], 0)
+        self.assertNotEqual(self.approved(self.decision._replace(decision_sha256='c' * 64))[0], 0)
+        self.assertNotEqual(self.approved(self.decision._replace(decision_blob='HEAD'))[0], 0)
+        self.assertNotEqual(self.approved(self.decision._replace(versions=()))[0], 0)
+        self.assertNotEqual(self.approved(self.decision, self.decision)[0], 0)
+        self.registry['commands']['cleanup']['visibility'] = 'deprecated'
+        self.write_json(RELEASE_STATE.REGISTRY_PATH, self.registry)
+        self.assertIn('cleanup', self.approved()[1])
+        self.registry['commands']['cleanup']['visibility'] = 'alias'
+        self.remove('cleanup')
+        code, error = self.approved()
+        self.assertNotEqual(code, 0)
+        self.assertIn('cleanup', error)
+
+    def test_actual_payload_versions_must_meet_each_floor(self):
+        self.prepare_history()
+        for host, old in (('claude', '2.99.99'), ('codex', '0.99.99'), ('pi', '0.99.99')):
+            with self.subTest(host=host):
+                path = RELEASE_STATE.TARGETS[host]['manifest']
+                self.write_json(path, {'version': old})
+                versions = tuple(sorted(dict(self.versions, **{host: old}).items()))
+                code, error = self.approved(self.decision._replace(versions=versions))
+                self.assertNotEqual(code, 0)
+                self.assertIn('floor', error)
+                self.write_json(path, {'version': self.versions[host]})
+
+    def test_tagged_notice_must_name_the_exact_replacement(self):
+        self.prepare_history(notice='{{CMD:pr}} --cleanup')
+        code, error = self.approved()
+        self.assertNotEqual(code, 0)
+        self.assertIn('notice', error)
+
+    def test_missing_tagged_notice_cannot_be_replaced_by_candidate_prose(self):
+        self.prepare_history(notice=None)
+        path = self.repo / 'core/surface/commands/watch.md'
+        path.parent.mkdir(parents=True)
+        path.write_bytes((REPO / 'core/surface/commands/watch.md').read_bytes())
+        code, error = self.approved()
+        self.assertNotEqual(code, 0)
+        self.assertIn('notice', error)
+
+    def test_tagged_payload_must_contain_the_named_alias(self):
+        self.prepare_history(alias=False)
+        self.assertNotEqual(self.approved()[0], 0)
+
+    def test_tagged_payload_must_match_the_declared_version(self):
+        self.prepare_history(tag_version='0.9.1')
+        self.assertNotEqual(self.approved()[0], 0)
+
+    def test_finalization_requires_independent_unchanged_release_evidence(self):
+        self.prepare_history()
+        self.final = None
+        self.assertNotEqual(self.approved()[0], 0)
+        self.releases[-1]['id'] = 811
+        self.final = json.dumps([self.releases])
+        code, error = self.approved()
+        self.assertNotEqual(code, 0)
+        self.assertIn('changed', error)
+
+    def test_retirement_refuses_remote_ref_drift_and_rechecks_candidate(self):
+        self.prepare_history()
+        remote = self.refs['git/ref/tags/ca-pi-v0.10.0']['object']
+        old = remote['sha']
+        remote['sha'] = 'f' * 40
+        self.assertNotEqual(self.approved()[0], 0)
+        remote['sha'] = old
+        read = RELEASE_STATE._published_history
+
+        def drift(*args):
+            history = read(*args)
+            self.write_json(RELEASE_STATE.TARGETS['pi']['manifest'], {'version': '1.0.1'})
+            return history
+
+        with mock.patch.object(RELEASE_STATE, '_published_history', side_effect=drift):
+            code, error = self.approved()
+        self.assertNotEqual(code, 0)
+        self.assertIn('changed', error)
+
+    def test_offline_checks_cannot_reuse_observation_as_retirement_authority(self):
+        self.prepare_history()
+        cached = self.repo / 'observed.json'
+        cached.write_text(self.initial, encoding='utf-8')
+        with mock.patch.object(RELEASE_STATE, 'APPROVED_RETIREMENTS', (self.decision,)), \
+             mock.patch.object(RELEASE_STATE, '_github_read', side_effect=AssertionError):
+            code, error = self.assess('--releases', str(cached), '--releases-exit', '0')
+        self.assertNotEqual(code, 0)
+        self.assertIn('retirement', error)
+        with mock.patch.object(RELEASE_STATE, '_github_read', side_effect=AssertionError), \
+             redirect_stderr(io.StringIO()):
+            self.assertNotEqual(RELEASE_STATE.main([
+                'retirement', '--repo', str(self.repo), '--releases', str(cached), '--releases-exit', '0',
+            ]), 0)
+
+
 class RecordedObservationTest(ObserveIntegrationTest):
     """R-04 / C-F04: the release workflow persists an actual observation.
 
@@ -378,6 +626,25 @@ class RecordedObservationTest(ObserveIntegrationTest):
 
     def states(self, document):
         return {row["target"]: row["state"] for row in document["observations"]}
+
+    def test_record_git_reads_cannot_inherit_api_or_repository_authority(self):
+        injected = {
+            "GH_TOKEN": "fixture-only", "GITHUB_TOKEN": "fixture-only",
+            "GIT_ASKPASS": "fixture-only", "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "credential.helper", "GIT_CONFIG_VALUE_0": "fixture-only",
+        }
+        with (mock.patch.dict(os.environ, injected),
+              mock.patch.object(RELEASE_STATE.subprocess, "run", wraps=subprocess.run) as run):
+            code, doc = self.record(self.releases())
+        self.assertEqual(code, 0)
+        self.assertEqual(set(self.states(doc).values()), {"published"})
+        self.assertTrue(run.call_args_list)
+        for invocation in run.call_args_list:
+            command, = invocation.args
+            self.assertIsInstance(invocation.kwargs.get("env"), dict)
+            self.assertFalse(injected.keys() & invocation.kwargs["env"].keys())
+            self.assertTrue(Path(command[0]).is_absolute())
+            self.assertEqual(command[1:3], ["--no-replace-objects", "--no-lazy-fetch"])
 
     def test_published_draft_tag_only_and_identity_are_recorded(self):
         code, document = self.record(self.releases(codex="draft", pi="absent"))
@@ -514,7 +781,7 @@ class RecordedObservationTest(ObserveIntegrationTest):
     def test_policy_declarations_alone_never_produce_published_evidence(self):
         output = io.StringIO()
         with redirect_stdout(output):
-            RELEASE_STATE.main(["declarations", "--repo", str(self.repo)])
+            self.assertEqual(RELEASE_STATE.main(["declarations", "--repo", str(self.repo)]), 0)
         self.assertNotIn("published", output.getvalue())
 
 

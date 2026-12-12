@@ -37,6 +37,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from host_descriptors import DescriptorError, load_host_descriptors  # noqa: E402
 from command_compatibility import validate_removal_policy, removal_policy_text  # noqa: E402
+from owned_output import assert_complete, output_reader, output_writer, validate_targets  # noqa: E402
 
 # Compatibility views for callers that imported the old generator constants.
 # They are derived from core/hosts.json and are not a second host registry.
@@ -1238,8 +1239,11 @@ def _disk_files(repo, descriptor):
 
 def check_all(repo, hosts=None):
     """Return drift lines (empty = clean): modified, missing, and orphans."""
-    assert_complete(repo, "surface")
-    descriptors = load_host_descriptors(repo)
+    with output_reader(repo, "surface"):
+        return _check_all(repo, load_host_descriptors(repo), hosts)
+
+
+def _check_all(repo, descriptors, hosts):
     hosts = tuple(hosts or (item.name for item in descriptors))
     by_name = {item.name: item for item in descriptors}
     drift = []
@@ -1263,15 +1267,17 @@ def check_all(repo, hosts=None):
                 drift.append(f"{plugin_rel}/{rel}: differs from its template render")
         for rel in sorted(on_disk - set(expected)):
             drift.append(f"{plugin_rel}/{rel}: orphan (no template renders it)")
+    assert_complete(repo, "surface")
     return drift
-
-
-from owned_output import assert_complete, publish_files, validate_targets
 
 
 def write_all(repo, hosts=None):
     """Render every selected host before a single owned output changes."""
-    descriptors = load_host_descriptors(repo)
+    with output_writer(repo, "surface") as writer:
+        return _write_all(repo, load_host_descriptors(repo), hosts, writer)
+
+
+def _write_all(repo, descriptors, hosts, writer):
     hosts = tuple(hosts or (item.name for item in descriptors))
     by_name = {item.name: item for item in descriptors}
     updates, removals = {}, []
@@ -1292,7 +1298,7 @@ def write_all(repo, hosts=None):
             updates[path] = data
         removals.extend(os.path.join(plugin, rel.replace("/", os.sep))
                         for rel in _disk_files(repo, descriptor) - set(expected))
-    return publish_files(repo, "surface", updates, removals)
+    return writer.publish(updates, removals)
 
 
 def main(argv=None, repo=REPO):
@@ -1300,10 +1306,17 @@ def main(argv=None, repo=REPO):
     check = "--check" in argv
     argv = [a for a in argv if a != "--check"]
     try:
-        available = tuple(item.name for item in load_host_descriptors(repo))
-    except DescriptorError as error:
+        access = output_reader if check else output_writer
+        with access(repo, "surface") as writer:
+            return _run(repo, argv, writer)
+    except (SurfaceError, DescriptorError, OSError) as error:
         sys.stderr.write(f"build-surface: {error}\n")
         return 2
+
+
+def _run(repo, argv, writer):
+    descriptors = load_host_descriptors(repo)
+    available = tuple(item.name for item in descriptors)
     hosts = available
     if "--host" in argv:
         i = argv.index("--host")
@@ -1320,27 +1333,21 @@ def main(argv=None, repo=REPO):
             "usage: python tools/build-surface.py [--check] [--host NAME]\n")
         return 2
 
-    try:
-        assert_complete(repo, "surface")
-        if check:
-            drift = check_all(repo, hosts)
-            if drift:
-                print("build-surface --check: rendered surface out of sync "
-                      "with core/surface/ templates:")
-                for line in drift:
-                    print(f"  {line}")
-                print("edit core/surface/ (never the rendered files) and run "
-                      "`python tools/build-surface.py`.")
-                return 1
-            print(f"build-surface --check: OK ({', '.join(hosts)} in sync)")
-            return 0
-        changed = write_all(repo, hosts)
-        print(f"build-surface: {changed} file(s) changed "
-              f"({', '.join(hosts)})")
+    if writer is None:
+        drift = _check_all(repo, descriptors, hosts)
+        if drift:
+            print("build-surface --check: rendered surface out of sync "
+                  "with core/surface/ templates:")
+            for line in drift:
+                print(f"  {line}")
+            print("edit core/surface/ (never the rendered files) and run "
+                  "`python tools/build-surface.py`.")
+            return 1
+        print(f"build-surface --check: OK ({', '.join(hosts)} in sync)")
         return 0
-    except (SurfaceError, DescriptorError, OSError) as e:
-        sys.stderr.write(f"build-surface: {e}\n")
-        return 2
+    changed = _write_all(repo, descriptors, hosts, writer)
+    print(f"build-surface: {changed} file(s) changed ({', '.join(hosts)})")
+    return 0
 
 
 if __name__ == "__main__":

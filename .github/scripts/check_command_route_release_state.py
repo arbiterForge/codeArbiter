@@ -1,28 +1,36 @@
 #!/usr/bin/env python3
 """Validate and observe RA-11 first-containing Release declarations.
 
-Declaration checks are repository-local and hermetic. Observation consumes raw
+Declaration checks are repository-local and hermetic. Only the separate
+retirement mode reads GitHub, and only after a named approval matches.
+Observation consumes raw
 `gh api --include` responses captured by the release workflow. Pre-publication
 lookup consumes the complete authenticated `gh api --paginate --slurp` Release
 list, because GitHub's by-tag endpoint exposes published Releases only and can
-hide a draft behind 404. This module never opens the network. A Git tag is
-install evidence, not publication evidence.
+hide a draft behind 404. A Git tag is install evidence, not publication evidence.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 from typing import NamedTuple
 
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "core/pysrc"))
+from _gitexec import local_read_git_env  # noqa: E402
 sys.path.insert(0, str(REPO / "tools"))
-from command_compatibility import validate_removal_policy  # noqa: E402
+from command_compatibility import (  # noqa: E402
+    APPROVED_RETIREMENTS, ReleaseIdentity, RetirementDecision, retirement_decisions,
+    retirement_routes, validate_migration_notice, validate_removal_policy,
+)
 REGISTRY_PATH = Path("core/surface/command-routes.json")
 TARGETS = {
     "claude": {
@@ -38,7 +46,7 @@ TARGETS = {
         "tagPrefix": "ca-pi-v",
     },
 }
-SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$", re.ASCII)
 STABLE_TAG_VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?")
 HTTP_STATUS = re.compile(r"^HTTP/\S+\s+(\d{3})(?:\s|$)")
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
@@ -60,7 +68,10 @@ def strict_version(value: object, where: str) -> tuple[int, int, int]:
     match = SEMVER.fullmatch(value) if isinstance(value, str) else None
     if match is None:
         raise ContractError(f"{where} must be a strict semantic version")
-    return tuple(int(part) for part in match.groups())
+    try:
+        return tuple(int(part) for part in match.groups())
+    except ValueError as error:
+        raise ContractError(f"{where} exceeds the supported version range") from error
 
 
 def validate_target_declaration(
@@ -88,11 +99,26 @@ def validate_target_declaration(
     return Declaration(target, first_text, f"{tag_prefix}{first_text}", manifest, manifest_version)
 
 
-def load_declarations(repo: Path) -> tuple[Declaration, ...]:
+def _unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ContractError("duplicate field in command-route evidence")
+        result[key] = value
+    return result
+
+
+def _registry(repo):
     try:
-        registry = json.loads((repo / REGISTRY_PATH).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        raise ContractError(f"cannot read {REGISTRY_PATH}: {error}") from error
+        return json.loads((repo / REGISTRY_PATH).read_text(encoding="utf-8"),
+                          object_pairs_hook=_unique_fields)
+    except (OSError, ValueError) as error:
+        raise ContractError(f"cannot read {REGISTRY_PATH}") from error
+
+
+def load_declarations(repo: Path, registry=None) -> tuple[Declaration, ...]:
+    if registry is None:
+        registry = _registry(repo)
     compatibility = registry.get("compatibility") if isinstance(registry, dict) else None
     if not isinstance(compatibility, dict):
         raise ContractError("registry compatibility must be an object")
@@ -114,9 +140,10 @@ def load_declarations(repo: Path) -> tuple[Declaration, ...]:
     for target, config in TARGETS.items():
         manifest = config["manifest"]
         try:
-            manifest_document = json.loads((repo / manifest).read_text(encoding="utf-8"))
+            manifest_document = json.loads((repo / manifest).read_text(encoding="utf-8"),
+                                           object_pairs_hook=_unique_fields)
             manifest_version = manifest_document["version"]
-        except (OSError, json.JSONDecodeError, KeyError, TypeError) as error:
+        except (OSError, ValueError, KeyError, TypeError) as error:
             raise ContractError(f"cannot read {manifest}.version: {error}") from error
         declarations.append(
             validate_target_declaration(
@@ -159,8 +186,8 @@ def classify_release_list(expected_tag: str, exit_code: int, response: str) -> s
     if exit_code != 0:
         return "api-unavailable"
     try:
-        pages = json.loads(response)
-    except json.JSONDecodeError:
+        pages = json.loads(response, object_pairs_hook=_unique_fields)
+    except ValueError:
         return "mismatch"
     if not isinstance(pages, list) or not pages:
         return "mismatch"
@@ -231,7 +258,8 @@ def classify_release_state(
     if (
         release.get("tag_name") != expected_tag
         or not isinstance(target, str)
-        or (COMMIT.fullmatch(target) is not None and target != tag_commit)
+        or not target.strip()
+        or (COMMIT.fullmatch(target.lower()) is not None and target.lower() != tag_commit)
     ):
         return "mismatch"
     return "published"
@@ -338,18 +366,22 @@ def record_site_observations(repo: Path, exit_code: int, response: str, *, visib
 
 
 def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+    executable = shutil.which("git")
+    if not executable:
+        raise OSError("Git is required for local release observation")
     return subprocess.run(
-        ["git", *args],
+        [str(Path(executable).resolve(strict=True)), "--no-replace-objects", "--no-lazy-fetch", *args],
         cwd=repo,
+        env=local_read_git_env(),
         check=check,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
     )
 
 
-def collect_tag_evidence(repo: Path, declaration: Declaration) -> dict:
+def collect_tag_evidence(repo: Path, declaration: Declaration, *, retiring=()) -> dict:
     ref = f"refs/tags/{declaration.tag}"
-    if _git(repo, "show-ref", "--verify", "--quiet", ref, check=False).returncode != 0:
+    if not retiring and _git(repo, "show-ref", "--verify", "--quiet", ref, check=False).returncode != 0:
         return {
             "tagExists": False,
             "tagCommit": None,
@@ -357,22 +389,30 @@ def collect_tag_evidence(repo: Path, declaration: Declaration) -> dict:
             "tagRegistryMatches": False,
             "tagManifestVersion": None,
         }
+    if retiring:
+        # Immutable proof reads disable replacement objects and lazy fetch.
+        # The mutable tag ref and its peel must be read anew at finalization.
+        from major_readiness import blob, command
+        tag_object, commit = command([
+            "git", "--no-replace-objects", "--no-lazy-fetch", "rev-parse", ref, f"{ref}^{{commit}}",
+        ], cwd=repo).decode("ascii").splitlines()
+
+        def read(path):
+            return blob(repo, commit, path).decode("utf-8")
+    else:
+        def read(path):
+            return _git(repo, "show", f"{commit}:{path}").stdout
+
     try:
-        commit = _git(repo, "rev-parse", "--verify", f"{ref}^{{commit}}").stdout.strip()
-        contains = _git(
-            repo,
-            "ls-tree",
-            "--name-only",
-            commit,
-            "--",
-            REGISTRY_PATH.as_posix(),
-        ).stdout.splitlines() == [REGISTRY_PATH.as_posix()]
-        tag_registry = json.loads(
-            _git(repo, "show", f"{ref}:{REGISTRY_PATH.as_posix()}").stdout
-        ) if contains else None
-        tag_manifest = json.loads(
-            _git(repo, "show", f"{ref}:{declaration.manifest.as_posix()}").stdout
-        )
+        if retiring:
+            contains = True  # A missing blob fails the immutable read below.
+        else:
+            tag_object = None
+            commit = _git(repo, "rev-parse", "--verify", f"{ref}^{{commit}}").stdout.strip()
+            contains = _git(repo, "ls-tree", "--name-only", commit, "--", REGISTRY_PATH.as_posix()
+                            ).stdout.splitlines() == [REGISTRY_PATH.as_posix()]
+        tag_registry = json.loads(read(REGISTRY_PATH.as_posix()), object_pairs_hook=_unique_fields) if contains else None
+        tag_manifest = json.loads(read(declaration.manifest.as_posix()), object_pairs_hook=_unique_fields)
         matches = (
             isinstance(tag_registry, dict)
             and tag_registry.get("compatibility", {}).get("targets", {}).get(
@@ -380,15 +420,93 @@ def collect_tag_evidence(repo: Path, declaration: Declaration) -> dict:
             ).get("firstContainingRelease") == declaration.version
         )
         manifest_version = tag_manifest.get("version") if isinstance(tag_manifest, dict) else None
-    except (subprocess.CalledProcessError, json.JSONDecodeError, AttributeError):
-        commit, contains, matches, manifest_version = "", False, False, None
+    except (subprocess.CalledProcessError, ValueError, AttributeError):
+        tag_object, commit, contains, matches, manifest_version = "", "", False, False, None
+    if retiring and matches:
+        retirement_routes(tag_registry, historical=True)
+        for route in retiring:
+            try:
+                notice = read(f"core/surface/commands/{route}.md")
+            except ValueError as error:
+                raise ContractError(f"{route}: missing tagged migration notice") from error
+            validate_migration_notice(route, notice)
     return {
         "tagExists": True,
+        "tagObject": tag_object,
         "tagCommit": commit,
         "tagContainsRegistry": contains,
         "tagRegistryMatches": matches,
         "tagManifestVersion": manifest_version,
     }
+
+
+def _github_read(path, *, paginate=False):
+    """Authenticated read-only requests to the fixed repository, with no cache."""
+    from major_readiness import REPOSITORY, command
+
+    args = ["gh", "api", "--hostname", "github.com", "--method", "GET"]
+    if paginate:
+        args.extend(("--paginate", "--slurp"))
+    return command([*args, f"repos/{REPOSITORY}/{path}"]).decode("utf-8")
+
+
+def _published_history(repo, declarations, routes):
+    """Bind a fresh Release list and each remote ref to the actual tagged payloads."""
+    response = _github_read("releases?per_page=100", paginate=True)
+    result = []
+    for declaration in declarations:
+        lookup, release = _release_for(declaration.tag, 0, response, "public")
+        if lookup != "available" or type(release.get("id")) is not int or release["id"] <= 0:
+            raise ContractError(f"{declaration.tag}: missing or invalid Release identity")
+        evidence = collect_tag_evidence(repo, declaration, retiring=routes)
+        state = classify_release_state(
+            expected_tag=declaration.tag, expected_version=declaration.version,
+            evidence=dict(evidence, lookup=lookup, release=release))
+        if state != "published":
+            raise ContractError(f"{declaration.tag}: expected published Release, got {state}")
+        ref = json.loads(_github_read(f"git/ref/tags/{declaration.tag}"), object_pairs_hook=_unique_fields)
+        kind = "commit" if evidence["tagObject"] == evidence["tagCommit"] else "tag"
+        if (not isinstance(ref, dict) or ref.get("ref") != f"refs/tags/{declaration.tag}"
+                or not isinstance(ref.get("object"), dict) or ref["object"].get("type") != kind
+                or ref["object"].get("sha") != evidence["tagObject"]):
+            raise ContractError(f"{declaration.tag}: remote and local tag identities differ")
+        result.append(ReleaseIdentity(declaration.target, declaration.tag, evidence["tagObject"],
+                                      evidence["tagCommit"], release["id"]))
+    if len({row.release_id for row in result}) != len(result):
+        raise ContractError("duplicate published Release identity")
+    return tuple(result)
+
+
+def _verify_decision(repo: Path, decision: RetirementDecision):
+    from major_readiness import command
+    raw = command(["git", "--no-replace-objects", "--no-lazy-fetch", "cat-file", "blob",
+                   decision.decision_blob], cwd=repo)
+    if not raw or hashlib.sha256(raw).hexdigest() != decision.decision_sha256:
+        raise ContractError(f"{decision.route}: approved decision bytes do not match")
+
+
+def check_retirements(repo, registry, declarations, *, live):
+    """Evaluate only a changed alias set. Never authorize from the observer."""
+    routes = retirement_routes(registry)
+    if not routes:
+        return ()
+    versions = {declaration.target: declaration.manifest_version for declaration in declarations}
+    decisions = retirement_decisions(routes, versions, APPROVED_RETIREMENTS)
+    if not live:
+        raise ContractError("changed aliases require the live retirement gate")
+    from major_readiness import blob_transaction
+    for decision in decisions:
+        _verify_decision(repo, decision)
+    with blob_transaction(repo):
+        initial = _published_history(repo, declarations, routes)
+        if any(decision.publications != initial for decision in decisions):
+            raise ContractError("publication history differs from the approved removal decision")
+        final = _published_history(repo, declarations, routes)
+    current = _registry(repo)
+    if (initial != final or current != registry
+            or load_declarations(repo, current) != declarations):
+        raise ContractError("candidate or publication history changed; revalidate the removal")
+    return routes
 
 
 def _read_observation(evidence_dir: Path, target: str) -> tuple[str, dict | None]:
@@ -402,7 +520,7 @@ def _read_observation(evidence_dir: Path, target: str) -> tuple[str, dict | None
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("api-lookup", "declarations", "plan", "observe", "record"))
+    parser.add_argument("mode", choices=("api-lookup", "declarations", "plan", "observe", "record", "retirement"))
     parser.add_argument("--repo", type=Path, default=REPO)
     parser.add_argument("--evidence-dir", type=Path)
     parser.add_argument("--expected-tag")
@@ -448,7 +566,8 @@ def main(argv: list[str] | None = None) -> int:
         if _git(repo, "rev-parse", "--verify", "HEAD").stdout.strip() != args.source:
             parser.error("record checkout differs from the selected release source")
     try:
-        declarations = load_declarations(repo)
+        registry = _registry(repo)
+        declarations = load_declarations(repo, registry)
     except ContractError as error:
         if not qualified_record:
             print(f"command-route release contract: {error}", file=sys.stderr)
@@ -462,7 +581,16 @@ def main(argv: list[str] | None = None) -> int:
         for declaration in declarations:
             print(f"{declaration.target}\t{declaration.tag}")
         return 0
-    if args.mode == "declarations":
+    if args.mode in {"declarations", "retirement"}:
+        try:
+            routes = check_retirements(repo, registry, declarations, live=args.mode == "retirement")
+        except (ValueError, OSError) as error:
+            print(f"command-route retirement refused: {error}", file=sys.stderr)
+            return 2
+        if args.mode == "retirement":
+            print(f"Retirement eligibility verified for {', '.join(routes)}." if routes
+                  else "All compatibility aliases retained. No retirement assessed.")
+            return 0
         for declaration in declarations:
             print(
                 f"{declaration.target}: first-containing candidate {declaration.tag}; "

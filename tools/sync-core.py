@@ -29,7 +29,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE = os.path.join(REPO, "core", "pysrc")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from owned_output import assert_complete, publish_files, validate_targets
+from owned_output import assert_complete, output_reader, output_writer, validate_targets
 from host_descriptors import DescriptorError, load_host_descriptors  # noqa: E402
 
 # Per-plugin files that must never be synced from core even if a same-named
@@ -57,8 +57,6 @@ def read_bytes(path):
 NOTICE_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
 
 
-
-
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     check = "--check" in argv
@@ -67,7 +65,24 @@ def main(argv=None):
         sys.stderr.write(f"sync-core: unknown argument(s): {' '.join(unknown)}\n"
                          "usage: python tools/sync-core.py [--check]\n")
         return 2
+    try:
+        if check:
+            return _run(None)
+        with output_writer(REPO, "core") as writer:
+            return _run(writer)
+    except OSError as error:
+        sys.stderr.write(f"sync-core: cannot synchronize owned output: {error}\n")
+        return 1
 
+
+def _run(writer):
+    if writer is None:
+        with output_reader(REPO, "core"):
+            return _synchronize(None)
+    return _synchronize(writer)
+
+
+def _synchronize(writer):
     names = core_files()
     if not names:
         sys.stderr.write(f"sync-core: no .py files found under {CORE}\n")
@@ -80,44 +95,39 @@ def main(argv=None):
         return 2
 
     drifted, updates, core_targets = [], {}, set()
-    try:
-        assert_complete(REPO, "core")
-        # Materialize and validate the complete source set before publication.
-        sources = {}
-        for name in names:
-            try:
-                sources[name] = read_bytes(os.path.join(CORE, name))
-            except OSError as error:
-                raise OSError(f"cannot read canonical source {name}: {error}") from error
-        for rel_hooks in plugins:
-            for name, data in sources.items():
-                target = os.path.join(REPO, rel_hooks, name)
-                updates[target] = data
-                core_targets.add(target)
-            for name in NOTICE_FILES:
-                data = read_bytes(os.path.join(REPO, name))
-                if not data:
-                    raise OSError(f"canonical notice is empty: {name}")
-                updates[os.path.join(REPO, os.path.dirname(rel_hooks), name)] = data
-        validate_targets(REPO, updates)
-        changed = {}
-        for path, data in updates.items():
-            try:
-                same = read_bytes(path) == data
-            except OSError:
-                same = False
-            if not same:
-                changed[path] = data
-                drifted.append(os.path.relpath(path, REPO).replace(os.sep, "/"))
-        if not check:
-            publish_files(REPO, "core", changed)
-        written = sum(path in core_targets for path in changed)
-        notices_written = len(changed) - written
-    except OSError as error:
-        sys.stderr.write(f"sync-core: cannot synchronize owned output: {error}\n")
-        return 1
+    # Materialize and validate the complete source set before publication.
+    sources = {}
+    for name in names:
+        try:
+            sources[name] = read_bytes(os.path.join(CORE, name))
+        except OSError as error:
+            raise OSError(f"cannot read canonical source {name}: {error}") from error
+    notices = {}
+    for name in NOTICE_FILES:
+        data = read_bytes(os.path.join(REPO, name))
+        if not data:
+            raise OSError(f"canonical notice is empty: {name}")
+        notices[name] = data
+    for rel_hooks in plugins:
+        for name, data in sources.items():
+            target = os.path.join(REPO, rel_hooks, name)
+            updates[target] = data
+            core_targets.add(target)
+        for name, data in notices.items():
+            updates[os.path.join(REPO, os.path.dirname(rel_hooks), name)] = data
+    validate_targets(REPO, updates)
+    changed = {}
+    for path, data in updates.items():
+        try:
+            same = read_bytes(path) == data
+        except OSError:
+            same = False
+        if not same:
+            changed[path] = data
+            drifted.append(os.path.relpath(path, REPO).replace(os.sep, "/"))
 
-    if check:
+    if writer is None:
+        assert_complete(REPO, "core")
         if drifted:
             print("sync-core --check: vendored copies differ from core/pysrc/:")
             for p in drifted:
@@ -128,6 +138,9 @@ def main(argv=None):
               f"{len(plugins)} plugin(s), all byte-identical)")
         return 0
 
+    writer.publish(changed)
+    written = sum(path in core_targets for path in changed)
+    notices_written = len(changed) - written
     if notices_written:
         print(f"sync-core: {notices_written} package notice(s) written")
     print(f"sync-core: {written} file(s) written, "
