@@ -1,9 +1,107 @@
 """Retained cold workflow keeps one original execution and bounded evidence upload."""
 import json
+import os
 from pathlib import Path
 import sys
+import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest import mock
 from test_ci_impact import workflow_jobs
+
+
+class LocalGitCredentialsTest(unittest.TestCase):
+    """Local inventory must be credential-blind even in an API control step."""
+
+    SOURCE = "a" * 40
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.repo = Path(directory.name)
+        (self.repo / ".github").mkdir()
+        (self.repo / ".github/integration-candidate.json").write_text("{}", encoding="utf8")
+        environment = mock.patch.dict(os.environ, {
+            "GITHUB_ACTIONS": "true", "GITHUB_EVENT_NAME": "push",
+            "GITHUB_REF": "refs/heads/major/state-contracts",
+            "GITHUB_REPOSITORY": "arbiterForge/codeArbiter", "GITHUB_SHA": self.SOURCE,
+            "GH_TOKEN": "fixture-only", "GITHUB_TOKEN": "fixture-only",
+            "UNRELATED_PROVIDER_SETTING": "fixture-only", "GIT_DIR": "untrusted",
+            "GIT_CONFIG_COUNT": "7", "GIT_ASKPASS": "ignored",
+            **{k: os.environ[k] for k in ("SystemRoot", "WINDIR", "ComSpec", "PATHEXT") if k in os.environ},
+        }, clear=True)
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    def check_calls(self, runner, commands):
+        self.assertEqual(len(runner.call_args_list), len(commands))
+        for call, expected in zip(runner.call_args_list, commands):
+            with self.subTest(operation=expected):
+                argv = call.args[0]
+                self.assertIn(expected, argv)
+                self.assertIn("--no-replace-objects", argv)
+                self.assertIn("--no-lazy-fetch", argv)
+                env = call.kwargs.get("env")
+                self.assertIsNotNone(env, "Git must not inherit a control-step environment")
+                self.assertFalse({key.upper() for key in env} - {
+                    "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT",
+                    "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_TERMINAL_PROMPT",
+                }, "Git received more than the bootstrap allowlist")
+                self.assertEqual(env.get("GIT_CONFIG_NOSYSTEM"), "1")
+                self.assertEqual(env.get("GIT_CONFIG_GLOBAL"), os.devnull)
+                self.assertEqual(env.get("GIT_TERMINAL_PROMPT"), "0")
+        self.assertEqual(os.environ.get("GH_TOKEN"), "fixture-only")
+
+    def test_bootstrap_git_reads_exclude_api_credentials(self):
+        import coordinate_codex_host as codex
+        import coordinate_pi_host as pi
+        import coordinate_sandbox_installed as sandbox
+
+        class StopAfterSourceRead(Exception):
+            pass
+
+        path = str(self.repo)
+        common = ["--repo", path, "--stage", path, "--package-root", path, "--workspace", path]
+        cases = (
+            (codex, [*common, "--output-root", str(self.repo/"codex"), "--codex-version", codex.VERSIONS[0]]),
+            (sandbox, ["stage", "--repo", path, "--payload-root", path]),
+            (pi, [*common, "--output-root", str(self.repo/"pi"), "--expected-platform", "linux/amd64"]),
+        )
+        for owner, args in cases:
+            with self.subTest(owner=owner.__name__), \
+                    mock.patch.object(pi, "selected_runtime", return_value={"git": "git"}), \
+                    mock.patch.object(owner.shutil, "which", return_value="git"), \
+                    mock.patch.object(owner.subprocess, "run", side_effect=[
+                        SimpleNamespace(stdout=self.SOURCE.encode()), StopAfterSourceRead,
+                    ]) as runner:
+                with self.assertRaises(StopAfterSourceRead):
+                    owner.main(args)
+                self.check_calls(runner, ["rev-parse", "show"])
+
+    def test_sandbox_local_git_excludes_api_credentials(self):
+        import observe_sandbox_installed_docker as sandbox
+
+        with mock.patch.object(sandbox.shutil, "which", return_value="git"), \
+                mock.patch.object(sandbox.subprocess, "run", return_value=SimpleNamespace(stdout=b"")) as runner:
+            self.assertEqual(sandbox.git(self.repo, "ls-tree", self.SOURCE), b"")
+        self.check_calls(runner, ["ls-tree"])
+
+    def test_cold_inventory_and_batch_exclude_api_credentials(self):
+        import retained_archive_cli_observation as cold
+
+        path = "core/pysrc/model.py"
+        (self.repo / path).parent.mkdir(parents=True)
+        (self.repo / path).write_bytes(b"abc")
+        listing = f"100644 blob {self.SOURCE}\t{path}\0".encode()
+        batch = f"{self.SOURCE} blob 3\nabc\n".encode()
+        with mock.patch.object(cold.shutil, "which", return_value="git"), \
+                mock.patch.object(cold.subprocess, "run", side_effect=[
+                    SimpleNamespace(stdout=listing), SimpleNamespace(stdout=batch),
+                ]) as runner:
+            result = cold._literal_source_inputs(self.repo, self.SOURCE)
+        self.assertEqual(result, {path: cold.digest(b"abc")})
+        self.check_calls(runner, ["ls-tree", "cat-file"])
+
 
 ROOT=Path(__file__).resolve().parents[2]
 NAME='[CHECK] | [CORE] | Structured artifact cold package  <linux/amd64>'

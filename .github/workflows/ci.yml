@@ -2771,7 +2771,7 @@ jobs:
           --source-payload "$RUNNER_TEMP/sandbox-source-inputs"
           --raw-results "$RUNNER_TEMP/ca-sandbox-vitest.json"
           --output "$RUNNER_TEMP/sandbox-vitest-observation.json"
-          -- npm test -- --reporter=default --reporter=github-actions --reporter=json
+          -- npm test -- --reporter=default --reporter=github-actions --reporter=json --coverage
           --outputFile.json="$RUNNER_TEMP/ca-sandbox-vitest.json"
       - name: Assert every real-container layer executed
         # The preflight only proves the daemon answered once. This proves each
@@ -2779,6 +2779,49 @@ jobs:
         # registering cannot pass on an exit code alone.
         working-directory: ${{ github.workspace }}
         run: python3 .github/scripts/check_sandbox_docker_layers.py --sentinel "$CA_SANDBOX_DOCKER_SENTINEL"
+      - name: Retain numeric Sandbox coverage summary
+        # Bind the original V8 measurements to the source observation. The
+        # maturity policy owns the numeric verdict for both required metrics.
+        shell: python
+        run: |
+          import hashlib, json, math, os
+          from pathlib import Path
+          temp = Path(os.environ["RUNNER_TEMP"])
+          observed = (temp / "sandbox-vitest-observation.json").read_bytes()
+          run = json.loads(observed)
+          if not (os.environ["RUNNER_OS"] == "Linux" and os.environ["CA_SANDBOX_REQUIRE_DOCKER"] == "1"
+                  and run["source_commit"] == os.environ["GITHUB_SHA"]
+                  and type(run["ci_run_id"]) is int and run["ci_run_id"] == int(os.environ["GITHUB_RUN_ID"])
+                  and run["source_stable"] is True and type(run["exit_code"]) is int and run["exit_code"] == 0
+                  and run["producer"] == "vitest-json-observer"
+                  and run["source_input_binding"]["profile"] == "sandbox-tools-v1"
+                  and isinstance(run["argv"], list) and run["argv"][:3] == ["npm", "test", "--"]
+                  and run["argv"].count("--coverage") == 1):
+              raise SystemExit("Sandbox coverage needs the same successful Docker source test run")
+          path = Path("coverage/coverage-summary.json")
+          if path.parent.is_symlink() or path.is_symlink() or not path.is_file() or path.stat().st_size > (8 << 20):
+              raise SystemExit("Sandbox coverage summary is missing, linked or too large")
+          report = path.read_bytes()
+          totals = json.loads(report)["total"]
+          for metric in ("lines", "branches"):
+              value = totals[metric]
+              total, covered, pct = value["total"], value["covered"], value["pct"]
+              # Istanbul truncates percentages to two decimal places.
+              if not (type(total) is int and total > 0 and type(covered) is int and 0 <= covered <= total
+                      and type(value["skipped"]) is int and value["skipped"] == 0
+                      and type(pct) in (int, float) and math.isfinite(pct) and 0 <= pct <= 100
+                      and pct == (10_000 * covered // total) / 100):
+                  raise SystemExit(f"Sandbox coverage has no consistent {metric} summary")
+          source = {
+              "checkout_sha": run["source_commit"], "workflow_run": os.environ["GITHUB_RUN_ID"],
+              "workflow_attempt": os.environ["GITHUB_RUN_ATTEMPT"], "runner_os": os.environ["RUNNER_OS"],
+              "observation_sha256": hashlib.sha256(observed).hexdigest(),
+              "coverage_summary_sha256": hashlib.sha256(report).hexdigest(), "totals": totals,
+          }
+          evidence = temp / "sandbox-coverage"
+          evidence.mkdir()
+          (evidence / "coverage-summary.json").write_bytes(report)
+          (evidence / "source.json").write_text(json.dumps(source, indent=2) + "\n", encoding="utf-8")
       - name: Rebuild sandbox.js
         run: npm run build
       - name: Fail if a committed ca-sandbox artifact is stale
@@ -2814,6 +2857,16 @@ jobs:
           include-hidden-files: false
           overwrite: false
 
+
+      - name: Upload Sandbox coverage evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sandbox-coverage-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sandbox-coverage
+          if-no-files-found: error
+          retention-days: 14
+          include-hidden-files: false
+          overwrite: false
 
       - name: Upload Sandbox source-test inputs
         id: sandbox_source_upload
@@ -3141,7 +3194,7 @@ jobs:
       # contracts in .github/scripts are textual (stdlib-only, no YAML parser)
       # and read the covered file set straight off a `run: npm test -- ...` line.
       - name: Test the platform-gated adapter suites on this operating system
-        run: npm test -- test/activation.test.ts test/audit-sink.test.ts test/background-jobs.test.ts test/child-env.test.ts test/commands.test.ts test/plan-mode.test.ts test/runtime-resolver.test.ts test/security.test.ts test/windows-supervisor.test.ts test/delegation-journal.test.ts test/workflow-recovery.test.ts
+        run: npm test -- test/activation.test.ts test/audit-sink.test.ts test/background-jobs.test.ts test/child-env.test.ts test/commands.test.ts test/plan-mode.test.ts test/runtime-resolver.test.ts test/security.test.ts test/windows-supervisor.test.ts test/delegated-executor.test.ts test/delegation-journal.test.ts test/runner-broker-lifecycle.test.ts test/workflow-recovery.test.ts
       - name: Test real package RPC activation and aliases
         working-directory: .
         env:
@@ -4430,6 +4483,8 @@ jobs:
         run: python .github/scripts/test_review_resubmission.py
       - name: Observe original fresh linked review resubmission
         if: matrix.os == 'windows-latest'
+        env:
+          WORKFLOW_RECOVERY_INSTALLATION_OBSERVATION: ${{ runner.temp }}/workflow-recovery-resubmission-installation.json
         run: >-
           python -B .github/scripts/major_qualification_report.py observe-python
           --repo . --source-profile workflow-recovery-runtime-v1

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { openDelegationJournal, readDelegationRecovery, resolveGitCommonDir } from "../src/delegation-journal.ts";
 import { DELEGATION_PROFILE, operationId } from "../src/delegation-contract.ts";
 import type { JournalRecord } from "../src/delegation-contract.ts";
+import { snapshotTarget } from "../src/delegation-target.ts";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))); });
@@ -106,6 +107,95 @@ describe("parent delegated operation journal", () => {
     await expect(access(join(root, ".git", "codearbiter"))).rejects.toThrow();
     const journal = (await openDelegationJournal(root))!; await journal.claim(claim());
     expect(await readDelegationRecovery(root)).toEqual({ state: "pending", count: 1, operationIds: [claim().operationId] });
+  });
+  test.each(["claim", "unknown"] as const)("a %s release is exclusive and retains historical uncertainty", async (phase) => {
+    const root = await fixture(); const journal = (await openDelegationJournal(root))!;
+    const record = { ...claim(), requestId: "request-1" };
+    expect(await journal.claim(record)).toEqual({ state: "claimed" });
+    const target = join(root, record.target!); await writeFile(target, "local later edit");
+    if (phase === "unknown") expect(await journal.observe({ ...record, phase: "observed", execution: "outcome-unknown",
+      containment: "not-applicable", targetHash: "d".repeat(64) })).toBe(true);
+    const original = await journal.read(record.operationId);
+    const [file] = (await readDelegationRecovery(root)).files!;
+    expect(file).toMatchObject({ previousHash: "absent", observation: "target-state-only", execution: "outcome-unknown" });
+    expect(JSON.stringify(file)).not.toContain("local later edit");
+    const release = async () => await journal.releaseFile(file!, "f".repeat(64), () => true);
+    expect(await journal.releaseFile(file!, "f".repeat(64), () => false)).toBe(false);
+    let checks = 0;
+    expect(await journal.releaseFile(file!, "f".repeat(64), async () => ++checks !== 1)).toBe(false);
+    expect(checks).toBe(1);
+    expect(await journal.releaseFile({ ...file!, currentHash: "absent" }, "f".repeat(64), () => true)).toBe(false);
+    expect((await Promise.all([release(), release()])).filter(Boolean)).toHaveLength(1);
+    const reopened = (await openDelegationJournal(root))!;
+    expect(await reopened.unresolved()).toHaveLength(0);
+    expect(await reopened.read(record.operationId)).toEqual(original);
+    expect((await reopened.claim(record)).state).toBe("exists");
+    expect(await readFile(target, "utf8")).toBe("local later edit");
+    const retained = join(journal.root, `${record.operationId}.released.json`);
+    const releaseBytes = await readFile(retained, "utf8");
+    expect(releaseBytes).not.toContain("local later edit");
+    expect(JSON.parse(releaseBytes)).toMatchObject({ disposition: "release-file-hold", consent: "parent-human-confirmation",
+      operationId: record.operationId, currentHash: file!.currentHash, permissionCorrelation: "f".repeat(64) });
+    await writeFile(retained, releaseBytes.replace(file!.evidenceDigest, "0".repeat(64)));
+    expect(await reopened.unresolved()).toHaveLength(1);
+    expect((await readDelegationRecovery(root)).files).toBeUndefined();
+    await writeFile(retained, releaseBytes);
+    await link(retained, join(root, "linked-release"));
+    expect(await reopened.unresolved()).toHaveLength(1);
+  });
+  test.each(["linked", "hardlinked", "replaced", "foreign", "unknown-record", "lost-release"] as const)(
+    "recovery preserves the hold on %s target or evidence", async (fault) => {
+      const root = await fixture(); const journal = (await openDelegationJournal(root))!;
+      const record = { ...claim(), requestId: "request-1", target: "dir/file.txt" };
+      await journal.claim(record);
+      const directory = join(root, "dir"), path = join(directory, "file.txt");
+      await mkdir(directory); await writeFile(path, "unchanged");
+      const [file] = (await readDelegationRecovery(root)).files!;
+      if (fault === "linked") {
+        await rename(directory, join(root, "saved"));
+        await symlink(join(root, "saved"), directory, process.platform === "win32" ? "junction" : "dir");
+      }
+      if (fault === "hardlinked") await link(path, join(root, "alias"));
+      if (fault === "replaced") { await rename(path, join(root, "saved")); await writeFile(path, "unchanged"); }
+      const observed = join(journal.root, `${record.operationId}.observed.json`);
+      if (fault === "unknown-record") await writeFile(observed, '{"v":99}');
+      if (fault === "foreign") {
+        const raw = await readFile(join(journal.root, `${record.operationId}.claimed.json`), "utf8");
+        await writeFile(observed, raw.replace(journal.identity.worktreeId, "9".repeat(64)));
+      }
+      const reopened = (await openDelegationJournal(root, { afterCreate: () => { throw new Error("interrupted release"); } }))!;
+      const selected = fault === "lost-release" ? reopened : journal;
+      expect(await selected.releaseFile(file!, "f".repeat(64), () => true)).toBe(false);
+      expect(await journal.unresolved()).toHaveLength(1);
+      if (fault !== "replaced") expect((await readDelegationRecovery(root)).files).toBeUndefined();
+      expect(await readFile(path, "utf8")).toBe("unchanged");
+    });
+  test.each(["target", "authority", "settings"] as const)(
+    "changing %s before release persistence cannot dispose of a hold", async (change) => {
+      const root = await fixture();
+      const record = { ...claim(), requestId: "request-1" };
+      const path = join(root, record.target!);
+      let current = true;
+      const journal = (await openDelegationJournal(root, { afterCreate: async (created) => {
+        if (!created.endsWith(".released.json")) return;
+        if (change === "target") await writeFile(path, "user edit while release pending");
+        else current = false;
+      } }))!;
+      await journal.claim(record);
+      const [file] = (await readDelegationRecovery(root)).files!;
+      const allowed = change === "settings" ? async () => current : () => current;
+      expect(await journal.releaseFile(file!, "f".repeat(64), allowed)).toBe(false);
+      expect(await journal.unresolved()).toHaveLength(1);
+      if (change === "target") expect(await readFile(path, "utf8")).toBe("user edit while release pending");
+    });
+  test("a file release cannot resolve unknown command or unverified containment", async () => {
+    const root = await fixture(); const journal = (await openDelegationJournal(root))!;
+    const command = { ...claim(), requestId: "request-1", tool: "bash" as const, target: undefined, targetHash: undefined };
+    await journal.claim(command);
+    await journal.observe({ ...command, phase: "observed", execution: "outcome-unknown", containment: "unverified", processId: 421 });
+    expect(await journal.inspectFile((await snapshotTarget(root, "test.txt"))!)).toBeUndefined();
+    expect((await readDelegationRecovery(root)).files).toBeUndefined();
+    expect(await journal.unresolved()).toHaveLength(1);
   });
   test("linked Git worktrees share storage without adopting each other's recovery authority", async () => {
     const root = await fixture(); const sibling = await fixture(); await rm(join(sibling, ".git"), { recursive: true });

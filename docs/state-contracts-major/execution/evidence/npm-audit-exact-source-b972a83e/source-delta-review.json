@@ -49,7 +49,7 @@
     "package": "picomatch",
     "severity": "high",
     "reason": "No patched release as of approval. These exact graphs use picomatch during Docs builds and plugin builds or tests. The shipped plugin and static Docs artifacts do not include the package.",
-    "approved_by": "Brennon (@SUaDtL)",
+    "approved_by": "@SUaDtL",
     "approved_on": "2026-11-17",
     "backstop": "2026-11-24",
     "lockfiles": {

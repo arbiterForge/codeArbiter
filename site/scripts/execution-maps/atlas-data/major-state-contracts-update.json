@@ -68,12 +68,13 @@
     },
     {
       "path": "core/surface/agents/INDEX.md",
-      "blob": "5b831ac106d0f053bf51917d40d2e7d46b2339c8",
-      "summary": "The reviewer index reflects the actual blocking severity contracts. Maintenance-only dependency concerns and ordinary coverage gaps remain non-blocking; critical-path and threshold failures retain their gates.",
+      "blob": "8f17d2ddd6b36d7c358165b24f3e3bebf86e4df9",
+      "summary": "CRITICAL or HIGH architecture drift blocks the affected change. Reviewers use the declared coverage profile. A partial report leaves the overall check open. Maintenance-only dependency concerns and ordinary coverage gaps remain advisory.",
       "nodes": [
         "r-fleet",
         "r-verdict"
-      ]
+      ],
+      "revision": "5efd0a9e27b60a1543e93e04c5f482094b68bcfa"
     },
     {
       "path": "core/surface/commands/init.md",
@@ -432,14 +433,17 @@
     },
     {
       "path": "core/surface/includes/reviewer-contract.md",
-      "blob": "355bfac4f20d2dc4a750212d16119357d7427043",
-      "summary": "A known correctable terminal review can receive a fresh linked request with current target, contract and explicit completion selections. Immutable separately versioned lineage supports exact operation replay across interruption. The old terminal request stays unchanged; a fresh independent child and actual first terminal observation remain required. Unknown failures, user/host denials and unresolved findings are not permission to retry.",
+      "blob": "34e0e32a3fd293601dca4023aba447b908879db6",
+      "summary": "Checkpoint reviews use the same severity rules as other reviews. Resubmission alone cannot change the severity or verdict. A known correctable result can lead to a fresh, linked request with the current target, contract and completion choices. Each request retains its own history for replay. A new independent reviewer must return an actual result. The original result stays in the record. An unknown outcome, a user or host denial, or an unresolved finding does not authorize a retry.",
       "nodes": [
         "f-spec-review",
         "f-recovery",
         "r-c2",
-        "c-review"
-      ]
+        "c-review",
+        "r-triage",
+        "r-verdict"
+      ],
+      "revision": "5efd0a9e27b60a1543e93e04c5f482094b68bcfa"
     },
     {
       "path": "core/pysrc/_bashguardlib.py",

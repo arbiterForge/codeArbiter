@@ -29,6 +29,24 @@ describe('assistive candidate versus retained historical routes',()=>{
     expect(atlas.sourceUpdate!.revision).toBe('f65f1e7543f2934a274909cb0d157b94ee909e61');
   });
 
+  it('links architecture severity and triage to their reviewed source revisions',()=>{
+    const html=renderAtlasHtml(atlas,loadAtlasTheme(root));
+    const revision='5efd0a9e27b60a1543e93e04c5f482094b68bcfa';
+    const cases=[
+      ['core/surface/agents/INDEX.md','r-verdict','CRITICAL or HIGH architecture drift blocks the affected change'],
+      ['core/surface/includes/reviewer-contract.md','r-triage','Resubmission alone cannot change the severity or verdict'],
+    ] as const;
+    for(const [path,node,phrase] of cases){
+      const change=atlas.sourceUpdate!.changes.find(item=>item.path===path)!;
+      expect(change.revision).toBe(revision);
+      expect(change.nodes).toContain(node);
+      expect(change.summary).toContain(phrase);
+      const blob=execFileSync('git',['--no-replace-objects','--no-lazy-fetch','rev-parse',`${revision}:${path}`],{cwd:root,encoding:'utf8'}).trim();
+      expect(change.blob).toBe(blob);
+      expect(html).toContain(`https://github.com/arbiterForge/codeArbiter/blob/${revision}/${path}`);
+    }
+  });
+
   it('binds each current explanation to real tracked owner bytes, not a new release claim',()=>{
     const historical=readFileSync(new URL('./atlas-data/assistive-update.json',import.meta.url),'utf8').replace(/\r\n/g,'\n');
     expect(createHash('sha256').update(historical).digest('hex'))

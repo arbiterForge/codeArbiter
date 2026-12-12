@@ -7,6 +7,7 @@ All notable changes to the **ca-sandbox** plugin are recorded here. Format follo
 ## [Unreleased]
 
 ### Fixed
+- The Sandbox test run now writes a JSON coverage summary alongside its text and HTML reports. CI checks the figures from that run.
 - Correct the marketplace description to explain the existing nixpacks and generated-Dockerfile build paths. Prepare the 0.1.7 metadata patch so marketplace installs receive the corrected description.
 
 ## [0.2.0] - 2026-11-13

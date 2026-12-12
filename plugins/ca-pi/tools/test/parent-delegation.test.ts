@@ -22,6 +22,128 @@ import { compatibilityDirection } from "../src/compatibility.ts";
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))); });
 describe("parent-authorized delegated file effects", () => {
+  test.each(["approve", "decline", "changed", "trust"] as const)(
+    "a new parent consent may release only the exact retained file hold (%s)", async (choice) => {
+      const root = await mkdtemp(join(tmpdir(), "ca-recovery-")); roots.push(root); await mkdir(join(root, ".git"));
+      const target = join(root, "result.txt"); let effects = 0; let trusted = true;
+      const journal = (await openDelegationJournal(root))!;
+      const native = (name: string) => () => ({ name, execute: async (_id: string, params: Record<string, unknown>) => {
+        effects++; await writeFile(target, params.content as string); return {};
+      } });
+      const factories = { write: native("write"), edit: native("edit"), bash: native("bash"), read: native("read") };
+      const tools = new Map<string, ToolDefinitionPort>();
+      const source = "C:/package/extensions/codearbiter.js";
+      const pi = { registerTool: (tool: ToolDefinitionPort) => tools.set(tool.name, tool), on: () => undefined,
+        getActiveTools: () => [...tools.keys()], getAllTools: () => [...tools.keys()].map((name) => ({ name, sourceInfo: { path: source } })) };
+      const descriptor: Readonly<Record<string, ToolCategory>> = { write: "WRITE", edit: "EDIT", bash: "EXEC", read: "READ" };
+      const installer = new EnforcementInstaller(); installer.beginActivation();
+      installer.ensureBuiltins(pi, { call: async () => ({ version: 1, outcome: "allow" }) },
+        { cwd: root, descriptor, factories, wrapperSourcePath: source, projectTrust: () => trusted,
+          permissionPolicy: compileBuiltinPermissionPolicy(descriptor, {}), permissionAudit: async () => true });
+      installer.markReady();
+      const prompts: string[] = [];
+      const context: ToolExecutionContextPort = { cwd: root, mode: "tui", hasUI: true, isProjectTrusted: () => trusted,
+        ui: { confirm: async (_title, text) => {
+          prompts.push(text);
+          if (prompts.length === 2) {
+            if (choice === "decline") return false;
+            if (choice === "changed") await writeFile(target, "concurrent user change");
+            if (choice === "trust") trusted = false;
+          }
+          return true;
+        } } };
+      const run = async (initial: boolean) => {
+        const executor = createDelegatedExecutor({ journal: initial ? { ...journal, observe: async () => false }
+          : (await openDelegationJournal(root))!, write: factories.write, edit: factories.edit, shell: async () => undefined, environment: {} });
+        const channel = await openParentDelegation({ runId: (initial ? "a" : "b").repeat(32), parentToolCallId: initial ? "old-call" : "new-call", worktree: root,
+          role: { name: "backend-author", classification: "author", charterPath: "agents/backend-author.md", skillPaths: [], tools: ["write"] },
+          isCurrent: () => trusted, enabled: async () => true, signal: new AbortController().signal, executor,
+          gate: async (r, signal, effect, description) => await installer.executeDelegated(r.tool, r.requestId,
+            r.params as Record<string, unknown>, signal, context, effect, description) });
+        channel.activate?.();
+        return channel;
+      };
+      const initial = await run(true);
+      try {
+        const outcome = await createDelegationClient(initial).execute("write", { path: "result.txt", content: "first request" });
+        expect(outcome.execution).toBe("outcome-unknown");
+      } finally { await initial.close(); }
+      const [unknown] = await journal.unresolved();
+      const retained = await journal.read(unknown!.operationId);
+      await writeFile(target, "later user bytes");
+      const fresh = await run(false);
+      try {
+        const client = createDelegationClient(fresh);
+        const review = await client.execute("write", { path: "result.txt", content: "second request" });
+        expect(prompts[1]).toContain("Release file hold");
+        expect(prompts[1]).toContain(unknown!.operationId);
+        expect(prompts[1]).toContain("result.txt");
+        expect(prompts[1]).not.toContain("later user bytes");
+        expect(review.execution).toBe("not-started"); expect(effects).toBe(1);
+        expect(await readFile(target, "utf8")).toBe(choice === "changed" ? "concurrent user change" : "later user bytes");
+        const restarted = (await openDelegationJournal(root))!;
+        expect(await restarted.read(unknown!.operationId)).toMatchObject(retained);
+        expect((await restarted.read(unknown!.operationId)).observed).toBeUndefined();
+        expect(await restarted.unresolved()).toHaveLength(choice === "approve" ? 0 : 1);
+        if (choice === "approve") {
+          expect(review.recovery).toBe("new-operation-required");
+          expect((await restarted.claim(unknown!.claim!)).state).toBe("exists");
+          const operation = await client.execute("write", { path: "result.txt", content: "fresh request" });
+          expect(operation.execution).toBe("completed");
+          expect(prompts).toHaveLength(3); expect(effects).toBe(2);
+          expect(await readFile(target, "utf8")).toBe("fresh request");
+        }
+      } finally { await fresh.close(); }
+    });
+  test.each(["before-handshake", "mode", "trust", "wrapper", "native", "settings", "target"] as const)(
+    "an author cannot use stale consent after %s drift", async (drift) => {
+      const root = await mkdtemp(join(tmpdir(), "ca-parent-drift-")); roots.push(root); await mkdir(join(root, ".git"));
+      let mode: "plan" | "execute" = "execute"; let trusted = true; let enabled = true; let effects = 0; let approvals = 0;
+      const source = "C:/package/extensions/codearbiter.js";
+      let owner = source;
+      const tools = new Map<string, ToolDefinitionPort>();
+      const pi = { registerTool: (tool: ToolDefinitionPort) => tools.set(tool.name, tool), on: () => undefined,
+        getActiveTools: () => [...tools.keys()], getAllTools: () => [...tools.keys()].map((name) => ({ name, sourceInfo: { path: owner } })) };
+      const descriptor: Readonly<Record<string, ToolCategory>> = { write: "WRITE", edit: "EDIT", bash: "EXEC", read: "READ" };
+      const native = (name: string) => () => ({ name, execute: async () => { effects++; return {}; } });
+      const factories = { write: native("write"), edit: native("edit"), bash: native("bash"), read: native("read") };
+      const installer = new EnforcementInstaller(); installer.beginActivation();
+      installer.ensureBuiltins(pi, { call: async () => ({ version: 1, outcome: "allow" }) },
+        { cwd: root, descriptor, factories, wrapperSourcePath: source, projectTrust: () => trusted, getMode: () => mode,
+          permissionPolicy: compileBuiltinPermissionPolicy(descriptor, {}), permissionAudit: async () => true });
+      installer.markReady();
+      const target = join(root, "result.txt");
+      const context: ToolExecutionContextPort = { cwd: root, mode: "tui", hasUI: true, isProjectTrusted: () => trusted,
+        ui: { confirm: async () => { approvals++; if (drift === "target") await writeFile(target, "later user bytes"); return true; } } };
+      const journal = (await openDelegationJournal(root))!;
+      const executor = createDelegatedExecutor({ journal: { ...journal, claim: async (record) => {
+        const result = await journal.claim(record);
+        if (drift === "mode") mode = "plan";
+        if (drift === "trust") trusted = false;
+        if (drift === "wrapper") owner = "C:/foreign.js";
+        if (drift === "native") tools.get("write")!.execute = async () => ({});
+        if (drift === "settings") enabled = false;
+        return result;
+      } }, write: factories.write, edit: factories.edit, shell: async () => undefined, environment: {} });
+      const channel = await openParentDelegation({ runId: "e".repeat(32), parentToolCallId: "parent-call", worktree: root,
+        role: { name: "backend-author", classification: "author", charterPath: "agents/backend-author.md", skillPaths: [], tools: ["write"] },
+        isCurrent: () => true, enabled: async () => enabled, signal: new AbortController().signal, executor,
+        gate: async (r, signal, effect) => await installer.executeDelegated(r.tool, r.requestId, r.params as Record<string, unknown>, signal, context, effect) });
+      try {
+        if (drift !== "before-handshake") channel.activate?.();
+        const child = createDelegationClient(channel);
+        const outcome = await child.execute("write", { path: "result.txt", content: "approved" });
+        expect(effects).toBe(0);
+        expect(outcome.execution).toBe("not-started");
+        expect(approvals).toBe(drift === "before-handshake" ? 0 : 1);
+        if (drift === "target") expect(await readFile(target, "utf8")).toBe("later user bytes");
+        if (drift === "settings" || drift === "mode" || drift === "trust") {
+          enabled = true; mode = "execute"; trusted = true;
+          expect((await child.execute("write", { path: "other.txt", content: "fresh" })).admission).toBe("revoked");
+          expect(approvals).toBe(1);
+        }
+      } finally { await channel.close(); }
+    });
   test("real packaged child RPC loop performs parent-owned effects (local provider and permission callback substituted)", async () => {
     const hostRoot = await findPiPackageRoot();
     const root = await mkdtemp(join(tmpdir(), "ca-live-child-delegation-")); roots.push(root);
@@ -84,7 +206,7 @@ describe("parent-authorized delegated file effects", () => {
         const result = await runPiChild({ ...config.launch, task: 'Run the deterministic qualification fixture.', timeoutMs: 60000,
           parentEnv: process.env, openDelegation: async (runId, signal) => await openParentDelegation({ runId, role: config.role,
             parentToolCallId: 'live-fixture-call', worktree: config.launch.cwd, isCurrent: () => true, enabled: async () => true,
-            signal, executor, gate: async (request, _signal, effect) => { approvals++; await effect(request.params); return { admitted: true }; } }),
+            signal, executor, gate: async (request, _signal, effect) => { approvals++; await effect(request.params, () => true); return { admitted: true }; } }),
         }, new AbortController().signal);
         process.stdout.write(JSON.stringify({result,approvals}));
       `;
@@ -121,8 +243,9 @@ describe("parent-authorized delegated file effects", () => {
     const channel = await openParentDelegation({ runId: "d".repeat(32), parentToolCallId: "native-effect-test", worktree: root,
       role: { name: "backend-author", classification: "author", charterPath: "agents/backend-author.md", skillPaths: [], tools: ["write", "edit", "bash"] },
       isCurrent: () => true, enabled: async () => true, signal: new AbortController().signal, executor,
-      gate: async (request, _signal, effect) => { await effect(request.params as Record<string, unknown>); return { admitted: true }; } });
+      gate: async (request, _signal, effect) => { await effect(request.params as Record<string, unknown>, () => true); return { admitted: true }; } });
     try {
+      expect(channel.activate()).toBe(true);
       const client = createDelegationClient(channel);
       expect((await client.execute("write", { path: "result.txt", content: "before" })).execution).toBe("completed");
       expect((await client.execute("edit", { path: "result.txt", edits: [{ oldText: "before", newText: "after" }] })).execution).toBe("completed");
@@ -157,6 +280,7 @@ describe("parent-authorized delegated file effects", () => {
       isCurrent: () => trusted, enabled: async () => enabled, signal: new AbortController().signal, executor,
       gate: async (r, signal, effect) => await installer.executeDelegated(r.tool, r.requestId, r.params as Record<string, unknown>, signal, context, effect) });
     try {
+      expect(channel.activate()).toBe(true);
       const child = createDelegationClient(channel);
       const outcome = await child.execute("write", { path: "approved.txt", content: "exact approved bytes" });
       expect(outcome.execution).toBe("completed"); expect(outcome.observation).toBe("exact");

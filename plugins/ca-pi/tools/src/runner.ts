@@ -83,6 +83,7 @@ export type PiChildRequest = ChildLaunchInput & {
 export interface ParentDelegationChannel {
   readonly endpoint: string;
   readonly token: string;
+  activate(): boolean;
   revoke(): void;
   close(): Promise<void>;
   summary?(): DelegationSummary;
@@ -842,8 +843,14 @@ export async function runPiChild(
     }
   };
   let delegationCleanup: Promise<boolean> | undefined;
+  let retired = false;
+  const retireDelegation = (): void => {
+    if (retired) return;
+    retired = true;
+    delegation?.revoke();
+  };
   const closeDelegation = (): Promise<boolean> => delegationCleanup ??= (async () => {
-    try { delegation?.revoke(); await delegation?.close(); return true; } catch { return false; }
+    try { retireDelegation(); await delegation?.close(); return true; } catch { return false; }
   })();
   const withEnvironmentCleanup = async (result: ChildResult): Promise<ChildResult> => {
     const delegationClosed = await closeDelegation();
@@ -863,6 +870,7 @@ export async function runPiChild(
       if (launch.launchKind === "internal-compaction") return await withEnvironmentCleanup(childFailure());
       try { delegation = await request.openDelegation(nonce, signal); }
       catch { return await withEnvironmentCleanup(childFailure()); }
+      if (signal.aborted) return await withEnvironmentCleanup(childFailure());
     }
     const bootstrap = encodeBootstrapEnvelope({ nonce, ...(delegation === undefined ? {} : {
       delegation: { endpoint: delegation.endpoint, token: delegation.token },
@@ -878,21 +886,27 @@ export async function runPiChild(
       return await withEnvironmentCleanup(childFailure(error instanceof Error ? windowsRefusalReasonFromMessage(error.message) : undefined));
     }
     const cleanup = createProcessTreeCleanup(child);
+    // Process exit can precede pipe closure and cleanup by an arbitrary interval.
+    child.once("exit", retireDelegation);
+    child.once("close", retireDelegation);
     let abortedDuringReadiness: boolean = signal.aborted;
     let cancellationCleanup: Promise<unknown> | undefined;
     const readinessAbort = () => {
       abortedDuringReadiness = true;
+      retireDelegation();
       cancellationCleanup ??= cleanup.terminate("cancelled");
     };
     if (!abortedDuringReadiness) signal.addEventListener("abort", readinessAbort, { once: true });
     const containmentReady = await cleanup.ready();
     signal.removeEventListener("abort", readinessAbort);
     if (abortedDuringReadiness || signal.aborted) {
+      retireDelegation();
       cancellationCleanup ??= cleanup.terminate("cancelled");
       await cancellationCleanup;
       return await withEnvironmentCleanup(childFailure());
     }
     if (!containmentReady) {
+      retireDelegation();
       await cleanup.terminate("startup_failure");
       return await withEnvironmentCleanup(childFailure());
     }
@@ -942,6 +956,7 @@ export async function runPiChild(
       const finishFailure = (reason: ProcessTreeCleanupReason = "protocol_error") => {
         if (failed || settled) return;
         failed = true;
+        retireDelegation();
         try { child.stdin.end(); } catch { /* process already closed */ }
         void cleanup.terminate(reason).then(
           () => settle(childFailure()),
@@ -991,6 +1006,11 @@ export async function runPiChild(
         } else if (record.type === "response" && record.command === "prompt") {
           if (phase === "await-handshake") {
             if (record.id !== `${correlationId}-handshake` || record.success !== true) { finishFailure("protocol_error"); return; }
+            if (delegation !== undefined) {
+              try {
+                if (retired || !delegation.activate()) { finishFailure("protocol_error"); return; }
+              } catch { finishFailure("protocol_error"); return; }
+            }
             phase = "await-task-ack";
             writeInput(taskRecord);
           } else if (phase === "await-task-ack") {
@@ -1020,6 +1040,7 @@ export async function runPiChild(
           if (phase !== "await-settled") { finishFailure("protocol_error"); return; }
           if (record.aborted === true) { finishFailure("cancelled"); return; }
           phase = "complete";
+          retireDelegation();
           endInput();
         } else {
           finishFailure("protocol_error");
@@ -1047,6 +1068,7 @@ export async function runPiChild(
       child.on("error", () => finishFailure("startup_failure"));
       timer = setTimeout(() => finishFailure("timeout"), Math.max(1, request.timeoutMs ?? 120_000));
       const handleClose = (code: number | null) => {
+        retireDelegation();
         if (code !== null) lastExitCode = code;
         if (!stdoutDecoderEnded) {
           stdoutDecoderEnded = true;

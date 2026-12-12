@@ -15,6 +15,15 @@ import zipfile
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "core" / "pysrc"))
+import _immutable_git_blobs  # noqa: E402
+
+# The commit that first recorded the bounded 0.9.4 observation (#752).
+DISPATCH_RECEIPT_COMMIT = "cd5e3b4af9f9eeea97338d159a3f128477e1ce5f"
+DISPATCH_RECEIPT = (
+    ROOT / "docs" / "reports" / "evidence" / "codex-agent-dispatch"
+    / "ca-codex-0.9.4-architecture-drift-reviewer.json"
+)
 ROLE_CONCEPT = "site/src/content/docs/concepts/persona-and-context.mdx"
 REQUIRE_CURRENT_CANDIDATE = "--require-current-candidate" in sys.argv
 if REQUIRE_CURRENT_CANDIDATE:
@@ -351,6 +360,7 @@ class PublicCodexDocsTest(unittest.TestCase):
 
     def _assert_valid_dispatch_receipt(self, receipt):
         """Require the receipt to bind the published package and named charter."""
+        self.assertIs(type(receipt["schema_version"]), int)
         self.assertEqual(1, receipt["schema_version"])
         self.assertEqual("ca-codex", receipt["package"]["name"])
         self.assertEqual("0.9.4", receipt["package"]["version"])
@@ -371,14 +381,40 @@ class PublicCodexDocsTest(unittest.TestCase):
             charter_relative_path,
             receipt["charter"]["path_within_package"],
         )
-        charter_path = ROOT / "plugins" / "ca-codex" / charter_relative_path
-        charter_sha256 = hashlib.sha256(charter_path.read_bytes()).hexdigest()
+        # The installed bytes and the reviewed main checkout were observed at
+        # two different commits. A later change to this charter must neither
+        # invalidate their history nor inherit proof of installed dispatch.
+        release = published["commit_sha"]
+        path = f"plugins/ca-codex/{charter_relative_path}"
+        try:
+            with _immutable_git_blobs.transaction(ROOT) as reader:
+                original = reader.read(DISPATCH_RECEIPT_COMMIT, DISPATCH_RECEIPT.relative_to(ROOT).as_posix())
+                self.assertEqual(
+                    hashlib.sha256(original).hexdigest(),
+                    hashlib.sha256(DISPATCH_RECEIPT.read_bytes()).hexdigest(),
+                    "the original installed dispatch receipt has changed",
+                )
+                reviewed_at = json.loads(original)["review"]["repository_commit_sha"]
+                self.assertEqual(reviewed_at, receipt["review"]["repository_commit_sha"])
+                manifest = json.loads(reader.read(release, "plugins/ca-codex/.codex-plugin/plugin.json"))
+                charter = reader.read(release, path)
+                reviewed = reader.read(reviewed_at, path)
+        except (ValueError, OSError) as exc:
+            self.fail(f"Cannot authenticate the recorded Codex dispatch sources: {exc}")
+        self.assertEqual(receipt["package"]["name"], manifest["name"])
+        self.assertEqual(receipt["package"]["version"], manifest["version"])
+        self.assertEqual(charter, reviewed, "the release and reviewed source charters differ")
+        charter_sha256 = hashlib.sha256(charter).hexdigest()
         self.assertEqual(charter_sha256, receipt["charter"]["sha256_before"])
         self.assertEqual(charter_sha256, receipt["charter"]["sha256_after"])
-        self.assertTrue(receipt["charter"]["matched_exact_main_source"])
-        self.assertTrue(receipt["controller_verification"]["installed_manifest_version_matched"])
-        self.assertTrue(receipt["controller_verification"]["installed_and_source_charter_hashes_matched"])
-        self.assertTrue(receipt["controller_verification"]["remote_tag_and_committed_publication_receipt_matched"])
+        self.assertIs(receipt["charter"]["matched_exact_main_source"], True)
+        self.assertIs(receipt["charter"]["worker_reported_full_read_before_review"], True)
+        for flag in (
+            "installed_manifest_version_matched",
+            "installed_and_source_charter_hashes_matched",
+            "remote_tag_and_committed_publication_receipt_matched",
+        ):
+            self.assertIs(receipt["controller_verification"][flag], True, flag)
 
     @classmethod
     def setUpClass(cls):
@@ -924,6 +960,21 @@ class PublicCodexDocsTest(unittest.TestCase):
             ),
         )
 
+    def test_architecture_routes_each_public_command_once(self):
+        """Match the chart's Claude labels to the shipped command files."""
+        guide = (ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
+        _, marker, body = guide.partition("```mermaid")
+        self.assertTrue(marker, "missing architecture flowchart")
+        chart, end, _ = body.partition("```")
+        self.assertTrue(end, "unterminated architecture flowchart")
+        commands = ROOT / "plugins" / "ca" / "commands"
+        expected = {path.stem for path in commands.glob("*.md") if path.stem != "INDEX"}
+        self.assertTrue(expected, "missing Claude command files")
+        nodes = re.findall(r'^\s*(C_\w+)\["/ca:([\w-]+)(?: [^"]*)?"\]', chart, re.MULTILINE)
+        self.assertCountEqual([slug for _, slug in nodes], expected)
+        routes = set(re.findall(r"^\s*(C_\w+)\s+(?:--|-\.)", chart, re.MULTILINE))
+        self.assertCountEqual([node for node, _ in nodes], routes)
+
     def test_active_codex_role_docs_name_packaged_resource_charters(self):
         """Active Codex prose names packaged charters without overclaiming release."""
         paths = (
@@ -950,6 +1001,12 @@ class PublicCodexDocsTest(unittest.TestCase):
             if path.name != "INDEX.md"
         )
         self.assertEqual(19, len(charter_files))
+        current = ROOT / "plugins/ca-codex/agents/architecture-drift-reviewer.md"
+        self.assertIn(current.name, charter_files)
+        self.assertTrue(current.is_file() and not current.is_symlink())
+        current_text = current.read_text(encoding="utf-8")
+        self.assertIn("CRITICAL or HIGH drift blocks the affected change", current_text)
+        self.assertIn("../includes/reviewer-contract.md", current_text)
 
         parity = (ROOT / "docs" / "parity.md").read_text(encoding="utf-8")
         self.assertRegex(
@@ -959,18 +1016,10 @@ class PublicCodexDocsTest(unittest.TestCase):
         self.assertIn("plugins/ca-codex/agents/", parity)
         self.assertNotIn("plugins/ca-codex/resources/agents/", parity)
         self.assertIn("published releases from 0.7.5", parity)
-        receipt_path = (
-            ROOT
-            / "docs"
-            / "reports"
-            / "evidence"
-            / "codex-agent-dispatch"
-            / "ca-codex-0.9.4-architecture-drift-reviewer.json"
-        )
-        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        receipt = json.loads(DISPATCH_RECEIPT.read_text(encoding="utf-8"))
         self._assert_valid_dispatch_receipt(receipt)
         self.assertEqual("confirmed", receipt["review"]["verdict"])
-        self.assertIn(receipt_path.relative_to(ROOT).as_posix(), parity)
+        self.assertIn(DISPATCH_RECEIPT.relative_to(ROOT).as_posix(), parity)
         self.assertNotIn("source candidate", parity)
 
         public_role_docs = (
@@ -1043,23 +1092,72 @@ class PublicCodexDocsTest(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     self.assert_current_role_contract(text.replace(required, ""))
 
+    def test_dispatch_receipt_cannot_be_rebound_to_a_later_charter(self):
+        receipt = json.loads(DISPATCH_RECEIPT.read_text(encoding="utf-8"))
+        replacement = b"later review instructions"
+        digest = hashlib.sha256(replacement).hexdigest()
+        rebound = copy.deepcopy(receipt)
+        rebound["charter"].update(sha256_before=digest, sha256_after=digest)
+        current = ROOT / "plugins/ca-codex" / receipt["charter"]["path_within_package"]
+        original = pathlib.Path.read_bytes
+
+        def changed_file(path):
+            return replacement if path == current else original(path)
+
+        with mock.patch.object(pathlib.Path, "read_bytes", changed_file):
+            self._assert_valid_dispatch_receipt(receipt)
+            with self.assertRaises(AssertionError):
+                self._assert_valid_dispatch_receipt(rebound)
+
+    def test_dispatch_receipt_requires_the_published_manifest_and_charter(self):
+        receipt = json.loads(DISPATCH_RECEIPT.read_text(encoding="utf-8"))
+        release = receipt["package"]["release_commit_sha"]
+        reviewed = receipt["review"]["repository_commit_sha"]
+        manifest = "plugins/ca-codex/.codex-plugin/plugin.json"
+        charter = "plugins/ca-codex/agents/architecture-drift-reviewer.md"
+        original = _immutable_git_blobs.Reader.read
+        for revision, path, substitute in (
+            (release, manifest, b'{"name":"ca-codex","version":"0.9.5"}'),
+            (release, manifest, b'{"name":"other","version":"0.9.4"}'),
+            (release, charter, b"different instructions"),
+            (release, charter, None),
+            (reviewed, charter, b"changed at the reviewed revision"),
+        ):
+            seen = []
+
+            def changed_blob(reader, source, requested):
+                if source == revision and requested == path:
+                    seen.append((source, requested))
+                    if substitute is None:
+                        raise _immutable_git_blobs.BlobReadError("missing charter")
+                    return substitute
+                return original(reader, source, requested)
+
+            with self.subTest(revision=revision, path=path, substitute=substitute):
+                with mock.patch.object(_immutable_git_blobs.Reader, "read", changed_blob):
+                    with self.assertRaises(AssertionError):
+                        self._assert_valid_dispatch_receipt(receipt)
+                self.assertIn((revision, path), seen)
+
     def test_codex_dispatch_receipt_rejects_identity_corruption(self):
         """Reject mutations to any published-package or charter identity field."""
-        receipt_path = (
-            ROOT
-            / "docs"
-            / "reports"
-            / "evidence"
-            / "codex-agent-dispatch"
-            / "ca-codex-0.9.4-architecture-drift-reviewer.json"
-        )
-        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        receipt = json.loads(DISPATCH_RECEIPT.read_text(encoding="utf-8"))
         corruptions = (
             (("package", "tag_object_sha"), "0" * 40),
             (("package", "release_commit_sha"), "1" * 40),
             (("charter", "path_within_package"), "agents/security-reviewer.md"),
             (("charter", "sha256_before"), "2" * 64),
             (("charter", "sha256_after"), "3" * 64),
+            (("review", "repository_commit_sha"), "0" * 40),
+            # Both revisions resolve to identical charter bytes, but neither
+            # is the repository commit observed during the installed review.
+            (("review", "repository_commit_sha"), receipt["package"]["release_commit_sha"]),
+            (("review", "repository_commit_sha"), receipt["package"]["tag_object_sha"]),
+            (("charter", "matched_exact_main_source"), "false"),
+            (("charter", "worker_reported_full_read_before_review"), False),
+            (("controller_verification", "installed_manifest_version_matched"), "false"),
+            (("controller_verification", "installed_and_source_charter_hashes_matched"), 1),
+            (("controller_verification", "remote_tag_and_committed_publication_receipt_matched"), None),
         )
         for path, value in corruptions:
             with self.subTest(path=".".join(path)):

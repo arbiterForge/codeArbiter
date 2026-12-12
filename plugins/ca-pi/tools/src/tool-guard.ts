@@ -12,7 +12,8 @@ import { realpathSync } from "node:fs";
 import { types as utilTypes } from "node:util";
 import { NODE_AUDIT_SINK_IO, appendAuditLine, appendAuditLineWithIo } from "./audit-sink.ts";
 import type { AuditSinkIoPort } from "./audit-sink.ts";
-import { safeDiagnostic } from "./redaction.ts";
+import { safeDiagnostic, safeDiagnosticLine } from "./redaction.ts";
+import type { FileHoldObservation } from "./delegation-journal.ts";
 import { applyToolResultNotice } from "./notices.ts";
 import {
   POLICY_ACTION_CLASSES,
@@ -425,12 +426,40 @@ function registryOwns(
   wrapperSourcePath: string,
 ): boolean {
   try {
-    if (!pi.getActiveTools().includes(tool)) return false;
-    const info = pi.getAllTools().find((candidate) => candidate.name === tool);
-    return info !== undefined && samePath(info.sourceInfo.path, wrapperSourcePath);
+    if (pi.getActiveTools().filter((name) => name === tool).length !== 1) return false;
+    const matches = pi.getAllTools().filter((candidate) => candidate.name === tool);
+    return matches.length === 1 && samePath(matches[0]!.sourceInfo.path, wrapperSourcePath);
   } catch {
     return false;
   }
+}
+
+export type DelegatedEffect = (approved: Record<string, unknown>, current: () => boolean) => Promise<Record<string, unknown>>;
+export type ExecutionDescription = string | FileHoldObservation;
+
+/** Render untrusted fields as bounded single lines. Never echo file or edit bytes.
+ * Keep the complete, canonical data for the bridge, execution and digest only. */
+function delegationMessage(tool: string, cwd: string, params: Record<string, unknown>, description?: ExecutionDescription) {
+  const worktree = safeDiagnosticLine(cwd, 280);
+  if (description !== undefined && typeof description !== "string") {
+    return [
+      "Release file hold only?", `Working directory: ${worktree}`, `Target: ${safeDiagnosticLine(description.target, 380)}`,
+      `Earlier operation: ${description.operationId}`, `Before: ${description.previousHash}`,
+      `Current: ${description.currentHash}`, "The earlier outcome remains unknown. Review the current file and confirm no writer is active.",
+      "This records a decision to release the hold. It leaves the file unchanged. A new request and approval are required to write.",
+    ].join("\n");
+  }
+  const exact = JSON.stringify(params);
+  const action = tool === "bash"
+    ? [`Command summary: ${safeDiagnosticLine(params.command, 650)}`,
+      ...(description === undefined ? [] : [safeDiagnosticLine(description, 360)]),
+      "Approved commands have host filesystem and network access."]
+    : [`Target: ${safeDiagnosticLine(params.path, 500)}`, tool === "write"
+      ? `Write ${Buffer.byteLength(String(params.content), "utf8")} bytes. This may replace an existing file.`
+      : `Apply ${Array.isArray(params.edits) ? params.edits.length : 1} edit(s) to the file.`];
+  return [`Delegated ${tool} in ${worktree}`, ...action,
+    `SHA-256: ${createHash("sha256").update(exact).digest("hex")}`,
+    "The parent executes this exact request on the trusted host. Decline if the summary is insufficient."].join("\n");
 }
 
 function confirmationMessage(actions: readonly PolicyActionClass[], cwd: string, consequence: string): string {
@@ -500,7 +529,7 @@ function wrappedDefinition(
   onTrustWithdrawn: () => void,
   allowNativeFallback = true,
   bridgeToolName = toolName,
-  delegatedConfirmation?: string,
+  delegated?: { confirmation: string; effect: DelegatedEffect; current: () => boolean },
 ): ToolDefinitionPort {
   const original = factory(cwd);
   if (original.name !== toolName || typeof original.execute !== "function") {
@@ -610,6 +639,7 @@ function wrappedDefinition(
           && registryOwns(pi, toolName, wrapperSourcePath)
           && original.execute === originalExecute
           && matchesSnapshot(params, approved)
+          && (delegated === undefined || delegated.current())
           && signal?.aborted !== true;
         if (!requestStable) return "request-stale";
         // Trust withdrawal is a lifecycle event: mutators block and reads fall back
@@ -619,13 +649,14 @@ function wrappedDefinition(
           ? "current"
           : "lifecycle-stale";
       };
-      if (policy.decision === "ask" || delegatedConfirmation !== undefined) {
+      if (policy.decision === "ask" || delegated !== undefined) {
         const confirmation = confirmationUi(context);
         if (confirmation === undefined) {
           await audit("denied");
           return failTool("Pi confirmation UI is unavailable; mutation blocked.");
         }
-        if (!registryOwns(pi, toolName, wrapperSourcePath) || original.execute !== originalExecute) {
+        if (!registryOwns(pi, toolName, wrapperSourcePath) || original.execute !== originalExecute
+          || (delegated !== undefined && revalidate() !== "current")) {
           await audit("denied");
           return failTool("Pi tool ownership changed before confirmation; mutation blocked; run /ca-doctor.");
         }
@@ -634,7 +665,7 @@ function wrappedDefinition(
           confirmed = await confirmation.confirm.call(
             confirmation.ui,
             CONFIRMATION_TITLE,
-            delegatedConfirmation ?? (policy.decision === "ask"
+            delegated?.confirmation ?? (policy.decision === "ask"
               ? confirmationMessage(policy.confirmation.actionClasses, policy.confirmation.cwd, policy.confirmation.consequence)
               : "Allow this exact governed operation?"),
             { timeout: CONFIRMATION_TIMEOUT_MS, signal },
@@ -667,7 +698,8 @@ function wrappedDefinition(
           return failTool("Pi permission allowance became stale; operation blocked; run /ca-doctor.");
         }
       }
-      const result = await executeOriginal();
+      const result = delegated === undefined ? await executeOriginal()
+        : await delegated.effect(approved, () => revalidate() === "current");
       if (activeGeneration() !== generation) return result;
       if (category === "READ") {
         const patch = applyToolResultNotice(result, response);
@@ -849,16 +881,27 @@ export class EnforcementInstaller {
     }
   }
 
+  /** Parent dispatch cannot revive enforcement after the host withdraws trust. */
+  delegationReady(context: ToolExecutionContextPort): boolean {
+    const saved = this.delegatedBuiltins;
+    if (!saved || saved.generation !== this.lifecycleGeneration || !this.ready) return false;
+    if (!liveProjectTrust(context, saved.options.projectTrust) || !liveProjectTrust(undefined, saved.options.projectTrust)) {
+      this.revokeForTrustWithdrawal();
+      return false;
+    }
+    return context.cwd === saved.options.cwd && currentMode(saved.options.getMode ?? (() => "execute")) === "execute"
+      && confirmationUi(context) !== undefined && registryOwns(saved.pi, "codearbiter_dispatch", saved.options.wrapperSourcePath);
+  }
+
   /** Reuse the parent's final gate while substituting only its owned effect executor.
    * Context is the original parent dispatch context, never child-supplied data. */
   async executeDelegated(
     tool: "write" | "edit" | "bash", toolCallId: string, params: Record<string, unknown>, signal: AbortSignal,
-    context: ToolExecutionContextPort, effect: (approved: Record<string, unknown>) => Promise<Record<string, unknown>>,
-    executionDescription?: string,
+    context: ToolExecutionContextPort, effect: DelegatedEffect, executionDescription?: ExecutionDescription,
   ): Promise<{ admitted: boolean; reason?: "no-parent-ui"; result: Record<string, unknown> }> {
     const declined = () => ({ admitted: false, result: { isError: true,
       content: [{ type: "text", text: "Parent permission gate refused the delegated operation." }] } });
-    if (context.mode !== "tui" || context.hasUI !== true || typeof context.ui?.confirm !== "function") {
+    if (confirmationUi(context) === undefined) {
       return { ...declined(), reason: "no-parent-ui" };
     }
     const saved = this.delegatedBuiltins;
@@ -869,21 +912,25 @@ export class EnforcementInstaller {
     const policy = options.permissionPolicy ?? compileBuiltinPermissionPolicy(options.descriptor, {});
     if (policy === undefined) return declined();
     let admitted = false;
-    const factory = () => ({ name: tool, execute: async (_id: string, approved: Record<string, unknown>) => {
-      admitted = true;
-      return await effect(approved);
-    } });
+    const registered = this.definitions.get(tool);
+    if (!registered || this.definitionGenerations.get(tool) !== generation) return declined();
+    const registeredExecute = registered.execute;
+    const factory = options.factories[tool];
     let snapshot: Record<string, unknown>;
     try { snapshot = canonicalSnapshot(params) as Record<string, unknown>; }
     catch { return declined(); }
-    const exact = JSON.stringify(snapshot);
-    const confirmation = `Delegated ${tool} in ${options.cwd}\n${exact}\nSHA-256: ${createHash("sha256").update(exact).digest("hex")}\n`
-      + (executionDescription === undefined ? "" : `${executionDescription}\n`)
-      + "The parent executes this exact request on the trusted host. Approved commands have host filesystem and network access.";
-    const definition = wrappedDefinition(pi, tool, factory, factory, options.descriptor[tool] ?? "OTHER", options.cwd,
+    const confirmation = delegationMessage(tool, options.cwd, snapshot, executionDescription);
+    const definition = wrappedDefinition(pi, tool, () => registered, () => registered, options.descriptor[tool] ?? "OTHER", options.cwd,
       bridge, generation, () => this.lifecycleGeneration, () => this.ready, (ctx) => this.sessionIdFor(ctx),
       policy, options.getMode ?? (() => "execute"), options.permissionAudit, options.wrapperSourcePath,
-      options.projectTrust, () => this.revokeForTrustWithdrawal(), false, tool, confirmation);
+      options.projectTrust, () => this.revokeForTrustWithdrawal(), false, tool, {
+        confirmation,
+        current: () => this.delegatedBuiltins === saved && this.definitions.get(tool) === registered
+          && registered.execute === registeredExecute && options.factories[tool] === factory
+          && context.cwd === options.cwd && currentMode(options.getMode ?? (() => "execute")) === "execute"
+          && confirmationUi(context) !== undefined && matchesSnapshot(params, snapshot),
+        effect: async (approved, current) => { admitted = true; return await effect(approved, current); },
+      });
     try {
       const result = await definition.execute(toolCallId, snapshot, signal, undefined, context);
       return { admitted, result };

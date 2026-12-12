@@ -44,6 +44,7 @@ export interface NativePlanControllerOptions {
   readonly bridge: BridgePort;
   readonly currentLifecycle: () => LifecycleLease | undefined;
   readonly appendEntry: (customType: string, data: unknown) => void;
+  readonly onModeChange?: (mode: PolicyMode) => void;
   readonly confirmationTimeoutMs?: number;
 }
 
@@ -184,7 +185,13 @@ export function createNativePlanController(
     try { return options.currentLifecycle(); } catch { return undefined; }
   };
 
-  const clear = () => { owned = undefined; };
+  const replace = (value: OwnedPlanState | undefined) => {
+    const previous = owned?.state.mode ?? "execute";
+    owned = value;
+    const next = owned?.state.mode ?? "execute";
+    if (previous !== next) options.onModeChange?.(next);
+  };
+  const clear = () => replace(undefined);
   const currentOwned = (): OwnedPlanState | undefined => {
     if (owned === undefined || lifecycle() !== owned.lease) return undefined;
     return owned;
@@ -252,7 +259,7 @@ export function createNativePlanController(
         || !persist(base, state) || !stable(base, context) || !ownershipValid()) {
         context.ui.notify(PLAN_COMMAND_DIAGNOSIS, "error"); return;
       }
-      owned = Object.freeze({ ...base, state });
+      replace(Object.freeze({ ...base, state }));
       context.ui.notify(taskStatusMessage(state), "info");
       return;
     }
@@ -269,7 +276,7 @@ export function createNativePlanController(
         context.ui.notify(PLAN_COMMAND_DIAGNOSIS, "error");
         return;
       }
-      owned = Object.freeze({ ...value, state: disk.state });
+      replace(Object.freeze({ ...value, state: disk.state }));
       context.ui.notify(taskStatusMessage(disk.state), "info");
       return;
     }
@@ -318,7 +325,7 @@ export function createNativePlanController(
         || !persist(value, next) || ownerFor(context) !== value || !ownershipValid()) {
         context.ui.notify(PLAN_COMMAND_DIAGNOSIS, "error"); return;
       }
-      owned = Object.freeze({ ...value, state: next });
+      replace(Object.freeze({ ...value, state: next }));
       context.ui.notify(action === "approve"
         ? "Plan approved. Execute mode active."
         : "Plan draft preserved. Execute mode active.", "info");
@@ -356,7 +363,7 @@ export function createNativePlanController(
       if (disk === undefined || !ownershipValid() || !stable(base, context)) return;
       const restored = restorePlanSessionState(entries, disk.content);
       if (restored === undefined || !stable(base, context)) return;
-      owned = Object.freeze({ ...base, state: restored });
+      replace(Object.freeze({ ...base, state: restored }));
     },
     clear,
     mode() { return currentOwned()?.state.mode ?? "execute"; },

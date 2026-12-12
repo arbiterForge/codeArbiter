@@ -54,7 +54,7 @@ import {
 import type { EnforcementReadinessPort } from "./tool-guard.ts";
 import { collectPiDoctorInput, diagnosePi, formatPiDoctorReport, runPiWrapperSelfTest } from "./doctor.ts";
 import { lexicallyInside } from "./path-boundary.ts";
-import { safeDiagnostic } from "./redaction.ts";
+import { safeDiagnostic, safeDiagnosticLine } from "./redaction.ts";
 import { createDispatchTool } from "./dispatch.ts";
 import type { DispatchRequest, DispatchResult } from "./dispatch.ts";
 import type { PiRole } from "./roles.ts";
@@ -254,6 +254,8 @@ interface PiDispatchTarget {
   registerTool(tool: ToolDefinitionPort): void;
 }
 
+type DispatchLease = LifecycleLease & { readonly mode?: PolicyMode; readonly signal?: AbortSignal };
+
 interface PiDispatchInstallOptions {
   packageRoot: string;
   piCliPath: string;
@@ -267,14 +269,14 @@ interface PiDispatchInstallOptions {
 
 export function installPiDispatch(pi: PiDispatchTarget, options: PiDispatchInstallOptions): void {
   const legacyLease = Object.freeze({});
-  const currentLifecycle = () => options.currentLifecycle?.()
+  const currentLifecycle = (): DispatchLease | undefined => options.currentLifecycle?.()
     ?? (options.isLifecycleReady?.() === true ? legacyLease : undefined);
   pi.registerTool(createDispatchTool({
     authorize: async (context) => {
       const lease = currentLifecycle();
       if (lease === undefined || !hasAffirmativeProjectTrust(context) || typeof context.cwd !== "string") return undefined;
       try {
-        if (!await isEnabled(context.cwd) || currentLifecycle() !== lease) return undefined;
+        if (!await isEnabled(context.cwd) || currentLifecycle() !== lease || !hasAffirmativeProjectTrust(context)) return undefined;
         return { lease, isCurrent: (candidate) => currentLifecycle() === candidate };
       } catch { return undefined; }
     },
@@ -296,8 +298,13 @@ export function installPiDispatch(pi: PiDispatchTarget, options: PiDispatchInsta
         parentEnv: process.env,
         platform: process.platform,
         ...(options.openDelegation === undefined || parentToolCallId === undefined || lease === undefined ? {} : {
-          openDelegation: (role: PiRole, runId: string, signal: AbortSignal) => options.openDelegation!(context,
-            parentToolCallId, role, runId, signal, () => currentLifecycle() === lease && hasAffirmativeProjectTrust(context)),
+          openDelegation: async (role: PiRole, runId: string, signal: AbortSignal) => {
+            const current = () => currentLifecycle() === lease && lease.mode === "execute" && !lease.signal?.aborted
+              && hasAffirmativeProjectTrust(context);
+            if (!current() || lease.signal === undefined) throw new Error("Parent delegation authority is unavailable.");
+            return await options.openDelegation!(context, parentToolCallId, role, runId,
+              AbortSignal.any([signal, lease.signal]), current);
+          },
         }),
       };
     },
@@ -482,6 +489,16 @@ export function installParent(pi: ParentPiPort, dependencies: ParentDependencies
   let lifecycleSequence = 0;
   let activeLifecycle: LifecycleLease | undefined;
   let readyLifecycle: LifecycleLease | undefined;
+  // A mode round trip must never revive a pending confirmation or an old grant.
+  // Reviewers keep their independent read path, including during plan mode.
+  let dispatchAbort = new AbortController();
+  let dispatchLease: DispatchLease = Object.freeze({ mode: "execute", signal: dispatchAbort.signal });
+  const retireDispatch = (mode: PolicyMode = "execute") => {
+    const previous = dispatchAbort;
+    dispatchAbort = new AbortController();
+    dispatchLease = Object.freeze({ mode, signal: dispatchAbort.signal });
+    previous.abort();
+  };
   let nativePlanRegistered = false;
   let nativeJobsRegistered = false;
   let activity: SessionActivityRegistry | undefined;
@@ -493,6 +510,7 @@ export function installParent(pi: ParentPiPort, dependencies: ParentDependencies
       bridge: dependencies.bridge,
       currentLifecycle: () => readyLifecycle,
       appendEntry: dependencies.appendPlanEntry,
+      onModeChange: retireDispatch,
     });
   const currentActivity = () => activity;
   const background = dependencies.installBackground?.(() => readyLifecycle, currentActivity);
@@ -521,7 +539,7 @@ export function installParent(pi: ParentPiPort, dependencies: ParentDependencies
   const readActivation = dependencies.readActivation ?? isEnabled;
   // Dispatch admission shares the prerequisite vector used for the prompt and
   // the governed status: no author/reviewer run starts without the persona.
-  dependencies.installDispatch?.(() => (personaReady ? readyLifecycle : undefined), currentActivity);
+  dependencies.installDispatch?.(() => (personaReady && readyLifecycle !== undefined ? dispatchLease : undefined), currentActivity);
   dependencies.installCompaction?.(() => readyLifecycle);
   dependencies.installFarmPreview?.(() => readyLifecycle);
   const publishStatus = (context: ExtensionContextPort, text: string | undefined) => {
@@ -641,6 +659,7 @@ export function installParent(pi: ParentPiPort, dependencies: ParentDependencies
   pi.on("session_start", async (_event, context) => {
     activeLifecycle = undefined;
     readyLifecycle = undefined;
+    retireDispatch();
     if (background !== undefined) await background.stop("session-switch");
     sidebar.dispose();
     activity?.dispose();
@@ -725,7 +744,7 @@ export function installParent(pi: ParentPiPort, dependencies: ParentDependencies
       void dependencies.readDelegationRecovery(context.cwd).then((recovery) => {
         if (!isCurrent() || !hasAffirmativeProjectTrust(context)) return;
         if (recovery.state === "pending") context.ui.notify(
-          `Pi delegation has ${recovery.count} unresolved operation(s). Run /ca-doctor; inspect retained outcomes before any new attempt.`, "warning");
+          `Pi delegation has ${recovery.count} unresolved operation(s). Run /ca-doctor to inspect current file state before retrying.`, "warning");
         else if (recovery.state === "unavailable") context.ui.notify(
           "Pi delegation recovery observation is unavailable. Run /ca-doctor before retrying an uncertain effect.", "warning");
       }).catch(() => {
@@ -811,6 +830,7 @@ export function installParent(pi: ParentPiPort, dependencies: ParentDependencies
   const stopSession = async (reason: "session-switch" | "shutdown" | "unload" | "fatal", context: ExtensionContextPort) => {
     readyLifecycle = undefined;
     activeLifecycle = undefined;
+    retireDispatch();
     await background?.stop(reason);
     sidebar.dispose();
     activity?.dispose();
@@ -1087,15 +1107,23 @@ export default async function codeArbiterPi(pi: ExtensionAPI): Promise<void> {
           throw new Error("Parent delegation unavailable (no-parent-ui).");
         }
         if (typeof context.cwd !== "string" || !isCurrent()) throw new Error("Parent delegation context is unavailable.");
-        const worktree = await realpath(context.cwd);
+        const cwd = context.cwd;
+        const worktree = await realpath(cwd);
+        const worktreeIdentity = await lstat(worktree, { bigint: true });
+        const live = () => isCurrent() && !signal.aborted && context.cwd === cwd && enforcement.delegationReady(context);
+        if (!live()) throw new Error("Parent delegation context is unavailable.");
         const observeCommandBinding = async () => {
           const settings = runtime.SettingsManager.create(worktree, runtime.getAgentDir(), { projectTrusted: true });
           const shellPath = await resolvePiBackgroundShell(settings.getShellPath(), process.env, process.platform);
           if (shellPath === undefined) return null;
-          return Object.freeze({ shellPath, commandPrefix: settings.getShellCommandPrefix() });
+          const stat = await lstat(shellPath, { bigint: true });
+          if (!stat.isFile() || stat.isSymbolicLink()) return null;
+          return Object.freeze({ shellPath, commandPrefix: settings.getShellCommandPrefix(),
+            executable: [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join("/") });
         };
         const commandBinding = await observeCommandBinding();
         const commandIdentity = JSON.stringify(commandBinding);
+        if (!live()) throw new Error("Parent delegation context is unavailable.");
         let executor = delegatedExecutors.get(worktree);
         if (executor === undefined) {
           executor = (async () => {
@@ -1112,8 +1140,13 @@ export default async function codeArbiterPi(pi: ExtensionAPI): Promise<void> {
           delegatedExecutors.set(worktree, executor);
           executor.catch(() => { delegatedExecutors.delete(worktree); });
         }
-        return await openParentDelegation({ runId, role, parentToolCallId, worktree, signal, isCurrent, commandBinding,
-          enabled: async () => await isEnabled(worktree) && JSON.stringify(await observeCommandBinding()) === commandIdentity, executor: await executor,
+        return await openParentDelegation({ runId, role, parentToolCallId, worktree, signal, isCurrent: live, commandBinding,
+          enabled: async () => {
+            if (!live() || await realpath(cwd) !== worktree || !await isEnabled(worktree) || !live()) return false;
+            const current = await lstat(worktree, { bigint: true });
+            return current.isDirectory() && current.dev === worktreeIdentity.dev && current.ino === worktreeIdentity.ino
+              && live() && JSON.stringify(await observeCommandBinding()) === commandIdentity;
+          }, executor: await executor,
           gate: async (request, operationSignal, effect, description) => await enforcement.executeDelegated(request.tool,
             `${parentToolCallId}:${request.requestId}`, request.params as Record<string, unknown>, operationSignal, context, effect, description) });
       },
@@ -1237,8 +1270,13 @@ export default async function codeArbiterPi(pi: ExtensionAPI): Promise<void> {
       const recoveryText = recovery === undefined ? "not inspected (project trust or activation unavailable)"
         : recovery.state === "clear" ? "no unresolved retained operations observed"
           : recovery.state === "unavailable" ? "observation unavailable; unknown outcomes remain unknown"
-            : `${recovery.count} unresolved operation(s); read-only observation required, never automatic effect replay\n`
-              + recovery.operationIds.join("\n");
+            : `${recovery.count} unresolved operation(s). This inspection does not replay effects.\n`
+              + recovery.operationIds.map((id) => {
+                const file = recovery.files?.find((row) => row.operationId === id);
+                if (file === undefined) return `${id} — no safe file observation available`;
+                const target = safeDiagnosticLine(file.target, 280);
+                return `${id} — ${target} — outcome unknown\nBefore: ${file.previousHash}\nCurrent: ${file.currentHash}`;
+              }).join("\n");
       const parentUI = context.mode === "tui" && context.hasUI === true && typeof context.ui?.confirm === "function";
       return formatPiDoctorReport([...diagnosePi(input), wrapperSelfTest, {
         id: "author-delegation", state: parentUI ? "healthy" : "degraded",
@@ -1249,7 +1287,9 @@ export default async function codeArbiterPi(pi: ExtensionAPI): Promise<void> {
         remediation: "Use a trusted parent TUI for concrete operation confirmation; require exact supported-host author qualification before promotion.",
       }, {
         id: "delegation-recovery", state: recovery?.state === "pending" || recovery?.state === "unavailable" ? "degraded" : "healthy",
-        message: recoveryText, remediation: "Inspect retained observations before retrying dependent effects; never replay uncertain operations automatically.",
+        message: recoveryText, remediation: recovery?.files?.length
+          ? "Review the current file. A fresh delegated request for it offers Release file hold. A separate request and approval are needed to write."
+          : "Inspect retained observations before retrying dependent effects. Never replay uncertain operations automatically.",
       }, {
         id: "private-artifact-approval", state: "healthy",
         message: `${privateApprovalCapability(runtimeIdentity.version).state} on Pi ${runtimeIdentity.version}; `

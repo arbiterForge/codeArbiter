@@ -339,6 +339,7 @@ async function assertNoLeakedMutation(sentinel: string, windowMs: number, pollMs
 async function cancellationFixture(timeoutMs: number, options: {
   cancel?: AbortController;
   weakenedCleanup?: "none" | "root-only";
+  loseLeader?: boolean;
 } = {}) {
   const root = await realpath(await mkdtemp(resolve(tmpdir(), "ca-pi-cancellation-")));
   roots.push(root);
@@ -362,7 +363,11 @@ async function cancellationFixture(timeoutMs: number, options: {
   let childClosed: Promise<void> = Promise.resolve();
   let primed = false;
   __setBridgeSpawnForTests(((command: string, args: readonly string[] = [], spawnOptions: SpawnOptions = {}) => {
-    const child = spawn(command, args, spawnOptions);
+    // Negative controls deliberately start the same fixture without the
+    // Windows Job bootstrap, so a root-only kill still leaves a live writer.
+    const launch = process.platform === "win32" && options.weakenedCleanup !== undefined
+      ? ["-B", args.at(-1)!] : args;
+    const child = spawn(command, launch, spawnOptions);
     childClosed = new Promise<void>((done) => child.once("close", () => done()));
     // Test-only priming occurs before spawn returns, therefore before the
     // unchanged 100ms deadline. No extra runtime hook or timeout is needed.
@@ -380,8 +385,8 @@ async function cancellationFixture(timeoutMs: number, options: {
       writeFileSync(release, "release", "utf8");
       throw new Error("real cancellation fixture did not report readiness");
     }
-    if (options.weakenedCleanup === "root-only") child.kill("SIGKILL");
-    if (options.weakenedCleanup !== undefined) Object.defineProperty(child, "pid", { value: undefined });
+    if (options.weakenedCleanup === "root-only" || options.loseLeader) child.kill("SIGKILL");
+    if (options.weakenedCleanup !== undefined || options.loseLeader) Object.defineProperty(child, "pid", { value: undefined });
     if (options.cancel !== undefined) setTimeout(() => options.cancel!.abort(), 100);
     return child;
   }) as unknown as BridgeSpawnImpl);
@@ -835,6 +840,35 @@ describe("BridgeClient", () => {
       await assertNoLeakedMutation(fixture.sentinel, 6_000);
     } finally { await fixture.cleanup(); }
   }, 15_000);
+
+  test.skipIf(process.platform !== "win32")("abrupt Windows bridge exit contains the primed writer without a PID cleanup helper", async () => {
+    const fixture = await cancellationFixture(100, { loseLeader: true });
+    try {
+      const response = await fixture.bridge.call(request("edit", { path: "x", edits: [] }), new AbortController().signal);
+      expect(response).toMatchObject({ outcome: "block", ruleId: "PI-BRIDGE" });
+      await fixture.releaseWriter();
+      await assertNoLeakedMutation(fixture.sentinel, 6_000);
+    } finally { await fixture.cleanup(); }
+  }, 15_000);
+
+  test.skipIf(process.platform !== "win32")("Windows Job setup failure cannot run the requested bridge script", async () => {
+    const { packageRoot, bridge } = await clientFixture([
+      "import pathlib",
+      "pathlib.Path('executed').write_text('unexpected')",
+      "print('{\"version\":1,\"outcome\":\"allow\"}')",
+    ].join("\n"));
+    __setBridgeSpawnForTests(((command: string, args: readonly string[] = [], options: SpawnOptions = {}) => {
+      const injected = [...args];
+      const code = injected.indexOf("-c") + 1;
+      if (code > 0) injected[code] = "import ctypes\nctypes.WinDLL = lambda *a, **k: None\n" + injected[code];
+      return spawn(command, injected, options);
+    }) as unknown as BridgeSpawnImpl);
+    try {
+      const result = await bridge.call(request("write", { path: "x", content: "x" }), new AbortController().signal);
+      expect(result).toMatchObject({ outcome: "block", ruleId: "PI-BRIDGE" });
+      expect(await readdir(packageRoot)).not.toContain("executed");
+    } finally { __setBridgeSpawnForTests(undefined); }
+  });
 
   test.each(["none", "root-only"] as const)("cancellation probe detects a surviving writer after %s cleanup", async (weakenedCleanup) => {
     const fixture = await cancellationFixture(100, { weakenedCleanup });

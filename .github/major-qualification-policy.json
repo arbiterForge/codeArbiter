@@ -164,6 +164,8 @@
     "scenario:SEQ-09": "[CHECK] | [CORE] | Hook contract  <os: windows-latest \u00b7 partition: contracts>",
     "scenario:SEQ-10": "[CHECK] | [CORE] | Workflow recovery  <os: windows-latest>",
     "scenario:SEQ-11": "[CHECK] | [CORE] | Workflow recovery  <os: windows-latest>",
+    "scenario:SEQ-13": "Coverage union (Pi)  <os: windows-latest>",
+    "scenario:SEQ-14": "Coverage union (Pi)  <os: windows-latest>",
     "scenario:SEQ-15": "Coverage union (Pi)  <os: windows-latest>",
     "scenario:SEQ-17": "[CHECK] | [CA  ] | Farm dispatcher contract",
     "scenario:SEQ-18": "[CHECK] | [CA  ] | Farm dispatcher contract",
@@ -299,7 +301,14 @@
     "disposition:transitions:S55:08": "Site | [Build] - Astro Pages",
     "disposition:transitions:S55:09": "Site | [Build] - Astro Pages",
     "disposition:transitions:S55:10": "Site | [Build] - Astro Pages",
-    "disposition:transitions:S55:11": "Site | [Build] - Astro Pages"
+    "disposition:transitions:S55:11": "Site | [Build] - Astro Pages",
+    "task:BUILD-G02": "[CHECK] | [CORE] | Hook contract  <os: windows-latest \u00b7 partition: contracts>",
+    "task:R-01": "[CHECK] | [CORE] | Hook contract  <os: windows-latest \u00b7 partition: contracts>",
+    "task:R-02": "[CHECK] | [CORE] | Hook contract  <os: windows-latest \u00b7 partition: contracts>",
+    "task:R-04": "[CHECK] | [CORE] | Hook contract  <os: windows-latest \u00b7 partition: contracts>",
+    "task:R-05": "[CHECK] | [REPO] | Impact planner contract",
+    "disposition:added_transitions:PI-FILE-HOLD-RELEASE:01": "Coverage union (Pi)  <os: windows-latest>",
+    "disposition:added_transitions:PI-WINDOWS-START:01": "Coverage union (Pi)  <os: windows-latest>"
   },
   "source_finding_composite_cells": [
     "disposition:added_transitions:P02:added-frozen-anchor",
@@ -359,8 +368,13 @@
     "scenario:SEQ-25",
     "scenario:SEQ-26",
     "scenario:SEQ-27",
+    "task:BUILD-G02",
     "task:P-00",
-    "task:P-01"
+    "task:P-01",
+    "task:R-01",
+    "task:R-02",
+    "task:R-04",
+    "task:R-05"
   ],
   "native_composite_cells": [
     "disposition:findings:N-F01",

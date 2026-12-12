@@ -7,14 +7,11 @@ release job never carries state between runs; it re-observes the remote tag
 and the draft-inclusive Release list and acts only on what is missing. That
 makes a re-run the recovery path for any half-finished publication.
 
-One completion model (`observe`) owns what "published" means for a target:
-the version's tag names the release commit, its Release is public, and every
-required asset (the exact package, then the final publication receipt) is
-fully uploaded with the expected digest where one is known. `eligible` and
-`plan` are projections of that one observation, so the preflight, the
-per-job recheck and the composite's plan cannot disagree about whether work
-remains. A public Release that is missing only its receipt is incomplete:
-it stays eligible and its plan schedules only the receipt.
+One observation (`observe`) owns the tag, Release and required asset inventory.
+An inventory can be complete without proving the bytes, channel or receipt.
+Both eligibility checks send this source's public Release to the composite
+for that proof. Its plan schedules only missing effects: a missing receipt
+alone schedules just the receipt, and a full inventory gets readback only.
 
 The only hard refusals here protect consumers and history:
   * an existing tag that names a different commit (the version is spent);
@@ -27,8 +24,8 @@ Subcommands:
             [--target T] [--source SHA]
             -> prints true|false. True when the manifest is a strict SemVer
                advance over the series' last tag, or when its own tag exists
-               at this source but its publication is not complete. A tag at a
-               different commit whose publication is complete is false (that
+               at this source, including readback-only retries. A tag at a
+               different commit with a complete inventory is false (that
                source owns the version); one that is incomplete is an error
                naming the owning commit.
   plan      --tag T --source SHA --remote-tag FILE --releases FILE
@@ -36,9 +33,15 @@ Subcommands:
             [--output FILE]
             -> key=value lines: tag=create|present, release=create|draft|published,
                release-id=<id or empty>, missing-assets=<space separated>,
-               complete=true|false, effects=<ordered remaining effects>.
+               complete=true|false (inventory), effects=<ordered remaining writes>.
   required-assets --target T --version V
             -> the asset names a complete publication of T carries.
+  created-draft --tag T
+            -> prints the positive ID of the draft just created for T.
+  verify-release --tag T --release-id ID --state draft|published --target TARGET
+            --version V --package-sha256 D --asset [missing-]package|[missing-]receipt
+            -> checks the fresh Release on stdin and returns the numeric asset
+               ID for byte readback, or - if no download is expected.
   receipt   --target --host --tag --version --source --package-file --package-sha256
             --channel --channel-ref --release-state --output
             -> writes the per-target receipt describing what was observed.
@@ -136,8 +139,14 @@ def _flatten(pages) -> list:
 
 
 def releases_for(pages: list, tag: str) -> list[dict]:
-    return [release for release in _flatten(pages)
-            if isinstance(release, dict) and release.get("tag_name") == tag]
+    matches = []
+    for release in _flatten(pages):
+        if not isinstance(release, dict) or not isinstance(release.get("tag_name"), str) \
+                or not release["tag_name"].strip():
+            raise ValueError("Release listing contains a record without a tag name")
+        if release["tag_name"] == tag:
+            matches.append(release)
+    return matches
 
 
 def release_state(pages: list, tag: str) -> tuple[str, dict | None]:
@@ -146,6 +155,9 @@ def release_state(pages: list, tag: str) -> tuple[str, dict | None]:
         raise Conflict(f"{len(found)} Releases claim {tag}; delete the duplicates, then re-run")
     if not found:
         return "create", None
+    release_id = found[0].get("id")
+    if type(release_id) is not int or release_id <= 0:
+        raise ValueError(f"invalid Release id for {tag}")
     draft = found[0].get("draft")
     if not isinstance(draft, bool):
         raise ValueError(f"Release for {tag} has no boolean draft state")
@@ -156,8 +168,12 @@ def _asset_observations(release: dict | None, tag: str, assets: list[str],
                         digests: dict[str, str]) -> list[str]:
     """Return the required asset names still missing; refuse conflicting ones."""
     present: dict[str, dict] = {}
-    for asset in (release or {}).get("assets") or []:
-        if not isinstance(asset, dict) or not isinstance(asset.get("name"), str):
+    inventory = (release or {}).get("assets", [])
+    if not isinstance(inventory, list):
+        raise ValueError(f"Release for {tag} has no valid asset collection")
+    for asset in inventory:
+        if (not isinstance(asset, dict) or not isinstance(asset.get("name"), str)
+                or not asset["name"].strip()):
             raise ValueError(f"Release for {tag} lists a malformed asset")
         if asset["name"] in present:
             raise Conflict(f"Release for {tag} carries {asset['name']} twice")
@@ -176,7 +192,7 @@ def _asset_observations(release: dict | None, tag: str, assets: list[str],
                 "asset, then re-run")
         expected = digests.get(name)
         observed = asset.get("digest")
-        if expected and observed and observed != f"sha256:{expected}":
+        if expected and observed is not None and observed != f"sha256:{expected}":
             raise Conflict(
                 f"{name} on {tag} reads back {observed}, not sha256:{expected}; a "
                 "conflicting published asset is never replaced. Publish a new version")
@@ -185,7 +201,7 @@ def _asset_observations(release: dict | None, tag: str, assets: list[str],
 
 def observe(*, tag: str, source: str | None, tagged: str, pages: list,
             assets: list[str], digests: dict[str, str] | None = None) -> dict[str, object]:
-    """The one per-target completion model.
+    """The one per-target inventory and recovery model.
 
     `tagged` is the commit the version tag names ('' when absent). A tag at
     another commit is reported as `foreign`; callers decide whether that is a
@@ -211,6 +227,9 @@ def observe(*, tag: str, source: str | None, tagged: str, pages: list,
         raise Conflict(f"Release for {tag} is public but the tag listing lacks {tag}; "
                        "re-observe before any retry")
     complete = tag_state != "absent" and state == "published" and not missing
+    # A listing does not authenticate a published package or receipt. Only the
+    # owning source can verify those against its retained build and channel.
+    readback = source is not None and tagged == source and state == "published"
     packaged = any(name != RECEIPT_ASSET for name in assets)
     effects: list[str] = []
     if tag_state == "absent":
@@ -233,7 +252,7 @@ def observe(*, tag: str, source: str | None, tagged: str, pages: list,
     return {
         "tag": tag_state, "tagged": tagged, "release": state,
         "release-id": str(release["id"]) if release else "",
-        "missing-assets": missing, "complete": complete,
+        "missing-assets": missing, "complete": complete, "readback": readback,
         "effects": [effect for effect in EFFECT_ORDER if effect in effects],
     }
 
@@ -243,7 +262,8 @@ def describe(observation: dict[str, object], tag: str) -> str:
     effects = " ".join(observation["effects"]) or "none"
     tagged = observation["tagged"] or "absent"
     return (f"{tag}: tag={observation['tag']} ({tagged}) release={observation['release']} "
-            f"missing-assets={missing} complete={str(observation['complete']).lower()} "
+            f"missing-assets={missing} inventory-complete={str(observation['complete']).lower()} "
+            f"readback-required={str(observation['readback']).lower()} "
             f"remaining-effects={effects}")
 
 
@@ -275,7 +295,7 @@ def eligible(version: str, prefix: str, tags: list[str], pages: list, *,
             f"(remaining: {' '.join(observation['effects'])}). Recover it by re-running the "
             f"original release run for {tagged} while its CI artifacts are retained; this "
             "source cannot complete another commit's publication")
-    return not observation["complete"]
+    return observation["readback"] or not observation["complete"]
 
 
 def plan(*, tag: str, source: str, remote_tag: str, pages: list,
@@ -311,8 +331,69 @@ def verify_receipt(receipt: dict, expected: dict[str, str]) -> None:
         raise Conflict("attached publication receipt does not record a published Release")
 
 
+def _unique_fields(pairs):
+    record = {}
+    for key, value in pairs:
+        if key in record:
+            raise Conflict("duplicate field in publication evidence")
+        record[key] = value
+    return record
+
+
 def _load(path: str):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    with Path(path).open(encoding="utf-8") as stream:
+        return json.load(stream, object_pairs_hook=_unique_fields)
+
+
+def _read_release(tag: str) -> tuple[str, dict]:
+    # Keep JSON types until validation. A shell projection cannot distinguish
+    # boolean true from the string "true", or detect conflicting duplicate keys.
+    release = json.load(sys.stdin, object_pairs_hook=_unique_fields)
+    if not isinstance(release, dict):
+        raise Conflict("expected one Release object")
+    state, found = release_state([release], tag)
+    if found is None:
+        raise Conflict(f"Release tag no longer matches the plan for {tag}")
+    return state, found
+
+
+def verified_asset_id(release: dict, *, target: str, version: str,
+                      digest: str, asset: str) -> str:
+    """Bind every download to a unique uploaded asset on the checked Release.
+
+    GitHub may omit the digest. The caller still downloads by numeric ID from
+    this repository and verifies the bytes, including on each side of PATCH.
+    """
+    tag = release["tag_name"]
+    names = required_assets(target, version)
+    package = names[0] if TARGET_HOSTS[target] else None
+    if package and not SHA256.fullmatch(digest):
+        raise Conflict("expected the verified package sha256")
+    if not package and (digest or asset == "missing-package"):
+        raise Conflict(f"{target} has no package asset")
+    if "assets" not in release:
+        raise Conflict(f"Release for {tag} lacks an asset inventory")
+    missing = _asset_observations(release, tag, names, {package: digest} if package else {})
+    selected = package if asset.endswith("package") else RECEIPT_ASSET
+    if asset.startswith("missing-") and selected not in missing:
+        raise Conflict(f"refusing upload because {selected} already exists")
+    if package in missing and asset != "missing-package":
+        raise Conflict(f"verified package is missing on {tag}")
+    if selected in missing and not asset.startswith("missing-"):
+        raise Conflict(f"{selected} is missing on {tag}")
+    identifiers = {}
+    for entry in release["assets"]:
+        if entry["name"] not in names:
+            continue
+        aid = entry.get("id")
+        if type(aid) is not int or aid <= 0 or aid in identifiers.values():
+            raise Conflict(f"invalid or repeated asset id on {tag}")
+        if entry.get("state") != "uploaded":
+            raise Conflict(f"asset on {tag} is not uploaded")
+        identifiers[entry["name"]] = aid
+    if not selected or asset.startswith("missing-"):
+        return "-"
+    return str(identifiers[selected])
 
 
 def _digest_args(values: list[str]) -> dict[str, str]:
@@ -344,6 +425,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--output")
     a = sub.add_parser("required-assets")
     a.add_argument("--target", required=True); a.add_argument("--version", required=True)
+    created = sub.add_parser("created-draft")
+    created.add_argument("--tag", required=True)
+    check = sub.add_parser("verify-release")
+    check.add_argument("--tag", required=True)
+    check.add_argument("--release-id", required=True)
+    check.add_argument("--state", choices=("draft", "published"), required=True)
+    check.add_argument("--target", choices=TARGET_HOSTS, required=True)
+    check.add_argument("--version", required=True)
+    check.add_argument("--package-sha256", required=True)
+    check.add_argument("--asset", choices=(
+        "missing-package", "package", "missing-receipt", "receipt"), required=True)
     r = sub.add_parser("receipt")
     for name in ("target", "host", "tag", "version", "source", "package-file",
                  "package-sha256", "channel", "channel-ref", "release-state", "output"):
@@ -398,6 +490,19 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "required-assets":
             print(" ".join(required_assets(args.target, args.version)))
+            return 0
+        if args.command == "created-draft":
+            state, found = _read_release(args.tag)
+            if state != "draft":
+                raise Conflict(f"new Release for {args.tag} is not a draft")
+            print(found["id"])
+            return 0
+        if args.command == "verify-release":
+            state, found = _read_release(args.tag)
+            if str(found["id"]) != args.release_id or state != args.state:
+                raise Conflict(f"Release id or state no longer matches the plan for {args.tag}")
+            print(verified_asset_id(found, target=args.target, version=args.version,
+                                    digest=args.package_sha256, asset=args.asset))
             return 0
         if args.command == "verify-receipt":
             expected = {

@@ -16,15 +16,18 @@
  * Nothing here replays an uncertain effect or restores a before-image over later edits.
  */
 import { createHash } from "node:crypto";
-import { constants as fsConstants } from "node:fs";
-import { lstat, open, realpath } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { PI_PROVIDER_ENV } from "./child-env.ts";
 import { piShellLaunch } from "./background-jobs.ts";
-import { openProcessTree } from "./process-tree.ts";
+import { openProcessTree, UncertainProcessTreeLaunch } from "./process-tree.ts";
 import type { ManagedProcessTree, ProcessTreeSpawnInput } from "./process-tree.ts";
-import { lexicallyInside } from "./path-boundary.ts";
+import { admitTarget, observeTarget, snapshotTarget, targetStillCurrent } from "./delegation-target.ts";
+import type { TargetSnapshot } from "./delegation-target.ts";
+export { admitTarget, observeTarget } from "./delegation-target.ts";
+export type { AdmittedTarget } from "./delegation-target.ts";
 import { redactSecrets } from "./redaction.ts";
 import { DELEGATION_PROFILE, MAX_OPERATION_RESULT_TEXT_BYTES, operationId } from "./delegation-contract.ts";
 import type {
@@ -39,13 +42,12 @@ import type {
   RecoveryState,
   RunGrant,
 } from "./delegation-contract.ts";
-import type { DelegationJournal } from "./delegation-journal.ts";
+import type { DelegationJournal, FileHoldObservation } from "./delegation-journal.ts";
 import type { ToolDefinitionPort } from "./contracts.ts";
 
 const DEFAULT_BASH_TIMEOUT_SECONDS = 120;
 const MAX_BASH_TIMEOUT_SECONDS = 600;
 const OUTPUT_TRUNCATED = "\n[codeArbiter: output truncated]";
-const MAX_OBSERVED_TARGET_BYTES = 16 * 1024 * 1024;
 
 const WINDOWS_COMMAND_BASELINE = [
   "SystemRoot", "WINDIR", "ComSpec", "PATH", "PATHEXT", "TEMP", "TMP", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
@@ -77,75 +79,26 @@ export function credentialBlindHostEnvironment(
 }
 
 export function credentialBlindCommandEnvironment(parent: Readonly<NodeJS.ProcessEnv>, platform: NodeJS.Platform = process.platform): NodeJS.ProcessEnv {
-  return { ...credentialBlindHostEnvironment(parent, platform), CODEARBITER_DELEGATED: "1" };
+  const env = credentialBlindHostEnvironment(parent, platform);
+  for (const name of ["HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "TMPDIR", "TMP", "TEMP"]) delete env[name];
+  return { ...env, CODEARBITER_DELEGATED: "1" };
+}
+
+/** Prevent ambient Git, package manager and provider configuration discovery. The
+ * approved command still has host filesystem access, including by absolute path. */
+async function commandEnvironment(home: string, parent: Readonly<NodeJS.ProcessEnv>, platform: NodeJS.Platform) {
+  const env = credentialBlindCommandEnvironment(parent, platform);
+  const directories = platform === "win32"
+    ? { APPDATA: join(home, "AppData", "Roaming"), LOCALAPPDATA: join(home, "AppData", "Local") }
+    : { XDG_CONFIG_HOME: join(home, ".config"), XDG_CACHE_HOME: join(home, ".cache"), XDG_DATA_HOME: join(home, ".local", "share") };
+  const temp = join(home, "tmp");
+  for (const path of [...Object.values(directories), temp]) await mkdir(path, { recursive: true, mode: 0o700 });
+  return { ...env, ...directories, HOME: home, ...(platform === "win32" ? { USERPROFILE: home } : {}),
+    TEMP: temp, TMP: temp, TMPDIR: temp };
 }
 
 export function sha256(bytes: string | Buffer): string {
   return createHash("sha256").update(bytes).digest("hex");
-}
-
-export interface AdmittedTarget {
-  readonly absolute: string;
-  readonly relative: string;
-}
-
-/** Strict admission of a write/edit request path against the canonical worktree. */
-export async function admitTarget(worktree: string, raw: string, platform: NodeJS.Platform = process.platform): Promise<AdmittedTarget | undefined> {
-  if (typeof raw !== "string" || raw === "" || raw.length > 4_096 || /[\u0000-\u001f\u007f]/u.test(raw)) return undefined;
-  if (platform === "win32") {
-    // UNC, device (\\?\, \\.\), drive-relative (C:foo) and alternate-data-stream spellings.
-    if (/^[\\/]{2}/u.test(raw) || /^[A-Za-z]:(?![\\/])/u.test(raw) || raw.slice(2).includes(":")) return undefined;
-  }
-  let root: string;
-  try { root = await realpath(worktree); } catch { return undefined; }
-  const absolute = isAbsolute(raw) ? resolve(raw) : resolve(root, raw);
-  if (!lexicallyInside(absolute, root) || absolute === root) return undefined;
-  const rel = relative(root, absolute);
-  const parts = rel.split(sep);
-  if (parts.some((part) => part === "" || part === ".." || part.toLowerCase() === ".git")) return undefined;
-  // Every existing component from the root down must be a plain directory (no symlink or
-  // junction); the target itself, if present, a regular single-linked file.
-  let cursor = root;
-  for (let index = 0; index < parts.length; index += 1) {
-    cursor = resolve(cursor, parts[index]!);
-    let stats;
-    try { stats = await lstat(cursor); } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") break;
-      return undefined;
-    }
-    if (stats.isSymbolicLink()) return undefined;
-    const last = index === parts.length - 1;
-    if (last ? (!stats.isFile() || stats.nlink !== 1) : !stats.isDirectory()) return undefined;
-    try { if (!lexicallyInside(await realpath(cursor), root)) return undefined; } catch { return undefined; }
-  }
-  return Object.freeze({ absolute, relative: rel.split(sep).join("/") });
-}
-
-/** "absent" when no file exists; "unreadable" when it cannot be observed. */
-export async function observeTarget(path: string): Promise<string> {
-  let handle;
-  try {
-    const stats = await lstat(path);
-    if (!stats.isFile() || stats.isSymbolicLink() || stats.nlink !== 1 || stats.size > MAX_OBSERVED_TARGET_BYTES) return "unreadable";
-    handle = await open(path, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
-    const opened = await handle.stat();
-    if (!opened.isFile() || opened.nlink !== 1 || opened.dev !== stats.dev || opened.ino !== stats.ino
-      || opened.size !== stats.size || opened.size > MAX_OBSERVED_TARGET_BYTES) return "unreadable";
-    const digest = createHash("sha256"); const chunk = Buffer.alloc(64 * 1024); let offset = 0;
-    while (true) {
-      const read = await handle.read(chunk, 0, chunk.length, offset);
-      if (read.bytesRead === 0) break;
-      offset += read.bytesRead; if (offset > opened.size || offset > MAX_OBSERVED_TARGET_BYTES) return "unreadable";
-      digest.update(chunk.subarray(0, read.bytesRead));
-    }
-    const after = await lstat(path);
-    if (offset !== opened.size || after.isSymbolicLink() || after.nlink !== 1 || after.dev !== opened.dev || after.ino !== opened.ino
-      || after.size !== opened.size || after.mtimeMs !== opened.mtimeMs) return "unreadable";
-    return digest.digest("hex");
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT" ? "absent" : "unreadable";
-  }
-  finally { await handle?.close().catch(() => undefined); }
 }
 
 function boundedText(text: string): string {
@@ -191,8 +144,18 @@ export interface ExecutionRequest {
   readonly signal: AbortSignal;
   /** Parent-only final enablement/lifecycle probe; never received over the child protocol. */
   readonly isCurrent?: () => boolean | Promise<boolean>;
+  /** Synchronous last check after target, consent, settings and journal awaits. */
+  readonly authorized?: () => boolean;
+  readonly prepared?: PreparedFile;
   readonly shellBinding?: Readonly<{ shellPath: string; commandPrefix?: string }> | null;
   readonly permissionCorrelation?: string;
+}
+
+interface PreparedFile {
+  readonly target: TargetSnapshot;
+  readonly definition: ToolDefinitionPort;
+  readonly execute: ToolDefinitionPort["execute"];
+  readonly release?: FileHoldObservation;
 }
 
 type Axes = Omit<OperationResponse, "v">;
@@ -214,6 +177,10 @@ export function createDelegatedExecutor(ports: ExecutorPorts) {
   let tail: Promise<unknown> = Promise.resolve();
   let containmentHeld = false;
   const stopped = (request: ExecutionRequest): Axes | undefined => {
+    if (request.authorized !== undefined && !request.authorized()) {
+      return Object.freeze({ requestId: request.requestId, admission: "revoked", execution: "not-started",
+        containment: "not-applicable", observation: "unavailable", recovery: "new-operation-required", reason: "grant-revoked" });
+    }
     const cancelled = request.signal.aborted;
     if (!cancelled && performance.now() < request.grant.expiresAtMonotonicMs) return undefined;
     return Object.freeze({ requestId: request.requestId, admission: cancelled ? "cancelled" : "expired",
@@ -281,39 +248,52 @@ export function createDelegatedExecutor(ports: ExecutorPorts) {
     if (persisted) return reply;
     // The effect happened (or may have) but its outcome is not durable: never acknowledge it as
     // completed; recovery must re-observe.
-    return axes(request.requestId, "outcome-unknown", reply.containment === "running" ? "unverified" : reply.containment,
-      "unavailable", "read-only-reconciliation", { reason: "journal-unknown" });
+    const containment = reply.containment === "running" ? "unverified" : reply.containment;
+    return axes(request.requestId, "outcome-unknown", containment, "unavailable",
+      containment === "unverified" ? "dependent-resource-held" : "read-only-reconciliation", { reason: "journal-unknown" });
   };
 
   const fileOperation = async (request: ExecutionRequest): Promise<Axes> => {
-    const target = await admitTarget(request.grant.worktree, request.params.path as string, platform);
-    if (target === undefined) {
+    const target = await snapshotTarget(request.grant.worktree, request.params.path as string, platform);
+    const prepared = request.prepared;
+    if (target === undefined || (prepared !== undefined && (prepared.target.hash !== target.hash
+      || prepared.target.identity !== target.identity || prepared.target.absolute !== target.absolute))) {
       return Object.freeze({ requestId: request.requestId, admission: "denied" as const, execution: "not-started" as const,
-        containment: "not-applicable" as const, observation: "unavailable" as const, recovery: "new-operation-required" as const,
+        containment: "not-applicable" as const, observation: "stale" as const, recovery: "new-operation-required" as const,
         reason: "target-invalid" as const });
     }
-    const before = await observeTarget(target.absolute);
-    if (before === "unreadable") {
-      return Object.freeze({ requestId: request.requestId, admission: "denied" as const, execution: "not-started" as const,
-        containment: "not-applicable" as const, observation: "unavailable" as const, recovery: "new-operation-required" as const,
-        reason: "target-invalid" as const });
-    }
+    const before = target.hash;
+    const stale = await revalidate(request);
+    if (stale !== undefined) return stale;
     const stop = await claim(request, { target: target.relative, targetHash: before });
     if (stop !== undefined) return stop;
-    const cancelled = await revalidate(request);
+    const cancelled = stopped(request);
     if (cancelled !== undefined) return await finish(request, cancelled, { target: target.relative, targetHash: before });
     // Refuse a known stale precondition between the claim and the effect.
-    const recheck = await admitTarget(request.grant.worktree, request.params.path as string, platform);
-    if (recheck === undefined || recheck.absolute !== target.absolute || await observeTarget(target.absolute) !== before) {
+    const recheck = await snapshotTarget(request.grant.worktree, request.params.path as string, platform);
+    if (recheck?.absolute !== target.absolute || recheck.identity !== target.identity || recheck.hash !== before) {
       return await finish(request, axes(request.requestId, "failed", "not-applicable", "stale", "new-operation-required",
         { reason: "target-invalid" }), { target: target.relative, targetHash: before });
     }
     let native: unknown;
     try {
-      const cancelled = await revalidate(request);
-      if (cancelled !== undefined) return await finish(request, cancelled, { target: target.relative, targetHash: before });
-      const definition = (request.tool === "write" ? ports.write : ports.edit)(request.grant.worktree);
-      native = await definition.execute(request.toolCallId, { ...request.params, path: target.absolute }, request.signal);
+      const definition = prepared?.definition ?? (request.tool === "write" ? ports.write : ports.edit)(request.grant.worktree);
+      const revoked = await revalidate(request);
+      if (revoked !== undefined) return await finish(request, revoked, { target: target.relative, targetHash: before });
+      // A second method lookup could return a different implementation. Invoke
+      // the exact checked function with its original receiver.
+      const execute = definition.execute;
+      if (prepared && (definition.name !== request.tool || execute !== prepared.execute)) {
+        return await finish(request, axes(request.requestId, "not-started", "not-applicable", "unavailable",
+          "new-operation-required", { reason: "executor-unavailable" }), { target: target.relative, targetHash: before });
+      }
+      const retired = stopped(request);
+      if (retired !== undefined) return await finish(request, retired, { target: target.relative, targetHash: before });
+      if (!targetStillCurrent(recheck)) {
+        return await finish(request, axes(request.requestId, "failed", "not-applicable", "stale", "new-operation-required",
+          { reason: "target-invalid" }), { target: target.relative, targetHash: before });
+      }
+      native = await Reflect.apply(execute, definition, [request.toolCallId, { ...request.params, path: target.absolute }, request.signal]);
     } catch {
       const after = await observeTarget(target.absolute);
       const changed = after !== before;
@@ -353,17 +333,48 @@ export function createDelegatedExecutor(ports: ExecutorPorts) {
     }
     const stop = await claim(request, {});
     if (stop !== undefined) return stop;
+    let home: string | undefined;
+    try {
+      let env: NodeJS.ProcessEnv;
+      try {
+        home = await mkdtemp(join(tmpdir(), "codearbiter-pi-command-"));
+        env = await commandEnvironment(home, ports.environment, platform);
+      } catch {
+        return await finish(request, axes(request.requestId, "not-started", "not-applicable", "unavailable",
+          "new-operation-required", { reason: "executor-unavailable" }), {});
+      }
+      return await runCommand(request, launch, env);
+    } finally {
+      if (home !== undefined) await rm(home, { recursive: true, force: true, maxRetries: 2 });
+    }
+  };
+
+  const runCommand = async (request: ExecutionRequest, launch: NonNullable<ReturnType<typeof piShellLaunch>>,
+    env: NodeJS.ProcessEnv): Promise<Axes> => {
     const cancelled = await revalidate(request);
     if (cancelled !== undefined) return await finish(request, cancelled, {});
     const timeoutSeconds = Math.min(MAX_BASH_TIMEOUT_SECONDS, (request.params.timeout as number | undefined) ?? DEFAULT_BASH_TIMEOUT_SECONDS);
     let tree: ManagedProcessTree;
+    let retired: Axes | undefined;
     try {
       tree = await (ports.openTree ?? openProcessTree)(launch.command, launch.args, {
         cwd: request.grant.worktree,
-        env: credentialBlindCommandEnvironment(ports.environment, platform),
+        env,
         stdio: ["pipe", "pipe", "pipe", "pipe"],
+        startAuthority: {
+          revalidate: async () => { retired = await revalidate(request); return retired === undefined; },
+          current: () => { retired ??= stopped(request); return retired === undefined; },
+        },
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof UncertainProcessTreeLaunch) {
+        // No managed handle was delivered to verify termination. Hold across
+        // restarts even if only the claim survives an observation-write failure.
+        containmentHeld = true;
+        return await finish(request, axes(request.requestId, "outcome-unknown", "unverified", "unavailable",
+          "dependent-resource-held", { reason: "containment-unverified" }), { processId: error.processId });
+      }
+      if (retired !== undefined) return await finish(request, retired, {});
       // Spawn refused: nothing started, and the claim records that durably.
       return await finish(request, axes(request.requestId, "failed", "not-applicable", "unavailable", "new-operation-required",
         { reason: "executor-unavailable" }), {});
@@ -453,10 +464,28 @@ export function createDelegatedExecutor(ports: ExecutorPorts) {
   };
 
   return {
+    async prepareFile(grant: RunGrant, tool: "write" | "edit", path: string): Promise<PreparedFile | undefined> {
+      const target = await snapshotTarget(grant.worktree, path, platform);
+      if (!target) return undefined;
+      const definition = (tool === "write" ? ports.write : ports.edit)(grant.worktree);
+      if (definition.name !== tool || typeof definition.execute !== "function") return undefined;
+      const release = await ports.journal.inspectFile(target);
+      return Object.freeze({ target, definition, execute: definition.execute, release });
+    },
     async execute(request: ExecutionRequest): Promise<Axes> {
       const execution = tail.then(async () => {
         const stop = await revalidate(request);
         if (stop !== undefined) return stop;
+        // A hold release is the sole possible consequence of this confirmation.
+        // Never fall through to a write, even if a concurrent operator settled it.
+        const release = request.prepared?.release;
+        if (release !== undefined) {
+          const released = request.permissionCorrelation !== undefined && await ports.journal.releaseFile(
+            release, request.permissionCorrelation, async () => await revalidate(request) === undefined && stopped(request) === undefined);
+          return { ...axes(request.requestId, "not-started", "not-applicable", released ? "target-state-only" : "unavailable",
+            released ? "new-operation-required" : "dependent-resource-held", { reason: "journal-unknown" }),
+            admission: "unavailable" as const };
+        }
         try {
           const pending = await ports.journal.unresolved();
           containmentHeld ||= pending.some((operation) => operation.claim === undefined

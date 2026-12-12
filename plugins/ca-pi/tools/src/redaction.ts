@@ -85,6 +85,37 @@ export function safeDiagnostic(
   return normalized.length <= maxChars ? normalized : `${normalized.slice(0, maxChars)}…`;
 }
 
+/** Preserve approval boundaries without letting an untrusted field draw a second UI row.
+ * Redact first so line- and span-based matches still see the original text.
+ * An escaped backslash distinguishes a literal "\\n" from a shell newline. */
+export function safeDiagnosticLine(value: unknown, limit: number): string {
+  if (limit < 1) return "";
+  const text = redactSecrets(String(value));
+  let result = "";
+  let offset = 0;
+  for (const character of text) {
+    let part = character;
+    if (character === "\\") part = "\\\\";
+    else if (character === "\n") part = "\\n";
+    else if (character === "\r") part = "\\r";
+    else if (character === "\t") part = "\\t";
+    else if (character === " ") {
+      if (offset === 0 || offset === text.length - 1 || text[offset - 1] === " " || text[offset + 1] === " ") {
+        part = "\\u0020";
+      }
+    } else if (/[\p{Cc}\p{Cf}\p{Cs}\p{Z}]/u.test(character)) {
+      const hex = character.codePointAt(0)!.toString(16);
+      part = "\\u" + (hex.length > 4 ? "{" + hex + "}" : hex.padStart(4, "0"));
+    }
+    offset += character.length;
+    // Leave one slot for an ellipsis while input remains. Keep escapes and
+    // supplementary code points whole even when they straddle the bound.
+    if (result.length + part.length > limit - Number(offset < text.length)) return result + "…";
+    result += part;
+  }
+  return result;
+}
+
 export function redactJson(value: unknown, depth = 0): unknown {
   if (depth > 32) return "[REDACTED OVERSIZE VALUE]";
   if (typeof value === "string") return safeDiagnostic(value, 16_000);

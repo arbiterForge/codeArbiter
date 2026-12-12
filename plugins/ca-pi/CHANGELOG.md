@@ -4,6 +4,12 @@ All notable changes to `ca-pi` are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Delegated write, edit and command permissions now expire on mode or trust changes. A child can use them only after its handshake and loses them before cleanup begins.
+- Parent confirmations show a bounded summary and the full request digest. Delegated commands use a private home. An approved command can still access the host filesystem and network.
+- After an interrupted file operation, run `/ca-doctor` to compare the original and current file hashes. Review the file and make sure no writer is active. The next delegated request for that file offers **Release file hold**. Approving records that choice and leaves the file unchanged. A separate request and approval are required to write. The earlier outcome stays unknown.
+
 ## [0.30.0] - 2026-11-13
 
 ### Changed

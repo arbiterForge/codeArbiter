@@ -1,17 +1,21 @@
-import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { access, mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import * as childProcess from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import * as targets from "../src/delegation-target.ts";
 import { createDelegatedExecutor, credentialBlindCommandEnvironment, credentialBlindHostEnvironment, observeTarget } from "../src/delegated-executor.ts";
-import { openDelegationJournal } from "../src/delegation-journal.ts";
+import { openDelegationJournal, readDelegationRecovery } from "../src/delegation-journal.ts";
 import { operationDigest, encodeOperationResponse, decodeOperationResponse } from "../src/delegation-contract.ts";
 import { startDelegationChannel } from "../src/delegation-session.ts";
 import { createDelegationClient } from "../src/delegation-client.ts";
 import type { RunGrant } from "../src/delegation-contract.ts";
 import type { DelegationJournal } from "../src/delegation-journal.ts";
 import type { ToolDefinitionPort } from "../src/contracts.ts";
+
+vi.mock("node:child_process", { spy: true });
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))); });
@@ -29,9 +33,211 @@ async function fixture() {
   const journal = (await openDelegationJournal(root))!;
   const executor = (store: DelegationJournal = journal) => createDelegatedExecutor({ journal: store, write, edit: write,
     shell: async () => undefined, environment: {} });
-  return { root, request, journal, executor, controller, effects: () => effects };
+  return { root, request, journal, executor, controller, write, effects: () => effects };
 }
+
+// Keep the executor, journal, supervisor protocol and Job handshake real. Only
+// the two OS processes are replaced. The command is already in argv at START.
+function windowsLaunch(onMetadata: () => void, response: string) {
+  const pipes = Array.from({ length: 8 }, () => new PassThrough());
+  const supervisor = Object.assign(new EventEmitter(), {
+    pid: 4242, kill: vi.fn(), exitCode: null, signalCode: null, stdio: pipes,
+    stdout: pipes[1], stderr: pipes[2], stdin: pipes[0],
+  });
+  const helper = Object.assign(new EventEmitter(), {
+    stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(),
+    exitCode: null, signalCode: null, kill: vi.fn(),
+  });
+  const spawn = vi.spyOn(childProcess, "spawn")
+    .mockImplementation(() => { throw new Error("unexpected launch retry"); })
+    .mockReturnValueOnce(supervisor as never).mockReturnValueOnce(helper as never);
+  helper.stdin.on("data", (chunk: Buffer) => {
+    // A received PID followed by a missing WATCHING is a separate failure
+    // from losing the supervisor's STARTED message altogether.
+    helper.stdout.write(chunk.toString() === "1234\n" ? "NOT_WATCHING\n" : "STARTING\nCOMPILED\nPID_ACCEPTED\nATTACHED\n");
+  });
+  helper.stdin.on("finish", () => helper.emit("close"));
+  const starts: string[] = [];
+  pipes[4]!.once("data", onMetadata);
+  pipes[5]!.on("data", (chunk: Buffer) => {
+    starts.push(chunk.toString());
+    if (response === "write-error") pipes[5]!.emit("error", new Error("lost START acknowledgment"));
+    else pipes[6]!.end(response);
+  });
+  return {
+    starts, spawn, supervisor, helper,
+    dispose() {
+      spawn.mockRestore();
+      for (const stream of [...pipes, helper.stdin, helper.stdout, helper.stderr]) stream.destroy();
+    },
+  };
+}
+
 describe("parent delegated effect executor", () => {
+  test.runIf(process.platform === "win32").each(["cancelled", "disabled", "revoked", "expired"] as const)(
+    "Windows withholds START after authority is %s during supervisor setup", async (loss) => {
+      const f = await fixture();
+      const grant = { ...f.request.grant };
+      let metadataSent = false, live = true;
+      const windows = windowsLaunch(() => {
+        metadataSent = true;
+        if (loss === "cancelled") f.controller.abort();
+        if (loss === "expired") grant.expiresAtMonotonicMs = 0;
+      }, "");
+      const executor = createDelegatedExecutor({ journal: f.journal, write: f.write, edit: f.write,
+        shell: async () => ({ shellPath: process.execPath }), environment: {} });
+      const params = { command: "do not start after retirement" };
+      try {
+        const result = await executor.execute({ ...f.request, grant, tool: "bash", params, digest: operationDigest("bash", params),
+          isCurrent: async () => !(metadataSent && loss === "disabled"),
+          authorized: () => {
+            // Retire between the async capability probe and the final synchronous check.
+            if (metadataSent && loss === "revoked") queueMicrotask(() => { live = false; });
+            return live;
+          } });
+        expect(metadataSent).toBe(true);
+        expect(windows.starts).toEqual([]);
+        expect(windows.helper.stdin.writableEnded).toBe(true);
+        expect(windows.supervisor.kill).toHaveBeenCalledOnce();
+        expect(decodeOperationResponse(encodeOperationResponse(result))).toMatchObject({
+          admission: loss === "disabled" ? "revoked" : loss, execution: "not-started",
+          reason: loss === "expired" ? "grant-expired" : "grant-revoked", containment: "not-applicable" });
+        expect(await f.journal.unresolved()).toEqual([]);
+      } finally { windows.dispose(); }
+    });
+  test.runIf(process.platform === "win32").each([
+    ["lost STARTED", "", null],
+    ["lost write acknowledgment", "write-error", null],
+    ["invalid STARTED", "STARTED 4242\n", null],
+    ["missing proxy pipes", "REFUSED pipe-unavailable\n", null],
+    ["failed exit watch", "STARTED 1234\n", 1234],
+  ] as const)("Windows ambiguous START with %s stays uncertain across restart and cannot replay", async (_cause, response, processId) => {
+    const f = await fixture();
+    const windows = windowsLaunch(() => undefined, response);
+    const executor = (journal: DelegationJournal) => createDelegatedExecutor({ journal, write: f.write, edit: f.write,
+      shell: async () => ({ shellPath: process.execPath }), environment: {} });
+    const params = { command: "fixture command bytes" };
+    const request = { ...f.request, tool: "bash" as const, params, digest: operationDigest("bash", params) };
+    try {
+      const first = executor(f.journal);
+      const result = await first.execute(request);
+      expect(windows.starts).toEqual(["START\n"]);
+      expect(windows.helper.stdin.writableEnded).toBe(true);
+      expect(windows.supervisor.kill).toHaveBeenCalledOnce();
+      expect(decodeOperationResponse(encodeOperationResponse(result))).toMatchObject({ admission: "admitted", execution: "outcome-unknown",
+        containment: "unverified", recovery: "dependent-resource-held", reason: "containment-unverified" });
+      const reopened = (await openDelegationJournal(f.root))!;
+      const pending = await reopened.unresolved();
+      expect(pending).toMatchObject([{ observed: { execution: "outcome-unknown", containment: "unverified", processId } }]);
+      expect(JSON.stringify(pending)).not.toContain(params.command);
+      expect((await first.execute(request)).recovery).toBe("dependent-resource-held");
+      const restarted = executor(reopened);
+      expect((await restarted.execute(request)).recovery).toBe("dependent-resource-held");
+      expect((await restarted.execute({ ...f.request, requestId: "after-ambiguous-start" })).admission).toBe("unavailable");
+      expect(windows.spawn).toHaveBeenCalledTimes(2);
+      expect(f.effects()).toBe(0);
+    } finally { windows.dispose(); }
+  });
+  test.runIf(process.platform === "win32")("Windows lost STARTED and lost observation keep the original claim held", async () => {
+    const f = await fixture();
+    const windows = windowsLaunch(() => undefined, "");
+    const executor = createDelegatedExecutor({ journal: { ...f.journal, observe: async () => false },
+      write: f.write, edit: f.write, shell: async () => ({ shellPath: process.execPath }), environment: {} });
+    const params = { command: "lost observation" };
+    try {
+      expect(await executor.execute({ ...f.request, tool: "bash", params, digest: operationDigest("bash", params) }))
+        .toMatchObject({ execution: "outcome-unknown", containment: "unverified", recovery: "dependent-resource-held",
+          reason: "journal-unknown" });
+      const reopened = (await openDelegationJournal(f.root))!;
+      expect((await reopened.unresolved())[0]?.observed).toBeUndefined();
+      expect((await f.executor(reopened).execute({ ...f.request, requestId: "after-lost-observation" })).recovery)
+        .toBe("dependent-resource-held");
+      expect(windows.starts).toEqual(["START\n"]);
+      expect(f.effects()).toBe(0);
+    } finally { windows.dispose(); }
+  });
+  test.runIf(process.platform === "win32")("Windows proven pre-spawn launch refusal leaves no ambiguous process hold", async () => {
+    const f = await fixture();
+    const windows = windowsLaunch(() => undefined, "REFUSED launch-malformed\n");
+    const executor = createDelegatedExecutor({ journal: f.journal, write: f.write, edit: f.write,
+      shell: async () => ({ shellPath: process.execPath }), environment: {} });
+    const params = { command: "rejected record" };
+    try {
+      expect(await executor.execute({ ...f.request, tool: "bash", params, digest: operationDigest("bash", params) }))
+        .toMatchObject({ execution: "failed", containment: "not-applicable", reason: "executor-unavailable" });
+      expect(windows.starts).toEqual(["START\n"]);
+      expect(await f.journal.unresolved()).toEqual([]);
+    } finally { windows.dispose(); }
+  });
+  test.runIf(process.platform === "win32").each(["helper close", "helper exit", "supervisor exit"] as const)(
+    "Windows withholds START on %s during the final probe", async (event) => {
+      const f = await fixture();
+      let metadataSent = false;
+      const windows = windowsLaunch(() => {
+        metadataSent = true;
+        if (event === "helper close") windows.helper.emit("close");
+        else {
+          const lost = event === "helper exit" ? windows.helper : windows.supervisor;
+          Object.assign(lost, { exitCode: 70 });
+          lost.emit("exit", 70, null);
+        }
+      }, "");
+      const executor = createDelegatedExecutor({ journal: f.journal, write: f.write, edit: f.write,
+        shell: async () => ({ shellPath: process.execPath }), environment: {} });
+      const params = { command: "holder disappeared" };
+      try {
+        const outcome = await executor.execute({ ...f.request, tool: "bash", params, digest: operationDigest("bash", params) });
+        expect(metadataSent).toBe(true);
+        expect(windows.starts).toEqual([]);
+        expect(outcome).toMatchObject({ execution: "failed", containment: "not-applicable", reason: "executor-unavailable" });
+        expect(await f.journal.unresolved()).toEqual([]);
+      } finally { windows.dispose(); }
+    });
+  test.each(["linux", "win32"] as const)("delegated %s command uses a fresh private home through verified cleanup", async (platform) => {
+    const f = await fixture(); const operator = join(f.root, "operator");
+    await mkdir(operator); await writeFile(join(operator, ".npmrc"), "dummy operator configuration");
+    let env: NodeJS.ProcessEnv = {}; let presentAtCleanup = false;
+    const child = Object.assign(new EventEmitter(), { pid: 1234,
+      stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), stdio: [null, null, null, new PassThrough()],
+    });
+    child.stdin.on("finish", () => child.emit("close", 0));
+    const executor = createDelegatedExecutor({ journal: f.journal, platform,
+      write: () => ({ name: "write", execute: async () => ({}) }), edit: () => ({ name: "edit", execute: async () => ({}) }),
+      shell: async () => ({ shellPath: process.execPath, commandPrefix: "printf prefix" }),
+      environment: { HOME: operator, USERPROFILE: operator, APPDATA: operator, LOCALAPPDATA: operator, HOMEPATH: operator,
+        XDG_CONFIG_HOME: operator, TMPDIR: operator, TEMP: operator, TMP: operator, PI_CODING_AGENT_DIR: operator },
+      openTree: async (_command, args, options) => {
+        env = options.env ?? {};
+        expect(args).toContain("printf prefix\nprintf fixture");
+        return { child, cleanup: { terminate: async () => {
+          presentAtCleanup = await access(env.HOME!).then(() => true, () => false);
+          return { verified: true };
+        } } } as never;
+      } });
+    const params = { command: "printf fixture" };
+    expect((await executor.execute({ ...f.request, tool: "bash", params, digest: operationDigest("bash", params) })).execution).toBe("completed");
+    expect(Object.values(env)).not.toContain(operator);
+    expect(env.HOME).toBeTruthy();
+    expect(presentAtCleanup).toBe(true);
+    if (platform === "win32") {
+      expect(env.USERPROFILE).toBe(env.HOME); expect(env.APPDATA).toContain(env.HOME); expect(env.LOCALAPPDATA).toContain(env.HOME);
+    } else expect(env.XDG_CONFIG_HOME).toContain(env.HOME);
+    await expect(access(env.HOME!)).rejects.toThrow();
+    expect(await readFile(join(operator, ".npmrc"), "utf8")).toBe("dummy operator configuration");
+  });
+  test("lost file outcome can be inspected and separately released without replay after restart", async () => {
+    const f = await fixture(); const first = f.executor({ ...f.journal, observe: async () => false });
+    expect((await first.execute(f.request)).execution).toBe("outcome-unknown");
+    const reopened = (await openDelegationJournal(f.root))!;
+    const [unknown] = await reopened.unresolved();
+    const report = await readDelegationRecovery(f.root);
+    const hash = await observeTarget(join(f.root, "result.txt"));
+    expect(report).toMatchObject({ state: "pending", files: [{ operationId: unknown!.operationId,
+      target: "result.txt", currentHash: hash, observation: "target-state-only", execution: "outcome-unknown" }] });
+    expect(await reopened.unresolved()).toHaveLength(1);
+    expect(await reopened.read(unknown!.operationId)).not.toHaveProperty("observed");
+    expect(f.effects()).toBe(1);
+  });
   test.each((["spawn", "started"] as const).flatMap((window) =>
     (["cancelled", "revoked", "expired"] as const).map((loss) => [window, loss] as const)))("authority loss during %s:%s cannot release legacy command stdin", async (window, loss) => {
       const f = await fixture(); let live = true; let released = false; let cleanups = 0;
@@ -78,6 +284,18 @@ describe("parent delegated effect executor", () => {
         recovery: "read-only-reconciliation", reason: loss === "expired" ? "grant-expired" : "grant-revoked" });
       expect(channel.summary()).toMatchObject({ requested: 1, unknown: 1, refused: 0, containmentUnverified: 0 });
     } finally { await channel.close(); }
+  });
+  test("Windows target admission refuses ambiguous directory entries before creating any file", async () => {
+    const { request: { grant } } = await fixture();
+    for (const name of ["parent./file", "file ", "file.", "GIT~1/config", ".git /config", "sub/COM1.txt", "sub/NUL"]) {
+      expect(await targets.admitTarget(grant.worktree, name, "win32"), name).toBeUndefined();
+    }
+    for (const name of ["sub/normal.txt", "sub/COM12.txt", "sub/auxiliary", ".github/workflows/ci.yml", "git~1.md"]) {
+      expect(await targets.admitTarget(grant.worktree, name, "win32"), name).toMatchObject({ relative: name });
+    }
+    if (process.platform !== "win32") {
+      expect(await targets.admitTarget(grant.worktree, "file.", "linux")).toMatchObject({ relative: "file." });
+    }
   });
   test("bounds existing target observations before admitting mutation", async () => {
     const f = await fixture(); await writeFile(join(f.root, "result.txt"), Buffer.alloc(16 * 1024 * 1024 + 1));
@@ -131,6 +349,77 @@ describe("parent delegated effect executor", () => {
     const outcome = await executor.execute(f.request);
     expect(outcome.execution).toBe("failed"); expect(outcome.observation).toBe("stale");
     expect(await readFile(join(f.root, "result.txt"), "utf8")).toBe("later user bytes"); expect(f.effects()).toBe(0);
+  });
+  test("authority lost during the final target observation blocks the native effect", async () => {
+    const f = await fixture();
+    let claimed = false, enabled = true;
+    const snapshot = targets.snapshotTarget;
+    const probe = vi.spyOn(targets, "snapshotTarget").mockImplementation(async (...args) => {
+      const result = await snapshot(...args);
+      if (claimed) enabled = false;
+      return result;
+    });
+    try {
+      const executor = f.executor({ ...f.journal, claim: async (record) => {
+        const result = await f.journal.claim(record); claimed = true; return result;
+      } });
+      const outcome = await executor.execute({ ...f.request, isCurrent: async () => enabled });
+      expect(outcome).toMatchObject({ execution: "not-started", admission: "revoked" });
+      expect(f.effects()).toBe(0);
+    } finally { probe.mockRestore(); }
+  });
+  test.each(["target", "name", "execute"] as const)("final %s drift during live revalidation refuses the prepared file effect", async (change) => {
+    const f = await fixture();
+    const substitute = vi.fn(async () => ({}));
+    let claimed = false, changed = false;
+    const executor = f.executor({ ...f.journal, claim: async (record) => {
+      const result = await f.journal.claim(record); claimed = true; return result;
+    } });
+    const prepared = (await executor.prepareFile(f.request.grant, "write", f.request.params.path))!;
+    const path = prepared.target.absolute;
+    const outcome = await executor.execute({ ...f.request, prepared, isCurrent: async () => {
+      if (claimed && !changed) {
+        changed = true;
+        if (change === "target") await writeFile(path, "later user bytes");
+        else if (change === "name") prepared.definition.name = "edit";
+        else prepared.definition.execute = substitute;
+      }
+      return true;
+    } });
+    expect(changed).toBe(true);
+    expect(outcome).toMatchObject(change === "target"
+      ? { execution: "failed", observation: "stale", reason: "target-invalid" }
+      : { execution: "not-started", observation: "unavailable", reason: "executor-unavailable" });
+    expect(f.effects()).toBe(0);
+    expect(substitute).not.toHaveBeenCalled();
+    if (change === "target") expect(await readFile(path, "utf8")).toBe("later user bytes");
+    else await expect(access(path)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+  test("invokes only the checked file executor when a later method lookup would substitute another effect", async () => {
+    const f = await fixture();
+    const executor = f.executor();
+    const prepared = (await executor.prepareFile(f.request.grant, "write", f.request.params.path))!;
+    const replacement = vi.fn(async () => ({}));
+    let lookups = 0;
+    Object.defineProperty(prepared.definition, "execute", {
+      get: () => ++lookups === 1 ? prepared.execute : replacement,
+    });
+    const outcome = await executor.execute({ ...f.request, prepared });
+    expect(replacement).not.toHaveBeenCalled();
+    expect(outcome.execution).toBe("completed");
+    expect(f.effects()).toBe(1);
+    expect(await readFile(prepared.target.absolute, "utf8")).toBe(f.request.params.content);
+  });
+  test("cancellation during final file executor lookup blocks the native call", async () => {
+    const f = await fixture();
+    const executor = f.executor();
+    const prepared = (await executor.prepareFile(f.request.grant, "write", f.request.params.path))!;
+    Object.defineProperty(prepared.definition, "execute", {
+      get: () => { f.controller.abort(); return prepared.execute; },
+    });
+    expect(await executor.execute({ ...f.request, prepared })).toMatchObject({ admission: "cancelled", execution: "not-started" });
+    expect(f.effects()).toBe(0);
+    await expect(access(prepared.target.absolute)).rejects.toMatchObject({ code: "ENOENT" });
   });
   test("different concurrent requests serialize their owned effects", async () => {
     const f = await fixture(); let active = 0; let maximum = 0;

@@ -12,6 +12,11 @@ predate the plugin rewrite and are grouped by date.
 
 ## [Unreleased]
 
+### Fixed
+
+- A checkpoint now blocks the affected change when it finds CRITICAL or HIGH architecture drift. Resubmitting the same findings keeps their severity and verdict.
+- Release retries verify the selected tag, package and receipt before reporting success. A command route stays available until its removal has explicit approval and current publication evidence.
+
 ## [4.0.0] - 2026-11-13
 
 ### Changed

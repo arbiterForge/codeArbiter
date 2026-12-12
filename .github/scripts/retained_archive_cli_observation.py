@@ -333,8 +333,11 @@ def _literal_source_inputs(repo, source):
     git = shutil.which("git")
     require(git is not None, "Git unavailable")
     command = [git, "--no-replace-objects", "--no-lazy-fetch", "-C", str(repo)]
+    # Private control still has API credentials. Neither Git read needs them.
+    env = {k: os.environ[k] for k in ("SystemRoot", "SYSTEMROOT", "WINDIR", "ComSpec", "PATHEXT") if k in os.environ}
+    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_TERMINAL_PROMPT="0")
     raw = subprocess.run([*command, "ls-tree", "-rz", "--full-tree", source, "--", "core/pysrc", "core/surface", "core/hosts.json", "tools", ".github/scripts"],
-                         capture_output=True, check=True, timeout=30).stdout
+                         capture_output=True, check=True, timeout=30, env=env).stdout
     require(len(raw) <= 1024 * 1024, "source inventory exceeds bound")
     selected = []
     for item in raw.split(b"\0"):
@@ -347,7 +350,7 @@ def _literal_source_inputs(repo, source):
         selected.append((path, sha))
     require(0 < len(selected) <= 2048 and len({p for p,_ in selected}) == len(selected), "source inventory missing/ambiguous/unbounded")
     raw = subprocess.run([*command, "cat-file", "--batch"], input="".join(sha + "\n" for _,sha in selected).encode("ascii"),
-                         capture_output=True, check=True, timeout=30).stdout
+                         capture_output=True, check=True, timeout=30, env=env).stdout
     require(len(raw) <= 64 * 1024 * 1024, "source blob read exceeds bound")
     position, inputs = 0, {}
     for path, expected in selected:

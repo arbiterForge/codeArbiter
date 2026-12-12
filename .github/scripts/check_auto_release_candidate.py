@@ -100,9 +100,8 @@ def _intent_paths(row) -> list[str]:
 
 # R-03 / C-F03: the ONE owner of release-check enforcement classes.
 #
-# D-GOV-PRETAG (B, 2026-11-12): declared pre-tag checks are a REQUIRED gate,
-# ratifying the enforcement required CI already applied. ADR-0040's advisory
-# wording still needs the G-01 successor through the authorized ADR workflow.
+# ADR-0048 (D-GOV-PRETAG) requires declared pre-tag checks. It supersedes
+# only the advisory wording for those checks in ADR-0040 clause 4.
 # CI and the release workflow both call this script, so a class cannot drift
 # between them. `implemented_by` names where each class is actually enforced:
 # a declaration (an ADR, or a row here) alone never counts as implemented or

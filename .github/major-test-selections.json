@@ -1211,6 +1211,8 @@
       "observation": "hook-review",
       "proof_kind": "source-test",
       "selectors": [
+        "python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_architecture_drift_uses_the_shared_gate_in_every_host",
+        "python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_catalog_exceptions_cannot_reverse_a_blocking_rule",
         "python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_dependency_owner_assigns_medium_to_maintenance_only",
         "python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_index_blocks_column_matches_owner_severities",
         "python:.github/scripts/test_review_funnel.py:__main__.SeverityDispositionPolicyTest.test_no_reviewer_body_declares_a_non_blocking_high",
@@ -1278,6 +1280,124 @@
         "disposition:findings:SF03"
       ],
       "scope": "Finite SF03 source-test late metrics cannot install into disposed/off sessions or degrade the current session; both completion orders preserve current-session installation and native rendering. Fixture TUI ports; no visible-host or terminal qualification."
+    },
+    {
+      "id": "pi-file-hold-release",
+      "job": "Coverage union (Pi)  <os: windows-latest>",
+      "payload_name": "major-source-inputs-pi-windows-coverage",
+      "observation": "pi-tools",
+      "proof_kind": "source-test",
+      "selectors": [
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (approve)",
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (decline)",
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (changed)",
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (trust)",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal a claim release is exclusive and retains historical uncertainty",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal a unknown release is exclusive and retains historical uncertainty",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal recovery preserves the hold on lost-release target or evidence",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal changing target before release persistence cannot dispose of a hold",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal changing authority before release persistence cannot dispose of a hold",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal changing settings before release persistence cannot dispose of a hold",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal a file release cannot resolve unknown command or unverified containment",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal linked Git worktrees share storage without adopting each other's recovery authority",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor lost file outcome can be inspected and separately released without replay after restart"
+      ],
+      "cells": [
+        "disposition:added_transitions:PI-FILE-HOLD-RELEASE:01"
+      ],
+      "scope": "Observe file reconciliation on disk after an interrupted write. Require a fresh decision, preserve the uncertain operation and allow a later write only with separate consent. Host prompts and native tool calls use fixtures."
+    },
+    {
+      "id": "pi-windows-uncertain-start",
+      "job": "Coverage union (Pi)  <os: windows-latest>",
+      "payload_name": "major-source-inputs-pi-windows-coverage",
+      "observation": "pi-tools",
+      "proof_kind": "source-test",
+      "selectors": [
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START after authority is cancelled during supervisor setup",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START after authority is disabled during supervisor setup",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START after authority is revoked during supervisor setup",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START after authority is expired during supervisor setup",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows ambiguous START with lost STARTED stays uncertain across restart and cannot replay",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows ambiguous START with lost write acknowledgment stays uncertain across restart and cannot replay",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows ambiguous START with invalid STARTED stays uncertain across restart and cannot replay",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows ambiguous START with missing proxy pipes stays uncertain across restart and cannot replay",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows ambiguous START with failed exit watch stays uncertain across restart and cannot replay",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows lost STARTED and lost observation keep the original claim held",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows proven pre-spawn launch refusal leaves no ambiguous process hold",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START on helper close during the final probe",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START on helper exit during the final probe",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START on supervisor exit during the final probe",
+        "vitest:plugins/ca-pi/tools/test/runner-broker-lifecycle.test.ts:#455 broker listener lifetime the Windows Job exit revokes an activated delegation before stdout drains"
+      ],
+      "cells": [
+        "disposition:added_transitions:PI-WINDOWS-START:01"
+      ],
+      "scope": "Verify the Windows supervisor protocol before and after START. Use controlled helper pipes and the original executor and journal. An uncertain launch must block replay and preserve the original claim."
+    },
+    {
+      "id": "seq13-pi-grant-refusal",
+      "job": "Coverage union (Pi)  <os: windows-latest>",
+      "payload_name": "major-source-inputs-pi-windows-coverage",
+      "observation": "pi-tools",
+      "proof_kind": "source-test",
+      "selectors": [
+        "vitest:plugins/ca-pi/tools/test/dispatch.test.ts:Pi dispatch contract only catalog authors receive the internal parent delegation closure",
+        "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 exact Pi child launch never writes task content after failed or uncorrelated handshake acknowledgement",
+        "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 enforcement-only child adapter attestation context mismatch, unavailable UI, or rejected confirmation never marks ready",
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority the registered author uses the host call, approval, and durable parent executor exactly once",
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority refuses a plan parent before opening an author grant",
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority the registered author cannot use an outside path, link or repository metadata to widen a file grant",
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on session switch change during approval, even after restoration",
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on plan round trip change during approval, even after restoration",
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on dispatch registry change during approval, even after restoration",
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on shell prefix at decline change during approval, even after restoration",
+        "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session a header population over the channel bound never admits a request or consumes its sequence",
+        "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session an old run cannot use a new channel or broaden its permitted tools",
+        "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session observed trust loss permanently retires the run even between monitor ticks",
+        "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session authenticates and joins duplicate requests; changed request identity never repeats effects",
+        "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session expiry, lifecycle loss, explicit revoke and forged authority never admit effects",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows target admission refuses ambiguous directory entries before creating any file",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor performs approved file bytes once and observes exact replay without another effect",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor invokes only the checked file executor when a later method lookup would substitute another effect"
+      ],
+      "cells": [
+        "scenario:SEQ-13"
+      ],
+      "scope": "Exercise the parent grant and child channel with the production extension and temporary worktrees. Check session and role binding, consent, path and replay limits. The host, prompt, bridge and native tools use test fixtures."
+    },
+    {
+      "id": "seq14-pi-interruption",
+      "job": "Coverage union (Pi)  <os: windows-latest>",
+      "payload_name": "major-source-inputs-pi-windows-coverage",
+      "observation": "pi-tools",
+      "proof_kind": "source-test",
+      "selectors": [
+        "vitest:plugins/ca-pi/tools/test/activation.test.ts:production Pi dispatch authority retires the grant on session switch change during approval, even after restoration",
+        "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 exact Pi child launch cancelled before late success cleanup outcome preserves actual delegated effects in the structured result",
+        "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 exact Pi child launch a delegation channel cleanup failure cannot strand the isolated environment",
+        "vitest:plugins/ca-pi/tools/test/runner-isolation.test.ts:Task 6 exact Pi child launch delegation activates only on handshake and retires before async cleanup on child-exit",
+        "vitest:plugins/ca-pi/tools/test/runner-broker-lifecycle.test.ts:#455 broker listener lifetime the Windows Job exit revokes an activated delegation before stdout drains",
+        "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session revocation stops the old authority monitor before async settlement",
+        "vitest:plugins/ca-pi/tools/test/delegation-session.test.ts:parent-owned delegation session lifecycle loss aborts active execution while its owned cleanup can settle",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor lost file outcome can be inspected and separately released without replay after restart",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor retains uncertain effect when outcome persistence fails",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor the full channel preserves post-started cancelled observations",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows lost STARTED and lost observation keep the original claim held",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor an unresolved file effect holds its target while a disjoint edit can proceed",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START after authority is expired during supervisor setup",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal exactly one concurrent claimant wins; restart exposes uncertain outcome without execution",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal interrupted exclusive claim is retained as unknown and never claimable again",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal recovery inspection does not create state or restore authority",
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (approve)",
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (decline)",
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (changed)",
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (trust)"
+      ],
+      "cells": [
+        "scenario:SEQ-14"
+      ],
+      "scope": "Exercise grant retirement, delayed child success and cleanup after cancellation. Inspect committed file bytes and durable claims after a lost outcome. Test a separate release with fresh consent and no automatic replay. Windows process pipes and Pi host interactions use fixtures."
     },
     {
       "id": "seq15-pi-ui-lifetime",

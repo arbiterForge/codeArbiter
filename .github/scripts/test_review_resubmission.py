@@ -379,15 +379,118 @@ class ReviewResubmissionTest(unittest.TestCase):
             self._resubmit(prior)
 
 
+class ResubmissionInstallationBindingTest(unittest.TestCase):
+    def test_only_the_original_unchanged_job_installation_can_be_recorded(self):
+        from ci20_native_binding import candidate_identity, digest
+
+        def install(directory, body):
+            name = "ca-artifact-windows-amd64.exe"
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / name).write_bytes(body)
+            manifest = {"format": "codearbiter.artifact-release/0.1.0", "version": "0.1.0",
+                        "protocol": "codearbiter.artifact-api/0.1.0", "schema_version": "0.3.2",
+                        "binaries": {"windows/amd64": {"file": name, "sha256": digest(body), "native_tested": True}}}
+            (directory / "release.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+        original_setup = fixtures.ClaudeEndToEndTest.setUpClass.__func__
+        for fault in ("none", "foreign", "pre-copy", "post-copy", "post-source", "occupied", "late-writer"):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as folder:
+                scratch = Path(folder).resolve(strict=True)
+                repo = scratch / "repo"
+                (repo / "plugins" / "ca").mkdir(parents=True)
+                source = scratch / "workflow-recovery-native"
+                output = scratch / "workflow-recovery-resubmission-installation.json"
+                install(source, b"inert original")
+                selected = source
+                if fault == "foreign":
+                    selected = scratch / "unrelated"
+                    install(selected, b"inert original")
+                if fault == "occupied":
+                    output.write_bytes(b"another observation")
+                fixture = type(NativeEngineResubmissionTest.__name__, (NativeEngineResubmissionTest,), {})
+
+                def setup(cls):
+                    original_setup(cls)
+                    if fault == "pre-copy":
+                        # A different, internally consistent manifest and binary
+                        # must fail the very first comparison before any test runs.
+                        install(cls.installation, b"substitute")
+
+                with (mock.patch.object(fixtures, "REPO", repo),
+                      mock.patch.object(fixtures.ClaudeEndToEndTest, "setUpClass", classmethod(setup)),
+                      mock.patch.dict(os.environ, {"ARTIFACT_TEST_INSTALLATION": str(selected),
+                                                   "RUNNER_TEMP": str(scratch),
+                                                   "WORKFLOW_RECOVERY_INSTALLATION_OBSERVATION": str(output)})):
+                    try:
+                        if fault in ("foreign", "occupied", "pre-copy"):
+                            with self.assertRaisesRegex(ValueError, "resubmission"):
+                                fixture.setUpClass()
+                        else:
+                            fixture.setUpClass()
+                            if fault in ("post-copy", "post-source"):
+                                install(source if fault == "post-source" else fixture.installation, b"substitute")
+                                with self.assertRaisesRegex(ValueError, "different native installation"):
+                                    fixture.tearDownClass()
+                            elif fault == "late-writer":
+                                output.write_bytes(b"another observation")
+                                with self.assertRaises(FileExistsError):
+                                    fixture.tearDownClass()
+                            else:
+                                fixture.tearDownClass()
+                    finally:
+                        fixture.doClassCleanups()
+                if fault == "none":
+                    record = json.loads(output.read_bytes())
+                    expected = candidate_identity(source, "windows/amd64")
+                    self.assertEqual(record["installation"], expected)
+                    self.assertEqual(record["fixture_copy"], expected)
+                    self.assertEqual(record["fixture"], NativeEngineResubmissionTest.__name__)
+                elif fault in ("occupied", "late-writer"):
+                    self.assertEqual(output.read_bytes(), b"another observation")
+                else:
+                    self.assertFalse(output.exists())
+
+
 class NativeEngineResubmissionTest(unittest.TestCase):
     """Real native capture with source-derived host events, not live user consent."""
     @classmethod
     def setUpClass(cls):
+        capture = os.environ.get("WORKFLOW_RECOVERY_INSTALLATION_OBSERVATION")
+        cls.observation = Path(capture) if capture else None
+        if cls.observation is not None:
+            from ci20_native_binding import candidate_identity
+
+            expected = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True) / "workflow-recovery-resubmission-installation.json"
+            if (cls.observation.absolute() != expected or cls.observation.is_symlink()
+                    or cls.observation.exists()):
+                raise ValueError("resubmission requires its unused original observation path")
+            cls.source = fixtures.REPO.resolve(strict=True).parent / "workflow-recovery-native"
+            if Path(os.environ["ARTIFACT_TEST_INSTALLATION"]).resolve(strict=True) != cls.source:
+                raise ValueError("resubmission requires the original job installation")
+            cls.original_identity = candidate_identity(cls.source, "windows/amd64")
+
         fixtures.ClaudeEndToEndTest.setUpClass.__func__(cls)
+        cls.addClassCleanup(fixtures.ClaudeEndToEndTest.tearDownClass.__func__, cls)
+        if cls.observation is not None:
+            cls._verify_installation()
+
+    @classmethod
+    def _verify_installation(cls):
+        from ci20_native_binding import candidate_identity
+
+        for root in (cls.source, cls.installation):
+            if candidate_identity(root, "windows/amd64") != cls.original_identity:
+                raise ValueError("resubmission fixture consumed different native installation bytes")
 
     @classmethod
     def tearDownClass(cls):
-        fixtures.ClaudeEndToEndTest.tearDownClass.__func__(cls)
+        if cls.observation is not None:
+            cls._verify_installation()
+            with cls.observation.open("x", encoding="utf-8") as output:
+                json.dump({"format": "codearbiter.workflow-recovery-installation/1", "fixture": cls.__name__,
+                           "platform": "windows/amd64", "installation": cls.original_identity,
+                           "fixture_copy": cls.original_identity}, output)
+                output.write("\n")
 
     setUp = fixtures.ClaudeEndToEndTest.setUp
     tearDown = fixtures.ClaudeEndToEndTest.tearDown

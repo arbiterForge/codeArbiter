@@ -1,13 +1,13 @@
-# codeArbiter — architecture & entry-point fan-out
+# codeArbiter architecture and command routes
 
-This is the system map: every entry point and where it can route. It doubles as the
-context-minimization proof — almost nothing loads until an entry point is invoked.
+The chart uses Claude Code command names. Codex and Pi expose the same shared
+workflows through their host adapters. A request in plain language follows the
+same owner, prerequisites and approval rules as the corresponding command.
 
-> **Maintenance note.** This diagram is the authoritative routing picture. When you add or
-> change a command, skill, agent, or route, update this chart in lockstep with
-> `plugins/ca/includes/routing-table.md` (the source of truth) — per invariant #4 in
-> [`docs/patterns/lazy-load-bundles.md`](./patterns/lazy-load-bundles.md), registration moves
-> together or the routing drifts.
+> Update this chart when a command, skill, agent or route changes. Edit the
+> [shared routing table](../core/surface/includes/routing-table.md) at its source
+> and regenerate the host copies. See invariant 4 in
+> [Lazy-load bundles](./patterns/lazy-load-bundles.md).
 
 ## Three governance hosts, one kernel
 
@@ -30,78 +30,76 @@ The complete `ca-pi` adapter is a Feature Forge `preview`: it is available for
 real use, but broader testing is still required before stable status or a claim
 of 100% validation.
 
-## How to read it
+## How to read the chart
 
-- A command is **invoked** by the user; the orchestrator **routes** to the one owning skill; a
-  skill **dispatches** the agents the diff demands.
-- Solid arrows are the primary route; dotted arrows are conditional/optional paths and exits.
-- Diamonds (`{{ }}`) are decision gates; rounded terminals (`([ ])`) are outcomes that change no
-  further state.
-- The grouped **REVIEWER FLEET** and **finding-triage → checkpoint-aggregator** nodes are the
-  convergence points many paths reuse, rather than each path carrying its own copy.
+Solid arrows show the main route. Dotted arrows show conditional paths.
+The orchestrator selects the owner of the requested work. The owner loads
+only the skills and agents it needs.
 
-The debug branch is a result map, not permission to perform the next action. An unknown trigger
-can enter with a cited failure. Hypotheses follow available discriminators, with no fixed count.
-A confirmed code defect carries a concrete regression obligation, but `/fix` requires the
-original caller's repair authority and an observed target-red test before changing code. An
-active authorized `/fix` can request one bounded internal diagnosis and resume its own gates;
-it does not recursively invoke public commands. A design question goes to an attributed
-decision owner, while a separately authorized task follow-up uses the existing `/task` owner
-and installed writer. Debug itself makes no default board write on `no_action` or `unresolved`.
+An explicit review batch sends findings through `finding-triage` and
+`verdict-aggregator`. The read-only verdict is `PASS`, `BLOCKING_FINDINGS` or
+`INCOMPLETE`. Missing required results take precedence, and the verdict
+retains every blocking finding. CRITICAL and HIGH findings block the affected
+change, including findings from the architecture reviewer. Only a checkpoint
+sends the verdict to `checkpoint-aggregator` to write a dated report. The
+report itself grants no approval. Authors and scouts return their work
+directly to the coordinator.
 
-## Context minimization
+A diagnosis records the evidence and the next decision. A confirmed code
+defect needs a regression test that fails on the original behavior. The
+`/ca:fix` owner can request a bounded diagnosis and resume work under the
+existing repair authority. A design question goes to its decision owner.
+A separate request to track work goes through `/ca:task`. An unresolved
+diagnosis or a finding that needs no action leaves the board unchanged.
 
-Standing governance context is a **composed persona**: `includes/safety-core.md` followed by the
-current mode's body (`arbiter.md`, `includes/dangerous-mode.md`, or `includes/ops-mode.md`), only
-when `.codearbiter/CONTEXT.md` carries `arbiter: enabled` (and, on Pi, after affirmative project
-trust). Repos without the flag load nothing (the `DORMANT` terminal). The persona is no longer
-injected at `SessionStart` — `SessionStart` clears the session's mode marker and emits the
-startup-state block only; the composed persona injects at the per-turn prompt seam instead, deduped
-per (session, mode, compaction generation), so a mid-session `mode --dangerous|--ops|--arbiter` flip
-changes what the next turn carries. Everything else — `routing-table.md`, `reference-map.md`, all 22
-skill bodies, all 19 agent bodies, and the `anti-slop-design` lazy-load bundle — is paid on demand,
-only when its entry point is invoked, and only for the nodes that entry point actually reaches. A
-typical fix touches the persona + `tdd` + one author + maybe one reviewer, not the full
-payload. The read-only meta commands (`status`, `btw`, `commands`, `audit`) route
-to no skill at all.
+## What loads at startup
+
+For Claude Code and Codex, `session-start.py` can clear a session mode marker
+and repair an existing host-owned global statusline setting before it checks
+`arbiter: enabled` in the project context. An enabled project can also
+install Git hooks and start bounded fetch and update work. To inspect an
+unfamiliar directory before opening an active session, use the
+[passive check](../core/surface/commands/init.md#procedure) from a trusted
+installation. Pi also requires affirmative project trust.
+
+On an enabled prompt, the host supplies `includes/safety-core.md` and the
+current mode body (`arbiter.md`, `includes/dangerous-mode.md` or
+`includes/ops-mode.md`). Delivery is deduplicated by session, mode and
+compaction generation. A mode change takes effect on the next prompt.
+Routing tables, reference material, skills, agent instructions and the
+`anti-slop-design` bundle load on demand.
 
 ## The chart
 
 ```mermaid
 flowchart TD
-    Start([Session opens in a repo]) --> SS{{"SessionStart hook<br/>session-start.py<br/>reads .codearbiter/CONTEXT.md"}}
-    SS -->|"frontmatter arbiter: enabled"| STARTSTATE["Clear this session's mode marker;<br/>emit live startup state ONLY<br/>(no persona text — a mid-session flip<br/>could not change a SessionStart-time inject)"]
-    SS -->|"flag absent / no CONTEXT.md"| DORMANT([Plugin dormant — nothing loaded])
+    Start([Claude Code or Codex session opens]) --> SS["SessionStart maintenance"]
+    SS --> ACTIVE{"Project enabled?"}
+    ACTIVE -->|"no"| DORMANT([No project startup or persona])
+    ACTIVE -->|"yes"| STARTSTATE["Set up the project and emit startup state"]
 
-    STARTSTATE --> INITCHK{"CONTEXT.md has<br/>&lt;!--INITIALIZED--&gt; marker?"}
-    INITCHK -->|"no marker, source exists"| C_createctx
-    INITCHK -->|"no marker, no source"| C_decompose
-    INITCHK -->|"initialized"| READY["Present startup state,<br/>await a /ca: command"]
+    STARTSTATE --> INITCHK{"Project context initialized?"}
+    INITCHK -->|"stub with source"| C_createctx
+    INITCHK -->|"stub without source"| C_decompose
+    INITCHK -->|"yes"| READY["Present state and continue authorized work<br/>or await a request"]
 
-    STARTSTATE --> BRIEF{{"First session of the day?<br/>(standup marker + any_actionable)"}}
+    READY -. "arbiter mode" .-> BRIEF{{"First session of the day?<br/>(standup marker + any_actionable)"}}
     BRIEF -->|"first session (no marker)"| FULLBRIEF["Full read-only hygiene briefing + drop marker"]
     BRIEF -->|"later session, actionable"| OFFER["One concise offer line: run /ca:standup"]
     BRIEF -->|"later session, nothing to do"| BRIEFNONE([emit nothing additive])
     FULLBRIEF -.->|"user opts in"| C_standup
     OFFER -.->|"user opts in"| C_standup
 
-    READY --> TURN{{"prompt-submit.py — every turn,<br/>before the model runs"}}
-    TURN -->|"whole-prompt match: mode --arbiter / --dangerous / --ops"| FLIP["Flip the session-keyed mode marker<br/>(via marker_root); append MODE: enter/exit<br/>to overrides.log; exit 2 — no model turn"]
-    TURN -->|"no token match"| INJECTCHK{{"persona already injected<br/>for (session, mode, compaction gen)?"}}
-    INJECTCHK -->|"no"| INJECT["Compose + inject safety-core.md<br/>+ the CURRENT mode's body<br/>(arbiter.md / dangerous-mode.md / ops-mode.md)"]
-    INJECTCHK -->|"yes"| NOOPTURN([nothing injected this turn])
-    FLIP --> READY
-    INJECT --> READY
-    NOOPTURN --> READY
-
-    READY --> OFFCHANNEL{{"direct off-channel message?"}}
-    OFFCHANNEL -->|"yes"| REDIRECT["redirect.md: infer intent, pre-fill closest command"]
-    REDIRECT --> READY
-
-    READY --> IMPL
-    READY --> SHIP
-    READY --> DEC
-    READY --> META
+    READY --> TURN{"Prompt submitted"}
+    TURN -->|"mode"| REPORTMODE([Report current and available modes])
+    TURN -->|"mode --arbiter / --dangerous / --ops"| FLIP["Apply the mode change or report failure"]
+    FLIP --> NEXT([Await the next prompt])
+    TURN -->|"work request"| INJECT["Supply the current persona if needed"]
+    INJECT --> OWNER["Route the request to its owner and apply its gates"]
+    OWNER --> IMPL
+    OWNER --> SHIP
+    OWNER --> DEC
+    OWNER --> META
 
     subgraph IMPL["Implementation"]
         C_feature["/ca:feature"]
@@ -110,12 +108,14 @@ flowchart TD
         C_refactor["/ca:refactor"]
         C_debug["/ca:debug"]
         C_chore["/ca:chore"]
+        C_task["/ca:task"]
         C_spike["/ca:spike"]
     end
     subgraph SHIP["Commit &amp; Ship"]
         C_commit["/ca:commit"]
         C_pr["/ca:pr"]
         C_watch["/ca:watch"]
+        C_cleanup["/ca:cleanup"]
         C_review["/ca:review"]
         C_checkpoint["/ca:checkpoint"]
         C_tribunal["/ca:tribunal"]
@@ -134,6 +134,7 @@ flowchart TD
         C_createctx["/ca:create-context"]
         C_init["/ca:init"]
         C_status["/ca:status"]
+        C_ctxcheck["/ca:context-check"]
         C_statusline["/ca:statusline"]
         C_doctor["/ca:doctor"]
         C_standup["/ca:standup"]
@@ -160,12 +161,15 @@ flowchart TD
         S_decvar["decision-variance"]
         S_decompose["decompose"]
         S_ctxcreate["context-creation"]
+        S_ctxcheck["context-check"]
+        S_cleanup["post-merge-cleanup"]
         S_worktrees["using-git-worktrees"]
         S_tribunal["tribunal"]
     end
 
     FLEET["REVIEWER FLEET (read-only, by path matrix)<br/>security · auth-crypto · dependency<br/>migration · coverage-auditor"]
-    FUNNEL["finding-triage → checkpoint-aggregator"]
+    TRIAGE["finding-triage"]
+    VERDICT["verdict-aggregator<br/>Return one read-only verdict"]
     AUTHORS["AUTHOR agents (one fresh per task)<br/>backend · frontend · infra-author"]
     A_authcrypto["auth-crypto-reviewer"]
     A_dep["dependency-reviewer"]
@@ -190,7 +194,7 @@ flowchart TD
     SPRINTMD --> S_brainstorm
     SPRINTMD --> S_writeplans
     SPRINTMD --> S_sdd
-    SPRINTMD -. "--farm" .-> FARM["farm.md worker seam"]
+    SPRINTMD -. "--farm" .-> FARM["farm.md worker dispatch"]
     SPRINTMD --> S_commitgate
 
     C_fix --> S_tdd
@@ -205,27 +209,39 @@ flowchart TD
     S_debug -->|"unresolved"| UNRESOLVED([report discriminator and resume condition])
     C_chore -->|"deps lane"| A_dep
     C_chore --> S_commitgate
+    C_task --> WORKOWNER{"Selected work owner"}
+    WORKOWNER -->|"native"| WORKPY["work.py"]
+    WORKOWNER -->|"legacy board"| TASKPY["taskwrite.py"]
     C_spike --> SPIKEBR["spike/* branch (commit-gate EXEMPT)"]
     SPIKEBR -->|"findings note"| SPIKENOTE([spikes/&lt;slug&gt;.md])
     SPIKEBR -. "promote" .-> C_feature
 
     C_commit --> S_commitgate
-    S_commitgate -->|"all 9 gates green"| COMMITDONE([commit created])
+    S_commitgate -->|"applicable gates pass"| COMMITDONE([commit created])
     C_pr --> S_finishing
+    C_pr -. "--watch" .-> C_watch
+    C_pr -. "--cleanup" .-> S_cleanup
+    C_cleanup --> S_cleanup
+    S_cleanup --> CLEANPROOF["Prove the merge and confirm affected artifacts"]
     S_finishing --> FLEET
     S_finishing -->|"PR only"| PRDONE([PR opened])
     S_execplans -. "via commit-gate, /feature terminal" .-> S_finishing
     SPRINTMD -. "via commit-gate, /sprint terminal" .-> S_finishing
-    C_watch --> WATCHPROC{{"detached gh pr checks --watch"}}
-    WATCHPROC -->|"red"| C_fix
-    WATCHPROC -->|"green"| MERGEGATE["notify + offer (merge HARD GATE)"]
+    C_watch --> WATCHPROC{"Check results for the current PR head"}
+    WATCHPROC -->|"red"| DIAGNOSE["Diagnose and propose a fix<br/>Use a spike branch only at the configured depth"]
+    DIAGNOSE -. "authorized repair" .-> C_fix
+    WATCHPROC -->|"green"| MERGEGATE([Notify and offer a merge])
+    WATCHPROC -->|"interrupted"| INCONCLUSIVE([Report observed checks and stop])
     C_review --> S_dispatch
     C_checkpoint --> S_dispatch
     S_dispatch --> FLEET
-    FLEET --> FUNNEL
-    FUNNEL -->|"BLOCK on CRITICAL/HIGH"| VERDICT([triaged verdict])
-    C_checkpoint -. "informational" .-> A_drift["architecture-drift-reviewer"]
-    A_drift --> FUNNEL
+    C_checkpoint --> A_drift["architecture-drift-reviewer"]
+    A_drift --> TRIAGE
+    FLEET --> TRIAGE
+    TRIAGE --> VERDICT
+    VERDICT --> REVIEWOUT([Return verdict to caller])
+    C_checkpoint -. "after receiving the verdict" .-> SAVE["checkpoint-aggregator"]
+    SAVE --> SAVED([Write the dated report and update the override count])
     C_tribunal --> S_tribunal
     S_tribunal -->|"after cost acknowledgment (STOP gate)"| TRIBROSTER["tribunal-lens-reviewer × active lenses<br/>(read-only, waved dispatch, resumable from<br/>.codearbiter/reports/&lt;run-id&gt;/)"]
     S_tribunal -. "large repo" .-> A_mappers["map-structure · map-deps (optional)"]
@@ -249,25 +265,29 @@ flowchart TD
     C_reconcile --> S_decvar
     S_decvar --> A_internal
     S_decvar -. "optional" .-> A_challenger
-    C_conflict --> CONFLICTSTOP{{"STOP all work, present both sides + hierarchy"}}
-    CONFLICTSTOP --> USERRESOLVE([user resolves])
+    C_conflict --> CONFLICTSTOP["Pause affected work and possible dependents<br/>Show both sources and the dependency scope"]
+    CONFLICTSTOP --> USERRESOLVE([User resolves the conflict])
+    CONFLICTSTOP -. "independent and authorized" .-> CONTINUE([Continue unaffected work])
     C_threat --> S_secarch
     S_secarch -. "MAY dispatch" .-> FLEET
     S_secarch -->|"STOP only on critical threat"| THREATOUT([threat report])
 
+    C_init -. "--check --passive --root" .-> PASSIVE([Inspect activation before startup])
     C_init --> INITSCAFFOLD["scaffold .codearbiter/"]
     INITSCAFFOLD -->|"source exists"| C_createctx
     INITSCAFFOLD -->|"greenfield"| C_decompose
     C_createctx --> S_ctxcreate
     S_ctxcreate --> A_internal
     C_decompose --> S_decompose
-    C_standup --> STANDUPGIT{{"orchestrator git actions<br/>ff-only pull, prune, per-action confirm"}}
+    C_standup --> STANDUPGIT{{"Report hygiene and confirm selected actions"}}
     C_prune --> PRUNEPY["prune-transcript.py (dry-run default)"]
     C_doctor --> DOCTORPY["doctor.py (live-fire probe, read-only)"]
     C_statusline --> WIREPY["wire-statusline.py"]
     C_status --> STATUSRO([read-only state summary])
+    C_status -. "drift" .-> S_ctxcheck
+    C_ctxcheck --> S_ctxcheck
+    S_ctxcheck --> DRIFTREPORT([Read-only drift report])
+    S_ctxcheck -. "explicit refresh request" .-> REFRESH([Refresh selected context])
     C_audit --> AUDITRO([read-only governance packet])
-    C_override --> OVERLOG["log to overrides.log, proceed"]
-
-    INJECT -.-> NOTE["CONTEXT MINIMIZATION:<br/>Only safety-core.md + the current mode body<br/>is loaded, per turn, deduped by (session, mode,<br/>compaction gen). routing-table, reference-map,<br/>every skill body, every agent body, the<br/>anti-slop bundle load ON DEMAND per invoked<br/>entry point. Repos without arbiter:enabled<br/>load nothing. A mode-token flip is friction,<br/>not a command — it never reaches this routing<br/>fan-out."]
+    C_override --> OVERLOG["Require the applicable approvals and record the override before proceeding"]
 ```

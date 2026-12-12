@@ -67,6 +67,35 @@ class PlanTests(unittest.TestCase):
             self.plan(pages=[release("v1.2.3", draft=True, rid=1),
                              release("v1.2.3", draft=False, rid=2)])
 
+    def test_malformed_release_id_never_becomes_a_planned_endpoint(self):
+        for rid in (None, False, 0, -1, "7"):
+            with self.subTest(rid=rid), self.assertRaisesRegex(ValueError, "Release id"):
+                self.plan(remote("v1.2.3", SOURCE), [release("v1.2.3", draft=True, rid=rid)])
+
+    def test_malformed_records_and_asset_collections_cannot_schedule_creation(self):
+        for item in (None, [], {}, {"id": 7, "draft": True},
+                     {"tag_name": 7}, {"tag_name": ""}, {"tag_name": "   "}):
+            with self.subTest(item=item), self.assertRaises(ValueError):
+                self.plan(pages=[item])
+        valid = release("v1.2.3", draft=True)
+        for assets in ({}, None, False, 0, "", "asset"):
+            with self.subTest(assets=assets), self.assertRaises(ValueError):
+                self.plan(pages=[dict(valid, assets=assets)])
+        for pages in ([valid], [[valid], []]):
+            self.assertEqual(RT.release_state(pages, "v1.2.3"), ("draft", valid))
+
+    def test_conflicting_names_in_listings_and_receipts_are_refused(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "response"
+            for raw in ('[[{"id": 9, "id": 7, "tag_name": "v1.2.3", "draft": true}]]',
+                        '[[{"tag_name": "v1", "tag_name": "v2"}]]',
+                        '[[{"assets": [{"digest":"one", "digest":"two"}]}]]',
+                        '{"source_commit": "other", "source_commit": "matching"}',
+                        '{"package_sha256": "one", "package_sha256": "two"}'):
+                path.write_text(raw, encoding="utf-8")
+                with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, "duplicate"):
+                    RT._load(path)
+
     def test_similarly_named_tags_do_not_match(self):
         result = self.plan(remote("v1.2.30", OTHER),
                            [release("v1.2.30", draft=False)])
@@ -169,18 +198,34 @@ class CompletionModelTests(unittest.TestCase):
                 self.assertEqual(planned["effects"], self.EXPECTED_EFFECTS[name])
                 go = RT.eligible("2.0.0", "v", [], pages, refs=RT.tag_refs(listing),
                                  source=SOURCE, assets=REQUIRED)
-                if listing:
-                    self.assertEqual(go, planned["effects"] != "", name)
-                    self.assertEqual(planned["complete"] == "true", not go, name)
-                else:
-                    # No tag yet: a strict advance is the new-release path.
-                    self.assertTrue(go)
+                # Strict advance, missing effects, and a final readback of the
+                # owning source's complete inventory all require a job.
+                self.assertTrue(go, name)
+                self.assertEqual(planned["complete"] == "true", name == "public and complete")
+                self.assertEqual(planned["effects"] == "", name == "public and complete")
 
     def test_another_sources_finished_version_is_a_no_op(self):
         listing, pages = self.fixture("public and complete")
         listing = listing.replace(SOURCE, OTHER)
         self.assertFalse(RT.eligible("2.0.0", "v", [], pages, refs=RT.tag_refs(listing),
                                      source=SOURCE, assets=REQUIRED))
+
+    def test_matching_names_at_this_source_still_require_readback(self):
+        listing, pages = self.fixture("public and complete")
+        for digest in (PKG_SHA, "e" * 64, None):
+            with self.subTest(digest=digest):
+                pages[0][0]["assets"][0] = asset(PKG, digest)
+                self.assertTrue(RT.eligible("2.0.0", "v", [], pages, refs=RT.tag_refs(listing),
+                                            source=SOURCE, assets=REQUIRED),
+                                "filenames alone cannot settle this source's publication")
+                if digest and digest != PKG_SHA:
+                    with self.assertRaisesRegex(RT.Conflict, "never replaced"):
+                        RT.plan(tag="v2.0.0", source=SOURCE, remote_tag=listing,
+                                pages=pages, assets=REQUIRED, digests={PKG: PKG_SHA})
+                else:
+                    self.assertEqual(RT.plan(tag="v2.0.0", source=SOURCE, remote_tag=listing,
+                                             pages=pages, assets=REQUIRED,
+                                             digests={PKG: PKG_SHA})["effects"], "")
 
     def test_another_sources_unfinished_version_is_refused_with_its_owner(self):
         listing, pages = self.fixture("public, package, no receipt")
@@ -255,7 +300,9 @@ class ReceiptReadbackTests(unittest.TestCase):
 
     def test_same_named_receipt_with_other_content_is_refused(self):
         for changes in ({"source_commit": OTHER}, {"package_sha256": "e" * 64},
-                        {"format": "x"}, {"release_state": "draft"}, {"tag": "v2.0.1"}):
+                        {"format": "x"}, {"release_state": "draft"}, {"tag": "v2.0.1"},
+                        {"host": "pi"}, {"target": "ca-codex"}, {"version": "2.0.1"},
+                        {"package_file": "other"}, {"channel": "other"}, {"channel_ref": SOURCE}):
             with self.subTest(changes=changes), self.assertRaises(RT.Conflict):
                 RT.verify_receipt(self.receipt(**changes), self.EXPECTED)
 
@@ -384,9 +431,11 @@ class PublicationRun:
             if NPM.classify_registry_lookup(*remote.registry_lookup(self.version),
                                             self.version, INTEGRITY) != "present":
                 raise ValueError("npm publication not observable with expected integrity")
-        if found["draft"]:
+        if found["draft"] and "publish" in effects:
             found["draft"] = False
             landed("publish")
+        if found["draft"]:
+            raise ValueError("unplanned draft")
         receipt = {"format": RT.RECEIPT_FORMAT, "target": self.target,
                    "host": self.host or "none", "tag": self.tag, "version": self.version,
                    "source_commit": self.source, "package_file": self.package or "none",
@@ -409,17 +458,17 @@ class FaultInjectionTests(unittest.TestCase):
         with self.assertRaises(Crash):
             run.run(crash_after=crash_after)
         before = dict(run.remote.landed)
-        if crash_after == "receipt":
-            # The receipt landed but its response was lost: the observation
-            # is already complete, so the rerun performs nothing at all.
-            self.assertFalse(run.eligible())
-            self.assertIsNone(run.run())
-            return before, None
         self.assertTrue(run.eligible(), f"{crash_after}: interrupted publication not eligible")
         resumed = run.run()
         self.assertIsNotNone(resumed)
-        self.assertFalse(run.eligible(), "complete publication must be a no-op")
-        self.assertIsNone(run.run(), "a third run must perform nothing")
+        if crash_after == "receipt":
+            # A lost response still requires verification of the attachment.
+            self.assertEqual(resumed["effects"], "")
+            self.assertEqual(run.remote.landed, before)
+        completed = dict(run.remote.landed)
+        self.assertTrue(run.eligible(), "complete inventory still needs readback")
+        self.assertEqual(run.run()["effects"], "")
+        self.assertEqual(run.remote.landed, completed, "replay must repeat no publication effects")
         return before, resumed
 
     def test_every_phase_interruption_resumes_only_missing_effects(self):
@@ -505,6 +554,23 @@ class FaultInjectionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not observable"):
             run.run()
         self.assertEqual(remote.landed["channel"], 1)
+
+    def test_fully_attached_release_requires_channel_readback_without_repromotion(self):
+        for target in ("ca", "ca-codex", "ca-pi"):
+            with self.subTest(target=target):
+                remote = FakeRemote(RT.TARGET_HOSTS[target])
+                run = PublicationRun(remote, target, self.TARGETS[target])
+                run.run()
+                completed = dict(remote.landed)
+                if target == "ca-pi":
+                    remote.npm[run.version] = "sha512-" + "B" * 86 + "=="
+                    refusal = "integrity does not match"
+                else:
+                    remote.channel.clear()
+                    refusal = "never promoted"
+                with self.assertRaisesRegex(ValueError, refusal):
+                    run.run()
+                self.assertEqual(remote.landed, completed)
 
     def test_pi_new_publish_still_requires_matching_workflow_commit(self):
         remote = FakeRemote("pi")

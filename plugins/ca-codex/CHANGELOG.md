@@ -6,6 +6,10 @@ All notable changes to the **ca-codex** plugin are recorded here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Codex checkpoints now block the affected change for CRITICAL or HIGH architecture drift. A partial coverage report leaves the overall coverage check open.
+
 ## [0.30.0] - 2026-11-13
 
 ### Changed

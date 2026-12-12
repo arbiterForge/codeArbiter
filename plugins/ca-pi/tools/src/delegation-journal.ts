@@ -26,15 +26,18 @@ import { lstat, mkdir, open, opendir, realpath } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 
 import { lexicallyInside } from "./path-boundary.ts";
-import { canonicalJson, decodeJournalRecord, encodeJournalRecord } from "./delegation-contract.ts";
+import { canonicalJson, decodeJournalRecord, encodeJournalRecord, operationId as deriveOperationId } from "./delegation-contract.ts";
 import type { JournalRecord } from "./delegation-contract.ts";
+import { snapshotTarget, targetStillCurrent } from "./delegation-target.ts";
+import type { TargetSnapshot } from "./delegation-target.ts";
 
 const JOURNAL_SEGMENTS = ["codearbiter", "pi-delegation", "v1"] as const;
 const OPERATION_ID = /^[0-9a-f]{64}$/u;
-const RECORD_FILE = /^([0-9a-f]{64})\.(claimed|started|observed)\.json$/u;
+const RECORD_FILE = /^([0-9a-f]{64})\.(claimed|started|observed|released)\.json$/u;
 const MAX_SCAN_RECORDS = 4_096;
 const MAX_GIT_POINTER_BYTES = 4_096;
 const STORAGE_SCHEMA = "codearbiter.pi-delegation-storage/1";
+const RELEASE_SCHEMA = "codearbiter.pi-delegation-file-release/1";
 interface JournalIdentity { readonly repositoryId: string; readonly worktreeId: string; }
 
 async function boundedNames(root: string): Promise<string[]> {
@@ -59,6 +62,18 @@ export interface UnresolvedOperation {
   readonly started?: JournalRecord;
 }
 
+/** A fresh observation of a file, never an assertion that a particular operation caused it. */
+export interface FileHoldObservation {
+  readonly operationId: string;
+  readonly target: string;
+  readonly previousHash: string;
+  readonly currentHash: string;
+  readonly targetIdentity: string;
+  readonly evidenceDigest: string;
+  readonly observation: "target-state-only";
+  readonly execution: "outcome-unknown";
+}
+
 export interface DelegationJournal {
   readonly root: string;
   readonly identity: JournalIdentity;
@@ -68,6 +83,8 @@ export interface DelegationJournal {
   read(operationId: string): Promise<{ claim?: JournalRecord; observed?: JournalRecord; unreadable: boolean }>;
   /** Read-only: claims without observations (unknown outcomes) and unreadable records. */
   unresolved(): Promise<readonly UnresolvedOperation[]>;
+  inspectFile(target: TargetSnapshot, operationId?: string): Promise<FileHoldObservation | undefined>;
+  releaseFile(observation: FileHoldObservation, permissionCorrelation: string, current: () => boolean | Promise<boolean>): Promise<boolean>;
 }
 
 async function plainDirectory(path: string): Promise<boolean> {
@@ -156,7 +173,8 @@ export interface JournalIo {
   readonly existingOnly?: boolean;
 }
 
-async function createExclusive(root: string, name: string, text: string, io: JournalIo): Promise<"created" | "exists" | "failed"> {
+async function createExclusive(root: string, name: string, text: string, io: JournalIo,
+  beforeWrite?: () => Promise<boolean>): Promise<"created" | "exists" | "failed"> {
   const path = resolve(root, name);
   let handle;
   try {
@@ -167,6 +185,7 @@ async function createExclusive(root: string, name: string, text: string, io: Jou
   }
   try {
     await io.afterCreate?.(path);
+    if (beforeWrite && !await beforeWrite()) return "failed";
     await handle.writeFile(text, "utf8");
     await handle.sync();
     const stats = await handle.stat();
@@ -216,6 +235,34 @@ function sameClaim(claim: JournalRecord, outcome: JournalRecord): boolean {
       .every((key) => claim[key] === outcome[key]);
 }
 
+function fileEvidence(claim: JournalRecord, observed?: JournalRecord): string | undefined {
+  if (claim.phase !== "claimed" || claim.tool === "bash" || claim.target === undefined || claim.targetHash === undefined
+    || claim.targetHash === "unreadable" || claim.requestId === undefined
+    || claim.operationId !== deriveOperationId(claim.runId, claim.requestId)
+    || (observed !== undefined && (!sameClaim(claim, observed) || observed.execution !== "outcome-unknown"
+      || observed.containment !== "not-applicable"))) return undefined;
+  return createHash("sha256").update(canonicalJson({ claim, observed: observed ?? null })).digest("hex");
+}
+
+/** A release records consent to stop holding this file. It is independent of
+ * the immutable claim/outcome, and can never convert an unknown into success. */
+async function readRelease(root: string, identity: JournalIdentity, id: string, evidenceDigest: string): Promise<boolean> {
+  try {
+    const text = await readBounded(resolve(root, `${id}.released.json`), 2_048);
+    if (text === undefined) return false;
+    const value = JSON.parse(text) as Record<string, unknown>;
+    return canonicalJson(value) === text && Object.keys(value).sort().join(",") ===
+      "consent,currentHash,disposition,evidenceDigest,operationId,permissionCorrelation,recordedAt,repositoryId,schema,targetIdentity,worktreeId"
+      && value.schema === RELEASE_SCHEMA && value.operationId === id && value.evidenceDigest === evidenceDigest
+      && value.repositoryId === identity.repositoryId && value.worktreeId === identity.worktreeId
+      && value.disposition === "release-file-hold" && value.consent === "parent-human-confirmation"
+      && typeof value.currentHash === "string" && (value.currentHash === "absent" || OPERATION_ID.test(value.currentHash))
+      && typeof value.targetIdentity === "string" && OPERATION_ID.test(value.targetIdentity)
+      && typeof value.permissionCorrelation === "string" && OPERATION_ID.test(value.permissionCorrelation)
+      && typeof value.recordedAt === "string" && new Date(value.recordedAt).toISOString() === value.recordedAt;
+  } catch { return false; }
+}
+
 export async function openDelegationJournal(worktree: string, io: JournalIo = {}): Promise<DelegationJournal | undefined> {
   const commonDir = await resolveGitCommonDir(worktree);
   if (commonDir === undefined) return undefined;
@@ -235,9 +282,57 @@ export async function openDelegationJournal(worktree: string, io: JournalIo = {}
         && await realpath(worktree) === canonicalWorktree && await resolveGitCommonDir(worktree) === commonDir;
     } catch { return false; }
   };
+  const inspect = async (id: string, target?: TargetSnapshot, reserved = false): Promise<FileHoldObservation | undefined> => {
+    if (!OPERATION_ID.test(id) || !await stillOwned()) return undefined;
+    // A partial, foreign, linked or unknown disposition still occupies its
+    // exclusive slot. It cannot be overwritten or offered as releasable again.
+    if (!reserved) {
+      try { await lstat(resolve(root, `${id}.released.json`)); return undefined; }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") return undefined; }
+    }
+    const claim = await readOwned(`${id}.claimed.json`);
+    const observed = await readOwned(`${id}.observed.json`);
+    const started = await readOwned(`${id}.started.json`);
+    if (!claim.record || observed.unreadable || observed.foreign || started.present) return undefined;
+    const evidenceDigest = fileEvidence(claim.record, observed.record);
+    if (!evidenceDigest) return undefined;
+    const file = target ?? await snapshotTarget(canonicalWorktree, claim.record.target!);
+    if (!file || file.relative !== claim.record.target || !targetStillCurrent(file)) return undefined;
+    return Object.freeze({ operationId: id, target: file.relative, previousHash: claim.record.targetHash!,
+      currentHash: file.hash, targetIdentity: file.identity, evidenceDigest, observation: "target-state-only", execution: "outcome-unknown" });
+  };
   return Object.freeze({
     root,
     identity,
+    async inspectFile(target: TargetSnapshot, operationId?: string) {
+      if (operationId !== undefined) return await inspect(operationId, target);
+      const pending = await this.unresolved();
+      const match = pending.find((entry) => entry.claim?.tool !== "bash" && entry.claim?.target === target.relative);
+      return match === undefined ? undefined : await inspect(match.operationId, target);
+    },
+    async releaseFile(observation: FileHoldObservation, permissionCorrelation: string, current: () => boolean | Promise<boolean>) {
+      try {
+        const id = observation.operationId;
+        if (!OPERATION_ID.test(id) || !OPERATION_ID.test(permissionCorrelation) || await current() !== true || !await stillOwned()
+          || (await boundedNames(root)).length >= MAX_SCAN_RECORDS) return false;
+        const fresh = await inspect(id);
+        if (!fresh || canonicalJson(fresh) !== canonicalJson(observation) || !await stillOwned()) return false;
+        const text = canonicalJson({ schema: RELEASE_SCHEMA, ...identity, operationId: id,
+          evidenceDigest: fresh.evidenceDigest, currentHash: fresh.currentHash, targetIdentity: fresh.targetIdentity,
+          disposition: "release-file-hold", consent: "parent-human-confirmation", permissionCorrelation,
+          recordedAt: new Date().toISOString() });
+        if (await current() !== true) return false;
+        const stillApproved = async () => {
+          const target = await snapshotTarget(canonicalWorktree, fresh.target);
+          if (!target) return false;
+          const retained = await inspect(id, target, true);
+          return retained !== undefined && canonicalJson(retained) === canonicalJson(fresh)
+            && await current() === true && targetStillCurrent(target);
+        };
+        if (await createExclusive(root, `${id}.released.json`, text, io, stillApproved) !== "created") return false;
+        return await stillOwned() && await readRelease(root, identity, id, fresh.evidenceDigest);
+      } catch { return false; }
+    },
     async claim(record: JournalRecord): Promise<ClaimResult> {
       if (record.phase !== "claimed" || !OPERATION_ID.test(record.operationId) || !await stillOwned()) {
         return { state: "unavailable" };
@@ -300,21 +395,27 @@ export async function openDelegationJournal(worktree: string, io: JournalIo = {}
       try { names = await boundedNames(root); } catch { throw new Error("Delegation journal scan unavailable or exceeded bounds."); }
       const ids = new Set<string>();
       const observedIds = new Set<string>();
+      const releasedIds = new Set<string>();
       for (const name of names) {
         const match = RECORD_FILE.exec(name);
         if (match === null) continue;
         ids.add(match[1]!);
         if (match[2] === "observed") observedIds.add(match[1]!);
+        if (match[2] === "released") releasedIds.add(match[1]!);
       }
       const result: UnresolvedOperation[] = [];
       for (const id of ids) {
         const claim = await readOwned(`${id}.claimed.json`);
         const observed = observedIds.has(id) ? await readOwned(`${id}.observed.json`) : undefined;
         const started = await readOwned(`${id}.started.json`);
-        if (claim.foreign || observed?.foreign || started.foreign) continue;
+        if (claim.foreign) continue;
+        if (releasedIds.has(id) && claim.record && !observed?.unreadable && !observed?.foreign && !started.present) {
+          const evidence = fileEvidence(claim.record, observed?.record);
+          if (evidence && await readRelease(root, identity, id, evidence)) continue;
+        }
         if (observed?.record !== undefined && claim.record !== undefined
           && sameClaim(claim.record, observed.record) && observed.record.execution !== "outcome-unknown"
-          && observed.record.containment !== "unverified" && !claim.unreadable && !started.unreadable
+          && observed.record.containment !== "unverified" && !claim.unreadable && !started.unreadable && !started.foreign
           && (started.record === undefined || sameClaim(claim.record, started.record))) continue;
         result.push(Object.freeze({ operationId: id, claim: claim.record,
           ...(started.record === undefined || claim.record === undefined || !sameClaim(claim.record, started.record)
@@ -330,6 +431,7 @@ export interface DelegationRecoverySummary {
   readonly state: "clear" | "pending" | "unavailable";
   readonly count: number;
   readonly operationIds: readonly string[];
+  readonly files?: readonly FileHoldObservation[];
 }
 
 /** Bounded inspection only: never creates a journal, restores a token or replays an effect. */
@@ -352,7 +454,17 @@ export async function readDelegationRecovery(worktree: string): Promise<Delegati
     const journal = await openDelegationJournal(worktree, { existingOnly: true });
     if (journal === undefined) return unavailable();
     const operations = await journal.unresolved();
+    const files: FileHoldObservation[] = [];
+    for (const operation of operations.slice(0, 8)) {
+      const claim = operation.claim;
+      if (!claim?.target || !fileEvidence(claim, operation.observed)) continue;
+      const target = await snapshotTarget(worktree, claim.target);
+      if (!target || target.relative !== claim.target) continue;
+      const inspected = await journal.inspectFile(target, operation.operationId);
+      if (inspected?.operationId === operation.operationId) files.push(inspected);
+    }
     return { state: operations.length === 0 ? "clear" : "pending", count: operations.length,
-      operationIds: operations.slice(0, 8).map((operation) => operation.operationId) };
+      operationIds: operations.slice(0, 8).map((operation) => operation.operationId),
+      ...(files.length === 0 ? {} : { files }) };
   } catch { return unavailable(); }
 }

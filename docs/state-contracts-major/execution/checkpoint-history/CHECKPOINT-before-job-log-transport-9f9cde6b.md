@@ -1,6 +1,6 @@
 # Current delivery checkpoint (2026-11-15 UTC)
 
-PR #1107 is merged into `major/state-contracts` as `bbba165ce513d5977ba11de7dd44d294658b67ca`. PR #1098 remains draft and held from main for Brennon's testing. Publication is not authorized.
+PR #1107 is merged into `major/state-contracts` as `bbba165ce513d5977ba11de7dd44d294658b67ca`. PR #1098 remains draft and held from main for participant testing. Publication is not authorized.
 
 - Last failed CI source was `2df782d48576e72bd01ef303c9f3546f3b620b05`; committed SDK repair source is `db50f8e3a0170b8a1c4f8b7567897c8574b8d34c`. Git/provider supply the current containing metadata and exact pushed CI head. Exact2df Windows Pi job132653838973/run43662186921 failed both the original discovery/doctor natural EOF wait and the strict SDK captured control. Earlier rpc/rpc-observed partitions passed. Historical a7 green checks do not qualify this source.
 - The closed OS report identifies the original Pi process still running after JavaScript exit markers. Actual debugger status was unavailable with no tool hashes or frames. The separate owned-Node SDK control returned unrecognized. No stack, native call completion, exit cause or application repair is established. Authenticated selected failure JSON and manifest are retained under `evidence/pi-2df-unresolved-shutdown/` before artifact expiry.
@@ -17,7 +17,7 @@ PR #1107 is merged into `major/state-contracts` as `bbba165ce513d5977ba11de7dd44
 
 # Current delivery checkpoint (2026-11-15 UTC)
 
-PR #1107 is merged into `major/state-contracts` as `bbba165ce513d5977ba11de7dd44d294658b67ca`. PR #1098 remains draft and held from main for Brennon's testing. Publication is not authorized.
+PR #1107 is merged into `major/state-contracts` as `bbba165ce513d5977ba11de7dd44d294658b67ca`. PR #1098 remains draft and held from main for participant testing. Publication is not authorized.
 
 - Active child #1108 is at pushed head `553d07fe`. Its Windows Pi job132646451284 in run43659807673 failed the new owned-Node SDK control (`unrecognized` instead of `captured`); original RPC and observed-RPC partitions passed. The predecessor a7's 92 green checks are historical evidence for a7 only.
 - A confirmed diagnostic format gap is under repair: the parser required numbered frames while kL did not request them. A two-file Temp successor uses the documented knL command and safe numbered/unnumbered parsing. Two regression failures preceded four pure passing controls; independent affected-scope review passes. Actual SDK capture/Node survival still requires the next hosted run. No Pi application cause or repair is inferred.
@@ -31,7 +31,7 @@ PR #1107 is merged into `major/state-contracts` as `bbba165ce513d5977ba11de7dd44
 
 # Current delivery checkpoint (2026-11-14)
 
-PR #1107 is merged into `major/state-contracts` as `bbba165ce513d5977ba11de7dd44d294658b67ca`. Its exact head22a passed 92 checks including required merge-readiness; six checks skipped. Both merge parents and identical source tree were verified. The named remote branch deletion was authorized and confirmed. PR #1098 remains draft and held from main for Brennon testing; publication is not authorized.
+PR #1107 is merged into `major/state-contracts` as `bbba165ce513d5977ba11de7dd44d294658b67ca`. Its exact head22a passed 92 checks including required merge-readiness; six checks skipped. Both merge parents and identical source tree were verified. The named remote branch deletion was authorized and confirmed. PR #1098 remains draft and held from main for participant testing; publication is not authorized.
 
 - Trusted normal integration push43649759117 is running. Actual installed-package reports and retained artifacts still need observation.
 - Follow-on code source0c882f43 adds receipt-reconciliation characterization and corrects two Sandbox catalog claims. Fresh native11subcases pass with complete245-member before/after closure. These synthetic native fixtures do not establish human/installed approval.

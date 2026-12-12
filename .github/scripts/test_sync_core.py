@@ -312,7 +312,7 @@ class TestSyncOwnerAcceptance(_SyntheticRepoFixture):
         before = {p.relative_to(self.repo).as_posix(): p.read_bytes()
                   for p in Path(self.repo).rglob("*") if p.is_file()}
         with mock.patch.object(S, "load_host_descriptors", wraps=load_host_descriptors), \
-             mock.patch.object(S, "publish_files", wraps=S.publish_files) as publish:
+             mock.patch("owned_output._Writer.publish", autospec=True) as publish:
             rc, _out, error = self.run_main([])
         self.assertEqual(rc, 2)
         self.assertIn("expected a non-empty array", error)

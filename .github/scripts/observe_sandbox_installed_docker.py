@@ -121,10 +121,12 @@ def _probe_nixpacks(path, runner_temp, profile, run, *, env, cwd):
 
 
 def git(repo, *args, data=None):
-    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    executable = shutil.which("git")
+    require(executable is not None, "Git unavailable")
+    env = {k: os.environ[k] for k in ("SystemRoot", "SYSTEMROOT", "WINDIR", "ComSpec", "PATHEXT") if k in os.environ}
     env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_TERMINAL_PROMPT="0")
     result = subprocess.run(
-        ["git", "--no-replace-objects", "--no-lazy-fetch", "-C", str(repo), *args],
+        [executable, "--no-replace-objects", "--no-lazy-fetch", "-C", str(repo), *args],
         input=data, capture_output=True, timeout=30, check=True, env=env,
     )
     return result.stdout
