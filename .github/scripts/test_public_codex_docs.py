@@ -960,6 +960,21 @@ class PublicCodexDocsTest(unittest.TestCase):
             ),
         )
 
+    def test_architecture_routes_each_public_command_once(self):
+        """Match the chart's Claude labels to the shipped command files."""
+        guide = (ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
+        _, marker, body = guide.partition("```mermaid")
+        self.assertTrue(marker, "missing architecture flowchart")
+        chart, end, _ = body.partition("```")
+        self.assertTrue(end, "unterminated architecture flowchart")
+        commands = ROOT / "plugins" / "ca" / "commands"
+        expected = {path.stem for path in commands.glob("*.md") if path.stem != "INDEX"}
+        self.assertTrue(expected, "missing Claude command files")
+        nodes = re.findall(r'^\s*(C_\w+)\["/ca:([\w-]+)(?: [^"]*)?"\]', chart, re.MULTILINE)
+        self.assertCountEqual([slug for _, slug in nodes], expected)
+        routes = set(re.findall(r"^\s*(C_\w+)\s+(?:--|-\.)", chart, re.MULTILINE))
+        self.assertCountEqual([node for node, _ in nodes], routes)
+
     def test_active_codex_role_docs_name_packaged_resource_charters(self):
         """Active Codex prose names packaged charters without overclaiming release."""
         paths = (
