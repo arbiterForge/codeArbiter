@@ -1,0 +1,39 @@
+{
+  "original_commit": "e1bb06db345a37bba4d4396ed2f409b41a789009",
+  "scope": "Historical evidence and archived preimages retain the SHA-256 values of their originals at this revision. Use the retained revision to verify those proofs. The public copies omit personal identifiers and grant no new approval, test result or publication authority. Mutable program records may advance after this edit.",
+  "copies": [
+    {
+      "path": "docs/state-contracts-major/execution/evidence/original-M46e29-windows-installed/raw/original-current-run.json",
+      "original_sha256": "d8e88add04beb3740177d14cf61346adea27cd370ba780b38778b2313c3496ea",
+      "public_sha256": "917705e3966321a1464e095b421f42bfb60ca766f5c5b8c559c45d38f25716c0",
+      "fields": [
+        "head_commit.author.name",
+        "head_commit.author.email"
+      ]
+    },
+    {
+      "path": "docs/state-contracts-major/execution/evidence/npm-audit-exact-source-b972a83e/source-delta-review.json",
+      "original_sha256": "b7e3084fca34c5ebdac7389de6510d4000b04a4594a66279a02a2493f1643848",
+      "public_sha256": "07b0d3a810f9d84ef94467bf446faeec25f71fdad47ff669311cd3b3d84ceb36",
+      "fields": [
+        "approved_by"
+      ]
+    },
+    {
+      "path": "docs/state-contracts-major/execution/checkpoint-history/CHECKPOINT-before-job-log-transport-9f9cde6b.md",
+      "original_sha256": "5c6ee1e9caa32f2d9df9546326dbc5a094f6caeaae7f66c02ea6f663a0d33ffa",
+      "public_sha256": "75844436d211e2c25b7e168ee866f08ea08fa2034be4fcf610f05315198e458a",
+      "fields": [
+        "participant testing"
+      ]
+    },
+    {
+      "path": "docs/state-contracts-major/execution/CHECKPOINT-before-bb4-observer-repairs-77160413.md",
+      "original_sha256": "368ef1b01ea802ed40672cec04a824566c299a26f71dde918140369297001e84",
+      "public_sha256": "80317d7d5cfd4d4863eb5c2a2317b2491ed90f812d08036b1d70ce23f31534fb",
+      "fields": [
+        "public copy notice"
+      ]
+    }
+  ]
+}

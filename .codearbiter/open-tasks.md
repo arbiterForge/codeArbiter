@@ -5,6 +5,12 @@ per task. Schema and the count rule: see `plugins/ca/hooks/init-codearbiter.py`
 (`OPEN_TASKS`) or `.codearbiter/specs/task-board-lifecycle.md`.
 
 ## In-flight
+- [ ] Use portable paths in new qualification evidence  (from github:arbiterForge:codeArbiter:pull:1098:portable-evidence-paths)
+  - Work origin: github:arbiterForge:codeArbiter:pull:1098:portable-evidence-paths
+  - Desc: Keep local profile folders out of future public State Contracts captures. Preserve the original evidence and verify any redacted derivative independently.
+  - Work type: chore
+  - Work ID: WORK-26E42ECDF11F4E8022A3E60FF421C601
+  - Work operation ID: 1098-portable-evidence-paths
 - [x] Preserve Pi role report structure during redaction  (from github:arbiterForge:codeArbiter:pull:1135:real-pi-structured-role-redaction)  (done 2026-11-18)
   - Work origin: github:arbiterForge:codeArbiter:pull:1135:real-pi-structured-role-redaction
   - Desc: The real packaged runner replaces a whole one-line role response when its summary has a sensitive pattern. Validate the closed response and redact only its summary while refusing exact operator values on both serialized and decoded views.
@@ -79,7 +85,7 @@ per task. Schema and the count rule: see `plugins/ca/hooks/init-codearbiter.py`
   - Work operation ID: work-7fe8f0ce3556889ed407447fc272add817543018
 - [~] Complete the major state-contracts integration program  (from github:arbiterForge/codeArbiter:pull/1098)  (started 2026-11-14)
   - Work origin: github:arbiterForge/codeArbiter:pull/1098
-  - Desc: Complete the accepted specification and qualification tracked by PR1098 and docs/state-contracts-major/contracts/tasks.json through major/state-contracts; preserve author worktrees and hold main and publication for Brennon testing.
+  - Desc: Complete the accepted specification and qualification tracked by PR1098 and docs/state-contracts-major/contracts/tasks.json through major/state-contracts; preserve author worktrees and hold main and publication for participant testing.
   - Work type: feature
   - Work ID: WORK-2A68C3051D5A477EAC131493FF8A85AF
   - Work operation ID: work-1ba8102df9235247240914316b17b6d708d2c85a
