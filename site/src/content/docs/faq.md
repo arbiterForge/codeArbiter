@@ -64,9 +64,9 @@ Other features have narrower, documented network behavior:
   remote for hygiene status. That uses normal Git transport and credentials.
 - A once-daily, fail-silent update check sends an unauthenticated GET to GitHub's public Releases
   API. It sends no repository content.
-- `/ca:sprint --farm` is opt-in and sends secret-redacted task context, including source, to an
-  OpenAI-compatible endpoint: OpenCode Zen unless you set another. Only its file context is capped
-  in bytes. It is inert without the flag and provider key.
+- `/ca:sprint --farm` is opt-in and sends task text as written, plus source with pattern-based
+  secret redaction, to an OpenAI-compatible endpoint: OpenCode Zen unless you set another. Only its
+  file context is capped in bytes. It is inert without the flag and provider key.
 - Installing plugins, Pi tags, or sandbox container images uses the network in the ordinary way
   for those package sources.
 

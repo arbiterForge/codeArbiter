@@ -97,8 +97,8 @@ records. It imports nothing network-capable.)
   never applies an update. The background check runs automatically when its cache is stale, at most
   once per day. There is no user-facing opt-out in the current release line.
 - **The pluggable execution farm** (`/ca:sprint --farm`, opt-in, requires `FARM_API_KEY`) sends
-  secret-redacted task context, including source, to an OpenAI-compatible HTTP provider (OpenCode Zen
-  unless you set another), with only its file context capped in bytes. This
+  task text as written, plus source with pattern-based secret redaction, to an OpenAI-compatible HTTP
+  provider (OpenCode Zen unless you set another), with only its file context capped in bytes. This
   is a separate, explicitly opt-in feature, not part of the gate chain, and inert unless you pass
   `--farm`.
 

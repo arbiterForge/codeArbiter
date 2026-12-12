@@ -52,7 +52,7 @@ codeArbiter is dormant until a repository opts in. Every enforcement hook calls 
 
 - **Opt-in by file, not by install.** Installing the plugin does not enforce anything. On Claude Code and Codex, enforcement begins the moment `CONTEXT.md` declares the repo enabled. Pi reads activation when a session starts, so a Pi session that started before the opt-in stays inert, and enforcement begins with the next session.
 - **Persona injection.** On an enabled repo, codeArbiter adds its safety core and the current mode's persona to the model's context. On Claude Code and Codex the prompt hook does this the first time a session prompts in each mode; returning to a mode it has already added adds nothing, and on Claude Code a compaction starts that count again. On Pi, in a session that started with Pi's affirmative project trust, the persona is part of each run's system prompt; trust granted mid-session takes effect in the next session. The hooks decide the same whichever persona mode is on.
-- **Malformed frontmatter fails loud.** A frontmatter block that opens (`---` on line 1) but never closes leaves every guard off, as if the flag were absent, and session start reports it as a malformed-state error rather than staying silent. A file with no frontmatter at all is simply dormant.
+- **Malformed frontmatter fails loud.** A frontmatter block that opens (`---` on line 1) but never closes leaves every guard off, as if the flag were absent. On Claude Code and Codex, session start reports it as a malformed-state error rather than staying silent; Pi stays dormant without a message. A file with no frontmatter at all is simply dormant.
 
 <figure class="ca-diagram">
   <img
@@ -85,7 +85,7 @@ escape hatch only for gates that permit bypass; H-18 deliberately does not.
 | **H-20** | Refuses a `git commit` that carries `--no-verify` or `-n`, and a `git push` that carries `--no-verify`, since either would skip the repository's pre-commit or pre-push backstop. |
 | **H-21** | A write or edit envelope the host adapter cannot decompose into guardable per-file operations is refused instead of being allowed through uninspected. Retry as a plain supported patch or split the operation. |
 
-H-09b/H-10b is digest-bound: a recorded pass is bound to the exact staged change and to each sensitive line in it, so any later addition, removal or edit to what is staged needs a new pass. That closes a time-of-check / time-of-use gap between review and commit. ADR-0008 co-locates selected work state with its commit: the legacy writer owns `open-tasks.md` until explicit adoption, then native work records own progress. For the design rationale, see [Selected Hardening Notes](/concepts/hardening-history/).
+H-09b/H-10b is digest-bound: a recorded pass is bound to the exact staged change and to each sensitive line in it, so while the staged change still contains a sensitive line, any later addition, removal or edit needs a new pass. That closes a time-of-check / time-of-use gap between review and commit. ADR-0008 co-locates selected work state with its commit: the legacy writer owns `open-tasks.md` until explicit adoption, then native work records own progress. For the design rationale, see [Selected Hardening Notes](/concepts/hardening-history/).
 
 ## Advisory, non-blocking reminders
 
@@ -139,9 +139,9 @@ module-identity check proves self-consistency between the operator-launched Pi C
 package root, and reported version. It does **not** prove publisher authenticity. Verify the
 installed source separately with `pi list` and `pi config`.
 
-## Fail-loud, never silently dormant
+## Fail-loud, and when the guards stand down
 
-The hooks fail loud: a blocking gate prints `BLOCKED [H-NN]: …` to stderr and exits 2. The one deliberate fail-*open* is hook-input parsing. A malformed stdin must not brick the session by blocking every subsequent tool call (documented in `_hooklib.read_input()`). Activation is separate: a malformed CONTEXT.md, or a machine with no working Python 3, leaves every guard off.
+The hooks fail loud: a blocking gate prints `BLOCKED [H-NN]: …` to stderr and exits 2. On Claude Code, the one deliberate fail-*open* is hook-input parsing: a malformed stdin must not brick the session by blocking every subsequent tool call (documented in `_hooklib.read_input()`). Codex's adapter fails closed instead on input it cannot route, and Pi blocks every mutating tool call when its bridge, Python 3 or Git is unavailable. Activation is separate: a malformed CONTEXT.md leaves every guard off on every host, and on Claude Code a machine without a working Python 3 runs no guard at all (see [Compatibility](/getting-started/compatibility/)).
 
 Enforcement is resilient to host interpreter conventions. Claude Code carries its tested
 interpreter fallback. Codex registers one OS-specific command per event (`python3` on POSIX,

@@ -537,7 +537,7 @@
         "at": "farm",
         "state": "preview",
         "title": "Optional farm",
-        "text": "With `--farm` (preview), tasks from a legacy Markdown plan can go to an OpenAI-compatible endpoint, OpenCode Zen unless you set another, with secret-redacted context and the file context capped in bytes. Results return through the same gates."
+        "text": "With `--farm` (preview), tasks from a legacy Markdown plan can go to an OpenAI-compatible endpoint, OpenCode Zen unless you set another. Source is sent with pattern-based secret redaction and capped in bytes; task text is sent as written. Results return through the same gates."
       },
       {
         "at": "ca-pr",

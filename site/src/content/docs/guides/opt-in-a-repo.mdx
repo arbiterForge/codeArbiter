@@ -143,7 +143,7 @@ Two things to verify:
 - The frontmatter block opens on line 1 and closes with a matching `---`.
 - `arbiter: enabled` appears inside that block.
 
-A file with no frontmatter at all is silently dormant. A frontmatter block that opens but never closes surfaces a malformed-state error rather than treating the repo as disabled.
+A file with no frontmatter at all is silently dormant. A frontmatter block that opens but never closes also leaves the repo disabled, but on Claude Code and Codex session start reports it as a malformed-state error instead of staying silent.
 
 Once the flag is present and the block is closed, the next supported-host session opens with the
 orchestrator active and every gate armed.
