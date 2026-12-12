@@ -769,6 +769,46 @@ TS_FINDING_RECIPES = {
     ))},
 }
 
+TS_FINDING_RECIPES["disposition:added_transitions:PI-FILE-HOLD-RELEASE:01"] = {
+    "profile": "pi-tools-v1",
+    "selectors": frozenset((
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (approve)",
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (decline)",
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (changed)",
+        "vitest:plugins/ca-pi/tools/test/parent-delegation.test.ts:parent-authorized delegated file effects a new parent consent may release only the exact retained file hold (trust)",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal a claim release is exclusive and retains historical uncertainty",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal a unknown release is exclusive and retains historical uncertainty",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal recovery preserves the hold on lost-release target or evidence",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal changing target before release persistence cannot dispose of a hold",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal changing authority before release persistence cannot dispose of a hold",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal changing settings before release persistence cannot dispose of a hold",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal a file release cannot resolve unknown command or unverified containment",
+        "vitest:plugins/ca-pi/tools/test/delegation-journal.test.ts:parent delegated operation journal linked Git worktrees share storage without adopting each other's recovery authority",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor lost file outcome can be inspected and separately released without replay after restart",
+    )),
+}
+
+TS_FINDING_RECIPES["disposition:added_transitions:PI-WINDOWS-START:01"] = {
+    "profile": "pi-tools-v1",
+    "selectors": frozenset((
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START after authority is cancelled during supervisor setup",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START after authority is disabled during supervisor setup",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START after authority is revoked during supervisor setup",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START after authority is expired during supervisor setup",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows ambiguous START with lost STARTED stays uncertain across restart and cannot replay",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows ambiguous START with lost write acknowledgment stays uncertain across restart and cannot replay",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows ambiguous START with invalid STARTED stays uncertain across restart and cannot replay",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows ambiguous START with missing proxy pipes stays uncertain across restart and cannot replay",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows ambiguous START with failed exit watch stays uncertain across restart and cannot replay",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows lost STARTED and lost observation keep the original claim held",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows proven pre-spawn launch refusal leaves no ambiguous process hold",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START on helper close during the final probe",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START on helper exit during the final probe",
+        "vitest:plugins/ca-pi/tools/test/delegated-executor.test.ts:parent delegated effect executor Windows withholds START on supervisor exit during the final probe",
+        "vitest:plugins/ca-pi/tools/test/runner-broker-lifecycle.test.ts:#455 broker listener lifetime the Windows Job exit revokes an activated delegation before stdout drains",
+    )),
+}
+
 TS_FINDING_RECIPES["scenario:SEQ-13"] = {
     "profile": "pi-tools-v1",
     "selectors": frozenset((

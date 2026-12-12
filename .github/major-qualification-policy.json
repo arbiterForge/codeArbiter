@@ -306,7 +306,9 @@
     "task:R-01": "[CHECK] | [CORE] | Hook contract  <os: windows-latest \u00b7 partition: contracts>",
     "task:R-02": "[CHECK] | [CORE] | Hook contract  <os: windows-latest \u00b7 partition: contracts>",
     "task:R-04": "[CHECK] | [CORE] | Hook contract  <os: windows-latest \u00b7 partition: contracts>",
-    "task:R-05": "[CHECK] | [REPO] | Impact planner contract"
+    "task:R-05": "[CHECK] | [REPO] | Impact planner contract",
+    "disposition:added_transitions:PI-FILE-HOLD-RELEASE:01": "Coverage union (Pi)  <os: windows-latest>",
+    "disposition:added_transitions:PI-WINDOWS-START:01": "Coverage union (Pi)  <os: windows-latest>"
   },
   "source_finding_composite_cells": [
     "disposition:added_transitions:P02:added-frozen-anchor",

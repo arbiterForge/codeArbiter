@@ -37,8 +37,52 @@
     "HW-08",
     "HW-27"
    ],
-   "status": "PLANNED",
-   "evidence": []
+   "status": "IMPLEMENTED",
+   "evidence": [
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/major_qualification_report.py",
+     "sha256": "eb6ec090a170fad509e830813f4e0b1db0b1e4692b4d2df20263b87634191696"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_debug_handoff.py",
+     "sha256": "5b77ab297341d7e630d478fb12135fe41df8456d196720add005a9400f3e8eb6"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_debug_workflow.py",
+     "sha256": "d7f6eb3441aeaca3bb838b25a4710e737dcc0f6efb14105c3001c938ce8198d8"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_review_resubmission.py",
+     "sha256": "c41055603d6fb00c402284ff67e16cdd53bae338054e515655dc17cdcbe79a37"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "core/pysrc/_debughandofflib.py",
+     "sha256": "1a25b13304f05054f7b3787068b937269066c7cb8c61ef0098f14dad48d78c5f"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "core/pysrc/debug-handoff.py",
+     "sha256": "c6d77fbd2ca05791b59669ce2685cd733afc2a221ebe1bd95801ddc91c26fff9"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "core/surface/skills/debug/SKILL.md",
+     "sha256": "db9cab8c78897d1c591b2c64538a2489e6ec95d8cbfcd6e13f6605fa44fa81e9"
+    }
+   ],
+   "candidate_contract_note": "Correction creates a new attempt and retains the rejected one. The resubmission checks bind both the original installation and the fixture used by the native engine."
   },
   "W-F03": {
    "owner": null,
@@ -197,8 +241,70 @@
     "HW-20",
     "HW-27"
    ],
-   "status": "PLANNED",
-   "evidence": []
+   "status": "IMPLEMENTED",
+   "evidence": [
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/major_qualification_report.py",
+     "sha256": "eb6ec090a170fad509e830813f4e0b1db0b1e4692b4d2df20263b87634191696"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_build_surface.py",
+     "sha256": "5bc8dbacef7eea9e7ddc8c38d2e048615ed1c5fc8bdc55735bda1b58b92b1386"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_command_catalog.py",
+     "sha256": "67ef86052f6a184b54dfbd3a036f7998af37492779d934d3cb0589e25575a452"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_review_funnel.py",
+     "sha256": "e916678d9707b579a3a6ddd56a83376e84fb5c03013467350c7a385cbe2574a4"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "core/surface/COMMANDS.md",
+     "sha256": "e34019216a13d6c1d683690d6f9e58ec2a056638fdb4acf441723ad9a003f086"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "core/surface/agents/INDEX.md",
+     "sha256": "3954919260fbe84f6b65a81330166b411abc52e5cb99d00e0fd4f1c1818093a5"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "core/surface/agents/coverage-auditor.md",
+     "sha256": "211409d92921aab0f0e940a8086379b7f4b8b380f7eb0036750ee6b0ce549b43"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "core/surface/commands/release.md",
+     "sha256": "38ea3697585f72a15d003be5be926090977586e7820311e8911a28575e5db509"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "core/surface/commands/tribunal.md",
+     "sha256": "3424e7d7f90557baa6c3cbd2864abe06f0aa55050b76f0a0e0edd491872ac79f"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "core/surface/skills/tribunal/SKILL.md",
+     "sha256": "b4f5aef245e63af89bec5f8697fd6c51557b5abde52c8993b8963c30201f1bd6"
+    }
+   ],
+   "candidate_contract_note": "The command catalog, reviewer assignments and severity rules come from the same sources as the rendered host resources."
   },
   "W-F09": {
    "owner": null,
@@ -207,8 +313,58 @@
     "HW-21",
     "HW-27"
    ],
-   "status": "PLANNED",
-   "evidence": []
+   "status": "IMPLEMENTED",
+   "evidence": [
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/check_command_route_release_state.py",
+     "sha256": "964a82f41fda5a75d3a8ccf07ad3dbd08c57ecfcff3eeb6fe59c8f7ffcc36a3f"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/major_qualification_report.py",
+     "sha256": "eb6ec090a170fad509e830813f4e0b1db0b1e4692b4d2df20263b87634191696"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_build_surface.py",
+     "sha256": "5bc8dbacef7eea9e7ddc8c38d2e048615ed1c5fc8bdc55735bda1b58b92b1386"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_command_route_compatibility.py",
+     "sha256": "f07ea4398074517321e69da61fbec703ea10eb209ca162c6e2b2f22d6855e936"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_command_route_release_state.py",
+     "sha256": "0486cbfe0be8a28ae75bd1c0b95df8d75078badda730b9257713626eeaf21053"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "core/surface/command-routes.json",
+     "sha256": "9882caf3f5c5f769f420c2d2c0bf03e958d5822b156e15b9231ec21a7a39f756"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "core/surface/includes/command-compatibility.md",
+     "sha256": "bf5dd28ce57d6798bb56d4911b50dfe9d2709674169553a5e41b4656a554725b"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "tools/build-surface.py",
+     "sha256": "884032709ae8515fae410848b0dbb0f8dc2152e58879bcecb925b3f9563d5aec"
+    }
+   ],
+   "candidate_contract_note": "The compatibility notice and route generator use the published-history rule. The release-state reader checks the current candidate independently."
   },
   "N-F01": {
    "owner": null,
@@ -1774,8 +1930,76 @@
    "task_ids": [
     "BUILD-G01"
    ],
-   "status": "PLANNED",
-   "evidence": []
+   "status": "IMPLEMENTED",
+   "evidence": [
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/major_qualification_report.py",
+     "sha256": "eb6ec090a170fad509e830813f4e0b1db0b1e4692b4d2df20263b87634191696"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/site_vitest_observation.py",
+     "sha256": "8f4ea4f6df1eb6c781a6c7e103c5984ab27a7d274ea03780bc0d72647041ae7f"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_generated_output.py",
+     "sha256": "7fb2a239841d367ba8568b5026d3f3eefc351be42e2402152a05bf1f72b35318"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_site_vitest_observation.py",
+     "sha256": "500da0b88c87154890048155300968483e214796399276e6c916df3dc17833df"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_sync_core.py",
+     "sha256": "c0556b62e1ebd7a091ab6a87a9082540fc13384b9397e96e85009599e9e3e081"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "site/scripts/generate-academy.ts",
+     "sha256": "bd59c53b0654d213929b60cfe43614806d906d33687d55d0d27227f95892516e"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "site/scripts/generator/generate.ts",
+     "sha256": "782922efc0b6bb050bc8e91ddeec0bb4b7339776df1c868d527ac28f243681ed"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "site/scripts/owned-output.ts",
+     "sha256": "13ec4068eea8d6af7afaa8ca7e96b288a2aa8ca9991b7fb42a6901804f70fb3f"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "site/scripts/pagefind-build.ts",
+     "sha256": "ad1fbe88782aa8927024d7a405f4dd8244b79219ea4947415f4e66f512995b97"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "tools/build-surface.py",
+     "sha256": "884032709ae8515fae410848b0dbb0f8dc2152e58879bcecb925b3f9563d5aec"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "tools/sync-core.py",
+     "sha256": "914b9f45a91b29e4934bb87e128f4ad8f968a8110a9ae16b9aae1520a1301c19"
+    }
+   ],
+   "candidate_contract_note": "Core readers and writers coordinate across generated outputs. The site and search writers stage owned files. The Core and Docs checks have separate evidence requirements."
   },
   "SF14": {
    "owner": null,
@@ -1783,8 +2007,46 @@
    "task_ids": [
     "BUILD-G02"
    ],
-   "status": "PLANNED",
-   "evidence": []
+   "status": "IMPLEMENTED",
+   "evidence": [
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/check_command_route_release_state.py",
+     "sha256": "964a82f41fda5a75d3a8ccf07ad3dbd08c57ecfcff3eeb6fe59c8f7ffcc36a3f"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/major_qualification_report.py",
+     "sha256": "eb6ec090a170fad509e830813f4e0b1db0b1e4692b4d2df20263b87634191696"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_build_surface.py",
+     "sha256": "5bc8dbacef7eea9e7ddc8c38d2e048615ed1c5fc8bdc55735bda1b58b92b1386"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_command_route_compatibility.py",
+     "sha256": "f07ea4398074517321e69da61fbec703ea10eb209ca162c6e2b2f22d6855e936"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_command_route_release_state.py",
+     "sha256": "0486cbfe0be8a28ae75bd1c0b95df8d75078badda730b9257713626eeaf21053"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "tools/build-surface.py",
+     "sha256": "884032709ae8515fae410848b0dbb0f8dc2152e58879bcecb925b3f9563d5aec"
+    }
+   ],
+   "candidate_contract_note": "Retirement requires the named decision, the published history and the version floor. The final check rejects changed inputs."
   },
   "SF15": {
    "owner": "packaging",
@@ -2036,8 +2298,52 @@
    "task_ids": [
     "R-04"
    ],
-   "status": "PLANNED",
-   "evidence": []
+   "status": "IMPLEMENTED",
+   "evidence": [
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/actions/publish-target/action.yml",
+     "sha256": "91f9aa7a6e0bb142de66575677e36bc52092fe63ed6adb33b2735319132f4b90"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/check_command_route_release_state.py",
+     "sha256": "964a82f41fda5a75d3a8ccf07ad3dbd08c57ecfcff3eeb6fe59c8f7ffcc36a3f"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/major_qualification_report.py",
+     "sha256": "eb6ec090a170fad509e830813f4e0b1db0b1e4692b4d2df20263b87634191696"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_command_route_release_state.py",
+     "sha256": "0486cbfe0be8a28ae75bd1c0b95df8d75078badda730b9257713626eeaf21053"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_release_workflow.py",
+     "sha256": "1032d9fa676bff30e75dc1d59efc5f0fc9e337fcdff34d6d06a2b12cb41af1ec"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/workflows/ci.yml",
+     "sha256": "a46e335c295b63a97ca07669e5abb2d5424a10122e19f2778c30115c3ed25e81"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/workflows/release.yml",
+     "sha256": "9dddd648592b6a108fc526f1384cd4e95549c924bc8feb7e112b86e1a7e407e8"
+    }
+   ],
+   "candidate_contract_note": "The release workflow observes first publication after target settlement. Recording a publication grants no authority to retire a route."
   },
   "C-F05": {
    "owner": null,
@@ -2045,8 +2351,40 @@
    "task_ids": [
     "R-05"
    ],
-   "status": "PLANNED",
-   "evidence": []
+   "status": "IMPLEMENTED",
+   "evidence": [
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/check_site_voice.py",
+     "sha256": "2b2fbc21804aa88c0dd588769c8e750c2dbf5f4c222f85c17cdc4f19bc23c871"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/major_qualification_report.py",
+     "sha256": "eb6ec090a170fad509e830813f4e0b1db0b1e4692b4d2df20263b87634191696"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/scripts/test_ci_impact.py",
+     "sha256": "2f31d371c8952b35bac57fff147eafaefbb631eba16d73d4ecba01569eff1e26"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": ".github/workflows/docs.yml",
+     "sha256": "d9549cb26777971e95b5309dd908ec8ec440cb3aab07a29f5b3ee48c16f959e7"
+    },
+    {
+     "kind": "review",
+     "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+     "ref": "core/pysrc/_sloplib.py",
+     "sha256": "568692fdecb4237ae961bdc3cdb0a3f1566f1630ba2f18ac0ea13fa4df40214e"
+    }
+   ],
+   "candidate_contract_note": "Docs validation selects both voice rule sources and keeps deployment permission tied to separate events."
   },
   "C-F06": {
    "owner": null,
@@ -79380,6 +79718,54 @@
      "commit": "9e3b2ea5890259cce16eae9c8f88f8b35b5255ef",
      "ref": "docs/state-contracts-major/execution/evidence/post-intake-deltas-9e3b2ea5/sandbox-cache-cancel-tested.json",
      "sha256": "23af831046adc0cade86896e2914df97dcae411297131aeb9658006a0b7c03cc"
+    }
+   ]
+  },
+  "PI-FILE-HOLD-RELEASE:01": {
+   "owner": "pi",
+   "treatment": "INTRODUCED_FILE_HOLD_RELEASE",
+   "task_ids": [
+    "PI-D02",
+    "PI-D04",
+    "PI-D05"
+   ],
+   "status": "IMPLEMENTED",
+   "evidence": [
+    {
+     "kind": "review",
+     "commit": "bebc6011a6cf15c82f739a955307c9d6604f0c45",
+     "ref": "plugins/ca-pi/tools/src/delegation-journal.ts",
+     "sha256": "dc57c874fd111f4666d3447c61a106879ebc4cd397753b8e12f54f957b848dc7"
+    },
+    {
+     "kind": "review",
+     "commit": "bebc6011a6cf15c82f739a955307c9d6604f0c45",
+     "ref": "plugins/ca-pi/tools/src/delegated-executor.ts",
+     "sha256": "85bd22d8322e2ad40a802c64be3b4486c6fd55adbbad5fe65a469103454b215f"
+    }
+   ]
+  },
+  "PI-WINDOWS-START:01": {
+   "owner": "pi",
+   "treatment": "INTRODUCED_UNCERTAIN_COMMAND_START",
+   "task_ids": [
+    "PI-D03",
+    "PI-D04",
+    "PI-D05"
+   ],
+   "status": "IMPLEMENTED",
+   "evidence": [
+    {
+     "kind": "review",
+     "commit": "bebc6011a6cf15c82f739a955307c9d6604f0c45",
+     "ref": "plugins/ca-pi/tools/src/process-tree.ts",
+     "sha256": "0d9a7bdd69b5df1884eeeecb73a630a4bdcf42b28927f62eda288d9a00b78d01"
+    },
+    {
+     "kind": "review",
+     "commit": "bebc6011a6cf15c82f739a955307c9d6604f0c45",
+     "ref": "plugins/ca-pi/tools/src/delegated-executor.ts",
+     "sha256": "85bd22d8322e2ad40a802c64be3b4486c6fd55adbbad5fe65a469103454b215f"
     }
    ]
   }

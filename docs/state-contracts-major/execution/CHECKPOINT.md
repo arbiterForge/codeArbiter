@@ -1,12 +1,29 @@
 # State-contract program checkpoint
 
-## December 12, 2026 · PR #1098
+## December 12, 2026 · Runtime and evidence review
+
+[PR #1098](https://github.com/arbiterForge/codeArbiter/pull/1098) remains a draft at `e1bb06db`. The CI and Docs runs on [#1165](https://github.com/arbiterForge/codeArbiter/pull/1165) passed for `b1c90ace`. The follow-up branch `codex/1098-runtime-evidence` includes that change. The observations below cover the implementation through `24d304d3`, before adding the two transition selections in this checkpoint.
+
+The fixes separate remote credentials from local Git reads, align reviewer severity across hosts and coordinate generated files. Route retirement now checks the current decision and release history. Publication rechecks the release identity and actual package bytes. The qualification report checks the installed helper before and after resubmission.
+
+All seven findings from the earlier checkpoint now have [implementation references](coverage-ledger.json). The [progress record](progress.json) adds two Pi transitions. Releasing a file hold cannot replay the original change. Losing the Windows launch response keeps the command on hold across restart. The ledger now lists **293 of 2,162** rows as implemented and awaiting qualification. No task gained qualification. The integrity check at `24d304d3` verified 105 frozen files and classified 850 existing observations as applicable and 1,019 as stale.
+
+| [Offline Pi checks](evidence/qualification-24d304d3/pi-offline.json) | Passed | Skipped | Failed |
+| --- | ---: | ---: | ---: |
+| Windows x64 | 1,178 | 8 | 0 |
+| Ubuntu x64 on WSL | 1,147 | 39 | 0 |
+
+The selected refusal and interruption cases account for 57 distinct checks. Windows passed all 57. Linux passed 42 and skipped 15 Windows checks. The local runs excluded live and installed Pi. The locked host failed its dependency audit. On the original PR code, the Windows native shutdown diagnostic reached its five-second deadline without returning frames. Its cause and the four earlier unknown outcomes remain open.
+
+Verify the child changes on the integration branch and reconcile the site updates from `main`. Resolve the host audit and repeat the diagnostic on a second Windows image. The earlier participant download is unavailable. Verify a fresh package, upgrade and rollback before asking the maintainer to test. Merging into `main` and publishing each require explicit approval.
+
+## December 12, 2026 · Earlier privacy checkpoint
 
 The integration branch is at `e1bb06db`. [PR #1098](https://github.com/arbiterForge/codeArbiter/pull/1098) stays in draft for participant testing and explicit approval. Publication requires separate authorization.
 
 The authenticated verifier received HTTP 404 on the original job lookup. GitHub also returned 404 for runs `44347755000`, `44425846015`, `44437176108` and `44473399830`. Current Actions reads succeeded. These observations do not establish why the records are unavailable.
 
-The [ledger](coverage-ledger.json) retains the 302 original references in the history of the 284 affected rows. Those rows now trace their implementation at the original commits. Restoring tested status requires fresh evidence for the relevant assertions from a trusted push. The seven planned findings are W-F02, W-F08, W-F09, SF13, SF14, C-F04 and C-F05. The implementation record, historical unknowns and release gates remain separate in [progress](progress.json).
+The [ledger](coverage-ledger.json) retains the 302 original references in the history of the 284 affected rows. Those rows now trace their implementation at the original commits. Restoring tested status requires fresh evidence for the relevant assertions from a trusted push. That checkpoint left seven findings planned, namely W-F02, W-F08, W-F09, SF13, SF14, C-F04 and C-F05. The implementation record, historical unknowns and release gates remain separate in [progress](progress.json).
 
 The [public copies](public-copies.json) omit personal identifiers. Original proofs keep their original digests and use an explicit retention commit. Earlier checkpoints below describe their own revisions.
 

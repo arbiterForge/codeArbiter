@@ -3,15 +3,15 @@
   "program_id": "codearbiter-major-state-contracts",
   "work_id": "WORK-2A68C3051D5A477EAC131493FF8A85AF",
   "repository": "arbiterForge/codeArbiter",
-  "branch": "codex/state-contracts-prune-boundary",
-  "head": "e1bb06db345a37bba4d4396ed2f409b41a789009",
+  "branch": "codex/1098-runtime-evidence",
+  "head": "24d304d371a41907d6524e60de27876457f0b0f9",
   "base": {
     "audit_commit": "fd7eb34b2da439551443d09526ab48fd1d1bb9bf",
     "inspected_main_at_branch_creation": "33abc347720879bade0494ef0a68ef0d0319236a",
     "commits_between": 15,
     "drift_worklist": "execution/source-drift-33abc347.json"
   },
-  "recorded_at": "2026-12-12T19:38:00+00:00",
+  "recorded_at": "2026-12-12T21:58:20+00:00",
   "active_writer": {
     "agent": "Codex integrator",
     "since": "2026-12-12",
@@ -19,8 +19,8 @@
       {
         "owner": "integrator",
         "assigned_agent": "/root",
-        "branch": "codex/1098-qualification-recovery",
-        "scope": "Integration recovery, evidence reconciliation and participant build verification."
+        "branch": "codex/1098-runtime-evidence",
+        "scope": "Review and repair of State Contracts runtime behavior, release checks and qualification evidence."
       }
     ],
     "rule": "One writer per canonical owner. Preserve unrelated source/audit/artifact/worktree bytes. Child PRs target major/state-contracts. PR1098 remains OPEN/DRAFT and held from main for user testing; publication is not authorized. Standing permission covers merged local and remote program child branches, excluding integration/main branches and all worktrees."
@@ -97,7 +97,8 @@
       "id": "R-01",
       "status": "IMPLEMENTED_UNQUALIFIED",
       "implemented": [
-        "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification."
+        "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification.",
+        "Settlement checks the release and retrieves the package and receipt by asset ID before accepting completion."
       ],
       "tested": [],
       "remaining": [
@@ -108,6 +109,12 @@
           "ref": "docs/state-contracts-major/execution/lanes/release.json",
           "kind": "local-working-evidence",
           "commit": null
+        },
+        {
+          "kind": "review",
+          "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+          "ref": ".github/scripts/release_target.py",
+          "sha256": "43746de4e86aa8231d12fd5e9777fe4017212ba8cc08e95ea45ce6fc3eb40065"
         }
       ]
     },
@@ -115,7 +122,8 @@
       "id": "R-02",
       "status": "IMPLEMENTED_UNQUALIFIED",
       "implemented": [
-        "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification."
+        "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification.",
+        "Publication checks the expected source and bytes across the draft update."
       ],
       "tested": [],
       "remaining": [
@@ -126,6 +134,12 @@
           "ref": "docs/state-contracts-major/execution/lanes/release.json",
           "kind": "local-working-evidence",
           "commit": null
+        },
+        {
+          "kind": "review",
+          "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+          "ref": ".github/workflows/release.yml",
+          "sha256": "9dddd648592b6a108fc526f1384cd4e95549c924bc8feb7e112b86e1a7e407e8"
         }
       ]
     },
@@ -151,7 +165,8 @@
       "id": "R-04",
       "status": "IMPLEMENTED_UNQUALIFIED",
       "implemented": [
-        "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification."
+        "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification.",
+        "The report requires the route publication observations and retirement checks."
       ],
       "tested": [],
       "remaining": [
@@ -162,6 +177,12 @@
           "ref": "docs/state-contracts-major/execution/lanes/release.json",
           "kind": "local-working-evidence",
           "commit": null
+        },
+        {
+          "kind": "review",
+          "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+          "ref": ".github/scripts/major_qualification_report.py",
+          "sha256": "eb6ec090a170fad509e830813f4e0b1db0b1e4692b4d2df20263b87634191696"
         }
       ]
     },
@@ -169,7 +190,8 @@
       "id": "R-05",
       "status": "IMPLEMENTED_UNQUALIFIED",
       "implemented": [
-        "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification."
+        "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification.",
+        "The report requires both documentation rule sources in the event selection tests."
       ],
       "tested": [],
       "remaining": [
@@ -180,6 +202,12 @@
           "ref": "docs/state-contracts-major/execution/lanes/release.json",
           "kind": "local-working-evidence",
           "commit": null
+        },
+        {
+          "kind": "review",
+          "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+          "ref": ".github/scripts/major_qualification_report.py",
+          "sha256": "eb6ec090a170fad509e830813f4e0b1db0b1e4692b4d2df20263b87634191696"
         }
       ]
     },
@@ -281,7 +309,8 @@
       "status": "IN_PROGRESS",
       "implemented": [
         "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification.",
-        "Closed implementation profile plus two semantic groups bind54 original readiness/release assertions and599 literal inputs, wrapping each existing owning CI command once. Six pure transport controls pass; synthetic nested counters are not owner executions. Final-main verify/Q03 unchanged."
+        "Closed implementation profile plus two semantic groups bind54 original readiness/release assertions and599 literal inputs, wrapping each existing owning CI command once. Six pure transport controls pass; synthetic nested counters are not owner executions. Final-main verify/Q03 unchanged.",
+        "The report checks installed helper identity during resubmission and binds the named scenario and task results to their producers."
       ],
       "tested": [],
       "remaining": [
@@ -292,6 +321,12 @@
           "ref": "docs/state-contracts-major/execution/lanes/release.json",
           "kind": "local-working-evidence",
           "commit": null
+        },
+        {
+          "kind": "review",
+          "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+          "ref": ".github/scripts/major_qualification_report.py",
+          "sha256": "eb6ec090a170fad509e830813f4e0b1db0b1e4692b4d2df20263b87634191696"
         }
       ]
     },
@@ -1138,7 +1173,8 @@
       "id": "PI-D04",
       "status": "IMPLEMENTED_UNQUALIFIED",
       "implemented": [
-        "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification."
+        "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification.",
+        "A new parent decision releases one exact file hold with no repeated effect. The original outcome remains uncertain."
       ],
       "tested": [],
       "remaining": [
@@ -1149,6 +1185,12 @@
           "ref": "docs/state-contracts-major/execution/lanes/pi.json",
           "kind": "local-working-evidence",
           "commit": null
+        },
+        {
+          "kind": "review",
+          "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+          "ref": "plugins/ca-pi/tools/src/delegation-journal.ts",
+          "sha256": "dc57c874fd111f4666d3447c61a106879ebc4cd397753b8e12f54f957b848dc7"
         }
       ]
     },
@@ -1156,7 +1198,8 @@
       "id": "PI-D05",
       "status": "IMPLEMENTED_UNQUALIFIED",
       "implemented": [
-        "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification."
+        "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification.",
+        "A final authority check gates Windows START. Ambiguous launches keep their claim across restart."
       ],
       "tested": [],
       "remaining": [
@@ -1167,6 +1210,12 @@
           "ref": "docs/state-contracts-major/execution/lanes/pi.json",
           "kind": "local-working-evidence",
           "commit": null
+        },
+        {
+          "kind": "review",
+          "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+          "ref": "plugins/ca-pi/tools/src/process-tree.ts",
+          "sha256": "0d9a7bdd69b5df1884eeeecb73a630a4bdcf42b28927f62eda288d9a00b78d01"
         }
       ]
     },
@@ -1413,13 +1462,21 @@
       "id": "BUILD-G02",
       "status": "IMPLEMENTED_UNQUALIFIED",
       "implemented": [
-        "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification."
+        "Implementation assembled in the combined worktree; local source/fixture evidence is distinct from exact committed and installed-cohort qualification.",
+        "Retirement checks both the affirmative decision and the current publication evidence."
       ],
       "tested": [],
       "remaining": [
         "Reconcile exact task-specific evidence, final generated bytes, committed input bindings and affected hosted/installed qualification."
       ],
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "review",
+          "commit": "24d304d371a41907d6524e60de27876457f0b0f9",
+          "ref": "tools/command_compatibility.py",
+          "sha256": "23e34ff7db90c457721655d7c20206e87633de36af173196ea7114d0e84092dd"
+        }
+      ]
     },
     {
       "id": "DIST-M02",
@@ -3391,6 +3448,80 @@
       "rationale": "S49:03 admits cache reuse; existing SBX-BUILD-OBSERVATION01/02 recheck only cache-miss build admission. The new late-abort guard is a separate cache-hit boundary.",
       "component_scope": "Actual owning Vitest test of production function with controlled asynchronous identity observation; no Docker workload.",
       "treatment": "INTRODUCED_CACHE_HIT_CANCELLATION_REFUSAL"
+    },
+    {
+      "transition_id": "PI-FILE-HOLD-RELEASE:01",
+      "owner": "pi",
+      "machine_id": "S02",
+      "task_ids": [
+        "PI-D02",
+        "PI-D04",
+        "PI-D05"
+      ],
+      "contract": {
+        "from": "An earlier write or edit has an unresolved outcome",
+        "event": "A new parent request targets the same file",
+        "guard": "The journal, worktree, target identity and active authority are current. The parent confirms release of the exact hold.",
+        "to": "Hold released with no new write",
+        "effects": "Record one exclusive release. Preserve the original claim and outcome. Report that a separate request and approval are required.",
+        "failure_retry": "Decline, lost authority, target drift or unavailable evidence leaves the hold in place. A release can never clear a command or an unverified process tree."
+      },
+      "source": [
+        {
+          "path": "plugins/ca-pi/tools/src/delegation-journal.ts",
+          "symbol": "openDelegationJournal",
+          "lines": "266-435"
+        },
+        {
+          "path": "plugins/ca-pi/tools/src/delegated-executor.ts",
+          "symbol": "createDelegatedExecutor",
+          "lines": "467-508"
+        }
+      ],
+      "source_refs": [
+        "bebc6011a6cf15c82f739a955307c9d6604f0c45:plugins/ca-pi/tools/src/delegation-journal.ts#openDelegationJournal",
+        "bebc6011a6cf15c82f739a955307c9d6604f0c45:plugins/ca-pi/tools/src/delegated-executor.ts#createDelegatedExecutor"
+      ],
+      "rationale": "A separate decision can end a file hold after the parent observes the target. The original interrupted operation remains uncertain.",
+      "component_scope": "Disk-backed journal and parent channel tests use temporary files, controlled tools and a simulated consent prompt.",
+      "treatment": "INTRODUCED_FILE_HOLD_RELEASE"
+    },
+    {
+      "transition_id": "PI-WINDOWS-START:01",
+      "owner": "pi",
+      "machine_id": "S13",
+      "task_ids": [
+        "PI-D03",
+        "PI-D04",
+        "PI-D05"
+      ],
+      "contract": {
+        "from": "The Windows supervisor is preparing a delegated command",
+        "event": "The start request may have reached the supervisor but the parent cannot authenticate the result",
+        "guard": "The last authority check allowed START. The response or process observation is missing or ambiguous.",
+        "to": "Command outcome unknown and dependent operations held",
+        "effects": "Attempt owned cleanup and hold dependent effects. Preserve the durable claim and record an unknown outcome where possible.",
+        "failure_retry": "A restart cannot replay the command. A verified refusal before START or a proven pre-spawn refusal has no command effect."
+      },
+      "source": [
+        {
+          "path": "plugins/ca-pi/tools/src/process-tree.ts",
+          "symbol": "spawnProcessTree",
+          "lines": "891-964"
+        },
+        {
+          "path": "plugins/ca-pi/tools/src/delegated-executor.ts",
+          "symbol": "createDelegatedExecutor",
+          "lines": "322-430"
+        }
+      ],
+      "source_refs": [
+        "bebc6011a6cf15c82f739a955307c9d6604f0c45:plugins/ca-pi/tools/src/process-tree.ts#spawnProcessTree",
+        "bebc6011a6cf15c82f739a955307c9d6604f0c45:plugins/ca-pi/tools/src/delegated-executor.ts#createDelegatedExecutor"
+      ],
+      "rationale": "S13 covers successful launch and refusal before launch. A lost response after START leaves the effect uncertain and needs separate handling.",
+      "component_scope": "The Windows tests exercise the supervisor protocol and the real journal through controlled process pipes. Installed-host observations remain separate.",
+      "treatment": "INTRODUCED_UNCERTAIN_COMMAND_START"
     }
   ],
   "evidence_records": [
@@ -3876,6 +4007,14 @@
       "qualification": false,
       "evidence": "docs/state-contracts-major/execution/evidence/acceptance-bindings-development-M0b0/development.json",
       "summary": "1115 merged; normalM Docs exact metadata mismatch locally repaired; HW04/NT04 and Q02 report bindings implemented with honest development evidence; no task/runtime epoch promotion."
+    },
+    {
+      "recorded_at": "2026-12-12T21:58:20+00:00",
+      "source_anchor": "24d304d371a41907d6524e60de27876457f0b0f9",
+      "kind": "PI_OFFLINE_INTERRUPTION_DEVELOPMENT",
+      "qualification": false,
+      "evidence": "docs/state-contracts-major/execution/evidence/qualification-24d304d3/pi-offline.json",
+      "summary": "Windows passed all 57 distinct selected checks. Linux passed 42 and skipped 15 Windows checks. The suite excluded installed and live Pi."
     }
   ],
   "scoped_blockers": [
@@ -3898,6 +4037,16 @@
       "id": "NORMAL21B_ADMISSION_QUALIFICATION",
       "scope": "Only installed13/native133 whole-run admission",
       "detail": "Trusted21b normal failed82/8/7. Local matching admission mechanisms repaired and tested, but final source and exact-head hosted required checks plus a genuinely successful trusted normal run remain required. No blind unchanged retry."
+    },
+    {
+      "id": "PI-HOST-AUDIT-1098",
+      "scope": "Installed Pi and live host checks",
+      "detail": "The audit of the locked Pi 1.5.0 distribution refused installation. A newer candidate also failed review. Require a reviewed host lock before running the installed suite."
+    },
+    {
+      "id": "PI-WINDOWS-CAPTURE-1098",
+      "scope": "Windows native shutdown diagnostics",
+      "detail": "The original test_rpc_native_shutdown_real_owned_node_handles_and_late_exit reached the five-second deadline at sdk-wait with no frames on one Windows machine, including unchanged PR code. Repeat on a second Windows image with the same timeout and capture the provider result. The cause remains open."
     }
   ],
   "unknown_outcomes": [
@@ -3934,9 +4083,9 @@
     }
   ],
   "next_actions": [
-    "Verify the recovery child against major/state-contracts and qualify its trusted integration push.",
-    "Renew only the exact assertions covered by authenticated jobs, archived results and checked source inputs. Resolve open implementation and test gaps.",
-    "Verify the installed, upgrade and rollback journeys. Hold the draft for participant testing and separate authorization."
+    "Check each child PR against major/state-contracts. After acceptance, verify the integration push and reconcile the site changes from main.",
+    "Qualify the 293 implemented rows and recheck the applicability of earlier observations. Accept only assertions covered by authenticated jobs and retained evidence for that source.",
+    "Resolve the Pi host audit and Windows diagnostics. Verify installation, upgrade and rollback before participant testing. Hold #1098 in draft for the maintainer's decision."
   ],
   "delivery_state": "DRAFT_PENDING_REQUALIFICATION_AND_PARTICIPANT_TESTING",
   "trusted_readiness_reference": null,
@@ -4328,6 +4477,30 @@
         "meaning": "Accounting obligations, not839 confirmed missing features."
       },
       "runtime_epoch_renewal": false
+    },
+    {
+      "source": "24d304d371a41907d6524e60de27876457f0b0f9",
+      "scope": "Review of PR #1098 before integration",
+      "observation": {
+        "path": "evidence/qualification-24d304d3/pi-offline.json",
+        "sha256": "b9ace28f604ad07066c954e4d275b128e0f8562b16d0d241f8e11fe18e87f87a"
+      },
+      "implementation": "Separated remote credentials from Git reads, aligned reviewer severity, serialized generated output, checked authority for route retirement, verified release identity and bytes, and revalidated Pi delegation. Qualification now checks the installed helper and named outcomes.",
+      "local_integrity": {
+        "frozen_files": 105,
+        "applicable": 850,
+        "stale": 1019,
+        "publication_readiness": "NOT_ASSESSED"
+      },
+      "hosted": {
+        "pr": 1165,
+        "source": "b1c90ace6480a588c47aae0edd7ca18654eb6c27",
+        "ci_run": 49021799205,
+        "docs_run": 49021799233,
+        "result": "SUCCESS",
+        "scope": "Earlier privacy and evidence-history changes only."
+      },
+      "runtime_epoch_renewal": false
     }
   ],
   "superseded_scoped_blockers": [
@@ -4394,7 +4567,7 @@
       "reason": "PR1114 exact head25b6747e passed whole CI43824929648 and Docs43824929589 (92success/8skip) and true-merged at27d38a2d. Its pending-child gate is settled. Separate failed normal integration43829498560/43829498531 and final program acceptance remain unresolved."
     }
   ],
-  "head_semantics": "Last committed controller/source anchor before this journal/diagnostics cohort. Original observations retain immutable epochs; physical overlays have separate exact hashes. Final committed source and hosted outcomes come from Git/provider.",
+  "head_semantics": "Last committed implementation before this checkpoint and the two new selection bindings. Git identifies the resulting commit. The integration head and prior observations keep their own identities.",
   "superseded_checkpoint_fields": [
     {
       "id": "before-job-log-transport-9f9cde6b",
@@ -5102,8 +5275,8 @@
     }
   ],
   "live_checkpoint": {
-    "recorded_at": "2026-12-12T19:38:00+00:00",
-    "controller_anchor": "e1bb06db345a37bba4d4396ed2f409b41a789009",
+    "recorded_at": "2026-12-12T21:58:20+00:00",
+    "controller_anchor": "24d304d371a41907d6524e60de27876457f0b0f9",
     "integration_commit": "e1bb06db345a37bba4d4396ed2f409b41a789009",
     "delivery_pr": 1098,
     "main_observed": "093eaeec33de77fb6443b3252bc6cb1413ff8df5",
@@ -5127,25 +5300,31 @@
     },
     "ledger_counts": {
       "TESTED": 121,
-      "PLANNED": 7,
-      "IMPLEMENTED": 284,
+      "IMPLEMENTED": 293,
       "PRESERVED": 1712,
       "NOT_APPLICABLE": 27,
       "INSTALLED_QUALIFIED": 9
     },
-    "planned_findings": [
-      "W-F02",
-      "W-F08",
-      "W-F09",
-      "SF13",
-      "SF14",
-      "C-F04",
-      "C-F05"
-    ],
+    "planned_findings": [],
     "original_unknown_outcomes": "Retain the four unresolved historical observations. A successful successor cannot identify an earlier failure cause.",
     "task_status_promotion": false,
     "main_merge": "HELD_FOR_PARTICIPANT_TESTING_AND_EXPLICIT_APPROVAL",
-    "publication": "NOT_AUTHORIZED"
+    "publication": "NOT_AUTHORIZED",
+    "new_implementation_traces": [
+      "C-F04",
+      "C-F05",
+      "SF13",
+      "SF14",
+      "W-F02",
+      "W-F08",
+      "W-F09"
+    ],
+    "new_transition_ids": [
+      "PI-FILE-HOLD-RELEASE:01",
+      "PI-WINDOWS-START:01"
+    ],
+    "local_observation": "docs/state-contracts-major/execution/evidence/qualification-24d304d3/pi-offline.json",
+    "participant_package": "No verified current download. Build and validate from the accepted source before handoff."
   },
   "checkpoint_history": [
     {
@@ -7193,6 +7372,57 @@
       },
       "superseded_delivery_state": "LOCAL_SUCCESSOR_VERIFIED_CHILD_MERGE_BLOCKED_MAIN_HELD",
       "reason": "Reconcile the actual integration head and unavailable hosted evidence. Historical observations remain scoped to their original sources."
+    },
+    {
+      "source_commit": "b1c90ace6480a588c47aae0edd7ca18654eb6c27",
+      "superseded_live_checkpoint": {
+        "recorded_at": "2026-12-12T19:38:00+00:00",
+        "controller_anchor": "e1bb06db345a37bba4d4396ed2f409b41a789009",
+        "integration_commit": "e1bb06db345a37bba4d4396ed2f409b41a789009",
+        "delivery_pr": 1098,
+        "main_observed": "093eaeec33de77fb6443b3252bc6cb1413ff8df5",
+        "unavailable_hosted_evidence": {
+          "observed_http_status": 404,
+          "run_ids": [
+            44347755000,
+            44425846015,
+            44437176108,
+            44473399830
+          ],
+          "distinct_proofs": 28,
+          "reference_count": 302,
+          "reopened_to_implemented": {
+            "findings": 38,
+            "machines": 20,
+            "transitions": 210,
+            "added_transitions": 16
+          },
+          "reason": "The original runs are no longer available to the authenticated verifier. Evidence history retains every original proof. Active references trace the owning files at the recorded implementation commits only. A fresh result must demonstrate the corresponding assertions."
+        },
+        "ledger_counts": {
+          "TESTED": 121,
+          "PLANNED": 7,
+          "IMPLEMENTED": 284,
+          "PRESERVED": 1712,
+          "NOT_APPLICABLE": 27,
+          "INSTALLED_QUALIFIED": 9
+        },
+        "planned_findings": [
+          "W-F02",
+          "W-F08",
+          "W-F09",
+          "SF13",
+          "SF14",
+          "C-F04",
+          "C-F05"
+        ],
+        "original_unknown_outcomes": "Retain the four unresolved historical observations. A successful successor cannot identify an earlier failure cause.",
+        "task_status_promotion": false,
+        "main_merge": "HELD_FOR_PARTICIPANT_TESTING_AND_EXPLICIT_APPROVAL",
+        "publication": "NOT_AUTHORIZED"
+      },
+      "superseded_delivery_state": "DRAFT_PENDING_REQUALIFICATION_AND_PARTICIPANT_TESTING",
+      "reason": "Seven finding implementations have source references. The two new Pi paths also need their own qualification."
     }
   ]
 }

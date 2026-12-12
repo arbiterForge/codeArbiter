@@ -3823,6 +3823,47 @@ class PiSandboxFiniteFindingRoutingTests(unittest.TestCase):
         "scope": "Real Docker overflow verifies exact target stop and another box's survival. Stubbed stop, removal and discovery failures verify typed overflow and abort, scoped re-observation, accurate diagnostics and no unrelated cleanup.",
     }
 
+    def test_pi_interruption_transitions_require_their_own_exact_windows_outcomes(self):
+        profile = "pi-tools-v1"
+        policy = owner.load_json(owner.ROOT / ".github/major-qualification-policy.json")
+        selection = owner.validate_selections(owner.load_json(owner.ROOT / ".github/major-test-selections.json"))
+        expected = {
+            "disposition:added_transitions:PI-FILE-HOLD-RELEASE:01": (
+                13, "a new parent consent may release only the exact retained file hold (changed)"),
+            "disposition:added_transitions:PI-WINDOWS-START:01": (
+                15, "Windows ambiguous START with lost STARTED stays uncertain across restart and cannot replay"),
+        }
+        groups = [g for g in selection if expected.keys() & set(g["cells"])]
+        self.assertEqual(len(groups), len(expected))
+        for cell, (size, witness) in expected.items():
+            group, = [g for g in groups if g["cells"] == [cell]]
+            self.assertEqual(group["job"], owner.TS_PROFILE_JOBS[profile])
+            self.assertEqual(group["job"], policy["cell_job_bindings"][cell])
+            self.assertEqual(group["payload_name"], owner.TS_PROFILE_PAYLOADS[profile])
+            self.assertEqual(group["observation"], "pi-tools")
+            self.assertEqual(group["proof_kind"], "source-test")
+            self.assertEqual(len(set(group["selectors"])), size)
+            self.assertTrue(any(case.endswith(witness) for case in group["selectors"]))
+            for selector in group["selectors"]:
+                self.assertIn(selector.removeprefix("vitest:").split(":", 1)[0], owner.TS_PROFILE_PATHS[profile])
+        with vitest_source_fixture(profile) as fixture:
+            observed, _, _, build = self.fixture_report(fixture, groups)
+            self.assertEqual({r["cell"] for r in build()["results"]}, expected.keys())
+            for index, group in enumerate(groups):
+                for selector in group["selectors"]:
+                    altered = copy.deepcopy(groups)
+                    altered[index]["selectors"].remove(selector)
+                    with self.subTest(omitted=selector), self.assertRaisesRegex(ValueError, "complete exact finite finding"):
+                        build(selected=altered)
+                    skipped = copy.deepcopy(observed)
+                    next(item for item in skipped["tests"] if item["id"] == selector)["result"] = "skipped"
+                    with self.subTest(skipped=selector), self.assertRaisesRegex(ValueError, "selected named test"):
+                        build(o=skipped)
+                swapped = copy.deepcopy(groups)
+                swapped[index]["selectors"] = groups[1 - index]["selectors"]
+                with self.assertRaisesRegex(ValueError, "complete exact finite finding"):
+                    build(selected=swapped)
+
     def test_original_sandbox_deadline_and_cache_rows_use_existing_observer(self):
         history = owner.ROOT / 'docs/state-contracts-major/execution/evidence'
         deadlines = history / 'farm-sandbox-remaining-ae237d'
