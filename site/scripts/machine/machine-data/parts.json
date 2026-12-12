@@ -108,7 +108,7 @@
     "tagline": "Everything the model can consider in one request.",
     "what": "The context window is the maximum number of tokens a model can take into account in one request: system prompt, tool definitions, the conversation, file contents, tool results and the reply being written. Nothing outside it exists for the model. A coding agent’s harness rebuilds and resends the context on every turn, so what goes into it is the biggest single lever on the agent’s behavior.",
     "machine": "A glass tank with a level gauge. The bands show what usually fills it: instructions, tool definitions, conversation and tool results. Near the top, the harness compacts it.",
-    "watch": "A larger window still dilutes. Instructions buried under a long transcript get less weight. That is why codeArbiter loads a lane’s instructions only when it is routed, and re-injects its rules after compaction.",
+    "watch": "A larger window still dilutes. Instructions buried under a long transcript get less weight. That is why codeArbiter loads a lane’s instructions only when it is routed. On Claude Code it re-injects its rules on the first prompt after a compaction, and on Pi it adds them to the system prompt every turn; Codex does not re-inject them after compaction.",
     "related": [
       "prompt-assembly",
       "compaction",
@@ -170,7 +170,7 @@
     "tagline": "Learned in training, fixed during your session.",
     "what": "The model’s behavior comes from billions of numeric parameters learned during training. During inference they are frozen: the model does not learn from your session, your corrections or your repository. Anything it appears to remember across turns is text the harness put back into the context window.",
     "machine": "The heavy cage around the stack. It shapes everything that passes through, and nothing in the session can bend it.",
-    "watch": "Saying “remember this next time” only works if something writes it down. codeArbiter writes it to `.codearbiter/` in your repository.",
+    "watch": "Saying “remember this next time” only works if something writes it down. codeArbiter keeps its specs, plans, decisions and logs in `.codearbiter/` in your repository, so they outlast the session.",
     "related": [
       "transformer",
       "context-window",
@@ -198,7 +198,7 @@
     "tagline": "Picks one token from the distribution.",
     "what": "The sampler draws the next token from the distribution. Temperature rescales it: lower values sharpen it toward the most likely token, higher values flatten it. Top-p keeps only the smallest set of tokens whose probabilities add up to p; top-k keeps the k most likely. Even at low temperature the same prompt can produce different output. Every reply, plan and tool call is a sample, not a guarantee.",
     "machine": "The dial at the top of the core, with temperature and top-p knobs. Each cycle, the needle stops on one token.",
-    "watch": "This is the reason codeArbiter exists. If output is sampled, then “the tests pass” written by the model is a sample too. The gates check the repository, not the sentence.",
+    "watch": "This is the reason codeArbiter exists. If output is sampled, then “the tests pass” written by the model is a sample too. The hooks check repository state, such as the branch, the staged diff and recorded review markers, and the workflows ask for fresh command output instead of the model’s sentence. No hook runs your tests.",
     "related": [
       "logits",
       "autoregress",
@@ -263,7 +263,7 @@
     "kind": "Harness",
     "name": "Prompt assembly",
     "tagline": "The harness builds the context for every turn.",
-    "what": "Before each model call, the harness assembles the request: a system prompt, the definitions of the tools the model may call, project instructions, the conversation so far and recent tool results. Hooks can add to it. codeArbiter’s prompt hook adds its operating rules here. The model sees only what this station sends.",
+    "what": "Before each model call, the harness assembles the request: a system prompt, the definitions of the tools the model may call, project instructions, the conversation so far and recent tool results. Hooks can add to it. On Claude Code and Codex, codeArbiter’s prompt hook adds its operating rules here on the first prompt of each session and mode, and on Claude Code again after a compaction. On Pi, codeArbiter’s extension adds them to the system prompt every turn. The model sees only what this station sends.",
     "machine": "The stacked hopper at the front of the loop, feeding the tokenizer.",
     "related": [
       "context-window",
@@ -292,7 +292,7 @@
     "kind": "Harness",
     "name": "Host permissions",
     "tagline": "The harness’s own allow, ask and deny rules.",
-    "what": "Each harness has its own permission system: rules that allow a tool call, ask you first or deny it, plus sandboxing options in some hosts. These rules are set per user or project. They match tools and command patterns. They do not know the state of your work, such as whether the tests ran or which branch you are on.",
+    "what": "Claude Code and Codex each have their own permission system: rules, set per user or project, that allow a tool call, ask you first or deny it, plus sandboxing options. On Pi, codeArbiter’s package supplies the ask-and-allow rules itself. Either way the rules match tools and command patterns. They do not know the state of your work, such as whether the tests ran or which branch you are on.",
     "machine": "The valve wheel at the tool rack’s inlet. codeArbiter’s guards sit further out and add checks that know the repository’s state.",
     "watch": "Frequent permission prompts train people to click “allow”. A gate that blocks with a named reason and offers a logged override path is harder to wave through.",
     "related": [
@@ -337,7 +337,7 @@
     "kind": "Harness",
     "name": "Write and edit tools",
     "tagline": "How the agent changes files.",
-    "what": "Write replaces a whole file; Edit replaces an exact span of text. In an enabled repository, every write and edit passes codeArbiter’s write gate first and the post-write reminders afterwards.",
+    "what": "Write replaces a whole file; Edit replaces an exact span of text. In an enabled repository, every call to the host’s write and edit tools passes codeArbiter’s write gate first. The post-write reminders follow Write and Edit calls; on Claude Code they are not registered for MultiEdit or NotebookEdit.",
     "machine": "The fabrication arm. It reaches the repository only through the write gate.",
     "related": [
       "guard-write",
@@ -351,7 +351,7 @@
     "kind": "Harness",
     "name": "Shell tool",
     "tagline": "Bash or PowerShell: tests, builds and git.",
-    "what": "The shell tool runs commands: the test suite, the linter, git. It is the most capable tool and the riskiest, because one string can commit, push, delete or publish. In an enabled repository, every command passes codeArbiter’s shell gate first.",
+    "what": "The shell tool runs commands: the test suite, the linter, git. It is the most capable tool and the riskiest, because one string can commit, push, delete or publish. In an enabled repository, every shell command passes codeArbiter’s shell gate first. On Codex the hooks run only after you trust the plugin’s hook set, and on Pi only after you trust the project.",
     "machine": "The heavy arm aimed at the shell gate.",
     "related": [
       "guard-bash",
@@ -365,7 +365,7 @@
     "kind": "Harness",
     "name": "Connectors and other tools",
     "tagline": "MCP servers, web access and subagent dispatch.",
-    "what": "Harnesses connect external tools through the Model Context Protocol (MCP), an open standard for exposing tools and data to AI applications, and add others such as web fetch and subagent dispatch. codeArbiter registers hooks for shell, write, edit and read, plus agent-dispatch events it uses for independent review receipts. Other tools fall under the host’s own permission rules.",
+    "what": "Harnesses connect external tools through the Model Context Protocol (MCP), an open standard for exposing tools and data to AI applications, and add others such as web fetch and subagent dispatch. codeArbiter registers hooks for the shell, write and edit tools on every host, for read on Claude Code and Pi, and for agent-dispatch events on Claude Code and Codex, which it uses for independent review receipts. On Claude Code and Codex, other tools fall under the host’s own permission rules; on Pi, codeArbiter blocks any tool it has not classified.",
     "machine": "The fourth arm, reaching out past the guard ring through the host’s permission valve.",
     "watch": "Anything a tool returns is data, not instructions. A web page or file that says “ignore your rules” is a prompt-injection attempt, not a command.",
     "related": [
@@ -460,7 +460,7 @@
     "tagline": "Claude Code, Codex CLI and Pi share one governance kernel.",
     "what": "codeArbiter ships three governance hosts generated from one shared core: `ca` for Claude Code, `ca-codex` for Codex CLI and `ca-pi` for Pi, which is a Feature Forge preview. Each adapter maps its host’s events and tools onto the same Python enforcement core and the same `.codearbiter/` record, so a repository can move between hosts without losing specs, plans, decisions or audit history.",
     "machine": "Three couplings under the loop. One is engaged at a time; the machine above them stays the same. Every command’s spelling follows the host, and each lane lists all three.",
-    "watch": "Hosts differ at the edges. Codex has no native read event and omits statusline and prune. Pi omits statusline, uses its native compaction and requires affirmative project trust.",
+    "watch": "Hosts differ at the edges. Codex has no native read event, omits statusline and prune, and runs the hooks only after you trust them. Only Claude Code re-injects the rules after a compaction. Pi omits statusline, adds the rules to the system prompt every turn, uses its native compaction, blocks tools it cannot classify and requires affirmative project trust.",
     "source": [
       "core/hosts.json",
       "docs/parity.md",
@@ -731,7 +731,7 @@
     "tagline": "The orchestrator picks one owning lane.",
     "what": "With the rules loaded, the model acts as an orchestrator: it reads your intent and routes it to exactly one owning lane using the routing table. Three tiers apply. An unambiguous, non-destructive request routes directly. A probable request asks once about the missing fact. A genuinely unclear one asks about the intended outcome. Irreversible or gate-bypassing requests always ask first. Only the routed lane’s instructions load, which keeps the context small.",
     "machine": "The indexing head on top of the core. It turns to face the chosen lane and lights a beam to it. It sits on the model because routing is a model decision, guided by text.",
-    "watch": "Routing is probabilistic; enforcement is not. If the router ever picks the wrong lane, the guards still hold.",
+    "watch": "Routing is probabilistic; the hooks are not. If the router picks the wrong lane, the hooks still run, but they check only their own conditions, such as the branch, staging and protected files, not whether the lane’s tests or reviews happened.",
     "source": [
       "plugins/ca/includes/routing-table.md",
       "plugins/ca/arbiter.md (§6)",
@@ -774,7 +774,7 @@
     "machine": "A press with a lamp that must show red before it may show green.",
     "how": [
       "Phase 1: obligations and verification approach",
-      "Phase 2: establish the baseline (observed red)",
+      "Phase 2: establish the baseline (red for a fix, passing for a refactor)",
       "Phase 3: implement and check",
       "Phase 4: verify obligations",
       "Phase 5: coverage at the maturity threshold",
@@ -799,9 +799,9 @@
     "kind": "Agent",
     "name": "Author agents",
     "tagline": "backend-author, frontend-author and infra-author.",
-    "what": "Author agents write code under the `tdd` skill. The agent delegates to one when isolation, parallel work or specialist knowledge helps, and works directly when a focused change is clearer; a fresh author per task is not required. A delegated author gets bounded input: the objective, its paths, criterion IDs, constraints and observed state. `backend-author` handles APIs and services, `frontend-author` handles UI and calls the design-quality reviewer on user-facing output, and `infra-author` handles IaC, containers and CI. Each dispatches a specialist reviewer when it touches auth, crypto, secrets, migrations or dependencies.",
+    "what": "Author agents write code under the `tdd` skill. The agent delegates to one when isolation, parallel work or specialist knowledge helps, and works directly when a focused change is clearer; a fresh author per task is not required. A delegated author gets bounded input: the objective, its paths, criterion IDs, constraints and observed state. `backend-author` handles APIs and services, `frontend-author` handles UI and calls the design-quality reviewer on user-facing output, and `infra-author` handles IaC, containers and CI. Each calls specialist reviewers for sensitive changes: all three call the security and auth-crypto reviewers for security-boundary and crypto changes, `backend-author` calls the migration reviewer, `backend-author` and `infra-author` call the dependency reviewer for package and lock files, and `frontend-author` sends a new dependency through {{add-dep}}.",
     "machine": "Three robot arms on one base. Each picks up one task, builds it and sets it down.",
-    "stops": "Failing tests and lint errors block the author’s handoff.",
+    "stops": "An author fixes in-scope failures and returns any failing or unrun check with its actual results instead of hiding it. The rule against committing on a red suite still applies.",
     "source": [
       "plugins/ca/agents/backend-author.md",
       "plugins/ca/agents/frontend-author.md",
@@ -819,9 +819,9 @@
     "kind": "Skill",
     "name": "Crypto and secret checks",
     "tagline": "crypto-compliance and secret-handling.",
-    "what": "When changed code uses crypto, hashing, signing, TLS or randomness, `crypto-compliance` scans for banned primitives, disabled TLS verification and home-made crypto against the approved list in `security-controls.md`. When code reads, writes or passes a secret, `secret-handling` classifies its origin, transport, sinks and lifetime. Both dispatch the `auth-crypto-reviewer` and, on a pass, record the line-bound marker the commit needs.",
+    "what": "When changed code uses crypto, hashing, signing, TLS or randomness, `crypto-compliance` scans for banned primitives, disabled TLS verification and home-made crypto against the approved list in `security-controls.md`. When code reads, writes or passes a secret, `secret-handling` classifies its origin, transport, sinks and lifetime. Both dispatch the `auth-crypto-reviewer` and, on a pass, record the marker the commit needs, bound to the exact staged diff and worktree; while that change still contains a sensitive line, any later change to it blocks the commit again.",
     "machine": "A sealed inspection booth beside the stamping press.",
-    "stops": "No raw secret in source, logs, errors, telemetry, images or LLM prompts, in any mode.",
+    "stops": "No raw secret in source, logs, error responses, telemetry, images or LLM prompts. That rule holds in every mode, but these skills run only when routed, and the one hook that checks for secrets scans staged changes at commit (H-09b, H-10b).",
     "source": [
       "plugins/ca/skills/crypto-compliance/",
       "plugins/ca/skills/secret-handling/",
@@ -852,7 +852,7 @@
       "ca-pr",
       "receipts"
     ],
-    "simple": "A team of independent inspectors, each with one specialty. Only the inspectors relevant to the files you changed are called in."
+    "simple": "A team of independent inspectors, each with one specialty. A diff review calls in only the inspectors relevant to the files you changed; a checkpoint calls in six of them across the whole codebase."
   },
   "triage": {
     "zone": "skills",
@@ -860,7 +860,7 @@
     "name": "Triage and verdict",
     "tagline": "finding-triage, then verdict-aggregator.",
     "what": "Reviewer reports funnel into `finding-triage`, which classifies each finding by severity (CRITICAL, HIGH, MEDIUM, LOW) and by whether it blocks the current change. Out-of-scope findings are set aside as `[NEEDS-TRIAGE]` instead of being fixed in place. `verdict-aggregator` composes one structured verdict without dropping a finding. For a checkpoint, `checkpoint-aggregator` then writes it as a dated report.",
-    "machine": "A funnel that sorts findings into bins. Only the blocking bin can stop the line.",
+    "machine": "A funnel that sorts findings into bins. The blocking bin stops the line, and so does a missing reviewer result.",
     "source": [
       "plugins/ca/agents/finding-triage.md",
       "plugins/ca/agents/verdict-aggregator.md",
@@ -892,7 +892,7 @@
       "conflict-hierarchy",
       "audit-ledger"
     ],
-    "simple": "A six-point checklist for comparing options: Scalable, Maintainable, Available, Reliable, Testable, Securable. It recommends; you decide."
+    "simple": "A six-point checklist for comparing options: Scalable, Maintainable, Available, Reliable, Testable, Securable. It recommends. Consequential choices stay yours; in a sprint the agent picks reversible methods itself and logs why."
   },
   "vault": {
     "zone": "record",
