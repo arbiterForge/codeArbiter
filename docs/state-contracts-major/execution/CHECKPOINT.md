@@ -1,5 +1,15 @@
 # State-contract program checkpoint
 
+## December 12, 2026 · PR #1098
+
+The integration branch is at `e1bb06db`. [PR #1098](https://github.com/arbiterForge/codeArbiter/pull/1098) stays in draft for participant testing and explicit approval. Publication requires separate authorization.
+
+The authenticated verifier received HTTP 404 on the original job lookup. GitHub also returned 404 for runs `44347755000`, `44425846015`, `44437176108` and `44473399830`. Current Actions reads succeeded. These observations do not establish why the records are unavailable.
+
+The [ledger](coverage-ledger.json) retains the 302 original references in the history of the 284 affected rows. Those rows now trace their implementation at the original commits. Restoring tested status requires fresh evidence for the relevant assertions from a trusted push. The seven planned findings are W-F02, W-F08, W-F09, SF13, SF14, C-F04 and C-F05. The implementation record, historical unknowns and release gates remain separate in [progress](progress.json).
+
+The [public copies](public-copies.json) omit personal identifiers. Original proofs keep their original digests and use an explicit retention commit. Earlier checkpoints below describe their own revisions.
+
 ## November 17 hosted follow-up
 
 The original Docs, Farm, Sandbox and Pi tool audits accepted only the approved picomatch advisory. The three plain tool production audits reported zero vulnerabilities. Windows Pi RPC and shutdown passed, as did Windows Hook isolation and Linux and macOS Hook checks. [Child CI](https://github.com/arbiterForge/codeArbiter/actions/runs/44215833586) · [Docs CI](https://github.com/arbiterForge/codeArbiter/actions/runs/44215833774)
@@ -10,7 +20,7 @@ The 120 affected source bindings were refreshed. All 1,739 source records verify
 
 ## November 17 scoped audit approval
 
-Brennon approved GHSA-fc5q-39xc-vjpf at high severity through November 24, 2026 for four exact lockfiles. The shared checker verified current npm reports for the Docs graph and all three plugin build and test toolchains. The three plain npm tool production audits passed independently. The approval expires automatically and a changed lockfile fails the gate. [GitHub advisory](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+The maintainer approved GHSA-fc5q-39xc-vjpf at high severity through November 24, 2026 for four exact lockfiles. The shared checker verified current npm reports for the Docs graph and all three plugin build and test toolchains. The three plain npm tool production audits passed independently. The approval expires automatically and a changed lockfile fails the gate. [GitHub advisory](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
 
 The ledger refresh updates 393 affected source records. The original source reader verified all 1,739 records. Historical runtime results retain their original source and CI bindings. Fresh hosted checks are required before #1119 can merge.
 
@@ -40,7 +50,7 @@ The current local successor binds a finite W-F03 original policy observation, se
 
 Eight remaining native transitions now have exact six-platform named test compositions at original D482.133 native component records and7 bookmark/directory records receive same-status successors with old history preserved, replacing expired/near-expiry artifacts without new execution.49 findings remain PLANNED; this is accounting, not49 missing features.65 changed source-only bindings have provisional clause reassessment and require successors at the actual new committed code/docs epoch.
 
-The original D482 CI passed. Docs attempt1 failed a Generator timeout; one failed-only retry passed at attempt2. The retained successful browser/report is still attempt1, not a new browser run or final-main Pages qualification.1119 head304 had86 successful checks,2 failures and11 skips: Windows Pi EOF was primary and merge readiness consequential. The current successor requires original staged admission and fresh exact-head CI/Docs before authorized integration merge. #1098 remains held from main for Brennon testing; publication is unauthorized. [Current development observations](evidence/observer-wording-304/development.json).
+The original D482 CI passed. Docs attempt1 failed a Generator timeout; one failed-only retry passed at attempt2. The retained successful browser/report is still attempt1, not a new browser run or final-main Pages qualification.1119 head304 had86 successful checks,2 failures and11 skips: Windows Pi EOF was primary and merge readiness consequential. The current successor requires original staged admission and fresh exact-head CI/Docs before authorized integration merge. #1098 remains held from main for participant testing; publication is unauthorized. [Current development observations](evidence/observer-wording-304/development.json).
 
 ## Previous retained checkpoint
 
@@ -54,11 +64,11 @@ The prune hook now refuses canonical prefix siblings such as `.claude-other` bef
 
 60 additional source mappings complete current-source coverage of the remaining hook/work machines and edges:777 source records authenticate privately, and57 PLANNED dispositions remain (49 findings,8 native transitions). All28 previously advanced rows and their evidence histories remain exact. Source conformance does not promote tasks, runtime, installed hosts or participant acceptance. [Current observations](evidence/remaining-source60-followup/development.json).
 
-The original normal `d4822a56` Docs run failed one Generator checksum-drift rejection test on its five-second limit (1570 passed,1 failed), with no checksum mismatch assertion reported; cause remains unknown. The separate #1119 Docs run succeeded. Both original CI watches remain distinct and pending at this checkpoint. #1098 remains draft and held from `main` for Brennon testing; publication is unauthorized.
+The original normal `d4822a56` Docs run failed one Generator checksum-drift rejection test on its five-second limit (1570 passed,1 failed), with no checksum mismatch assertion reported; cause remains unknown. The separate #1119 Docs run succeeded. Both original CI watches remain distinct and pending at this checkpoint. #1098 remains draft and held from `main` for participant testing; publication is unauthorized.
 
 ## Previous retained checkpoint
 
-PR #1118 merged into `major/state-contracts` at `d4822a56` after its original exact-head CI and Docs passed: 88 checks passed, 11 skipped. Fresh premerge verification also checked every reported context and the required merge gate. #1098 remains draft and held from `main` for Brennon testing; publication is unauthorized.
+PR #1118 merged into `major/state-contracts` at `d4822a56` after its original exact-head CI and Docs passed: 88 checks passed, 11 skipped. Fresh premerge verification also checked every reported context and the required merge gate. #1098 remains draft and held from `main` for participant testing; publication is unauthorized.
 
 The next child contains committed mode exit/entry audit pairs and regular-file work adoption acquisition, generated across all three hosts. Actual original regressions, focused checks and independent code reviews are retained at their exact epochs. Recovery retains its queue, dual-storage-denial, crash/concurrency and platform/ancestor limits. The public Farm warning now agrees with existing run-ID refusal. These repairs are implemented; they are not future implementation tasks.
 
@@ -68,7 +78,7 @@ The original trusted normal run for `d4822a56` has started. Its exact-package in
 
 ## Previous retained checkpoint
 
-PR #1117 merged into `major/state-contracts` at `ac826ed2` after exact-head CI and Docs passed: 92 checks passed, 8 skipped. Its true merge preserves source ancestry. The original normal integration Docs run passed; CI remains running with a confirmed Linux installed Pi failure. The failing phase is under original log/artifact inspection. Main #1098 stays held for Brennon testing.
+PR #1117 merged into `major/state-contracts` at `ac826ed2` after exact-head CI and Docs passed: 92 checks passed, 8 skipped. Its true merge preserves source ancestry. The original normal integration Docs run passed; CI remains running with a confirmed Linux installed Pi failure. The failing phase is under original log/artifact inspection. Main #1098 stays held for participant testing.
 
 This local follow-up fixes legacy statusline uninstall overwriting a later user choice and link-audit filesystem escape, including Windows separators. Named original regressions and independent reviews are retained; all 82 statusline module tests pass, and the reviewed link-audit candidate has 40 passing focused tests plus scoped type checking. No installed/global-host acceptance follows from owned fixtures. Farm run-ID recovery wording and the Codex persona manual hint are corrected through their maintained owners.
 
@@ -80,7 +90,7 @@ Local code commits EA9 and59d856cb repair owned shard cleanup, repeated immutabl
 
 The local source ledger records170 additional source-only dispositions:160PRESERVED and10narrowNOT_APPLICABLE. PLANNED accounting is583 (49findings/116machines/418transitions). Source-only assessment does not qualify runtime, host, task, human or release acceptance. Thirteen current source-only bindings supersede old active proofs after the CI argument repair; historical packets remain unchanged. [Source and code observations](evidence/source170-followup/development.json).
 
-PR1116 is merged into integration atA713 after92PASS8SKIP. Its separate trusted normal run failed: combined88PASS4FAIL10SKIP. Three primary failures were Windows shutdown, Darwin shell expansion and Linux bytes serialization after the installed RPC passed. Actual parent TUI did not execute. The two setup defects and diagnostic loss are repaired locally; original failures remain retained. Main1098 stays OPEN/DRAFT and held for Brennon testing; publication unauthorized.
+PR1116 is merged into integration atA713 after92PASS8SKIP. Its separate trusted normal run failed: combined88PASS4FAIL10SKIP. Three primary failures were Windows shutdown, Darwin shell expansion and Linux bytes serialization after the installed RPC passed. Actual parent TUI did not execute. The two setup defects and diagnostic loss are repaired locally; original failures remain retained. Main1098 stays OPEN/DRAFT and held for participant testing; publication unauthorized.
 
 The code-only candidate original owner PASSED105frozen/1407records/489applicable/918stale; the earlier combined source170 prospective candidate PASSED1577/659/918 and strict259source projections. Final source13 stage checks and exact-head hosted CI are separate from these observations. Task states remain72IMPLEMENTED_UNQUALIFIED/9IN_PROGRESS/Q03NOT_STARTED.
 
