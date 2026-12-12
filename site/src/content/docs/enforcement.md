@@ -52,7 +52,7 @@ codeArbiter is dormant until a repository opts in. Every enforcement hook calls 
 
 - **Opt-in by file, not by install.** Installing the plugin does not enforce anything. On Claude Code and Codex, enforcement begins the moment `CONTEXT.md` declares the repo enabled. Pi reads activation when a session starts, so a Pi session that started before the opt-in stays inert, and enforcement begins with the next session.
 - **Persona injection.** On an enabled repo, codeArbiter adds its safety core and the current mode's persona to the model's context. On Claude Code and Codex the prompt hook does this the first time a session prompts in each mode; returning to a mode it has already added adds nothing, and on Claude Code a compaction starts that count again. On Pi, in a session that started with Pi's affirmative project trust, the persona is part of each run's system prompt; trust granted mid-session takes effect in the next session. The hooks decide the same whichever persona mode is on.
-- **Malformed frontmatter fails loud.** A frontmatter block that opens (`---` on line 1) but never closes is surfaced as a malformed-state error, not silently treated as disabled. A file with no frontmatter at all is simply dormant.
+- **Malformed frontmatter fails loud on Claude Code and Codex.** A frontmatter block that opens (`---` on line 1) but never closes leaves every guard off, as if the flag were absent. On Claude Code and Codex, session start reports it as a malformed-state error rather than staying silent; Pi stays dormant without a message. A file with no frontmatter at all is simply dormant.
 
 <figure class="ca-diagram">
   <img
@@ -78,21 +78,21 @@ escape hatch only for gates that permit bypass; H-18 deliberately does not.
 | **H-02** | No force-push. The guard refuses `--force`, `--force-with-lease`, `--force-if-includes`, a bare `-f` and a forcing `+refspec`. |
 | **H-03** | No wildcard staging. Blocks the flag forms (`-A`, `--all`, `-u`, `.`) and the argument forms (globs, directories, pathspec magic). Staging must name files. |
 | **H-05** | Append-only audit logs (`overrides.log`, `triage.log`, `gate-events.log`, `sprint-log.md`, `decisions/decision-log.md` and `decisions/adr-lifecycle.jsonl`). The Write/Edit flank refuses an overwrite, a patch, MultiEdit, `replace_all`, an **empty-`old_string` Edit** (not a verifiable append) and any Edit that does not extend the log's real last lines. The shell flank refuses the common rewrites that spell a log's path; it is a string check, so it reads a command only as written. |
-| **H-09b / H-10b** | Crypto and secret commit gate. A commit that introduces a crypto/TLS or secret line is blocked unless the crypto-compliance / secret-handling gate has recorded a pass for **those exact lines**. |
+| **H-09b / H-10b** | Crypto and secret commit gate. A commit that introduces a crypto/TLS or secret line is blocked unless the crypto-compliance / secret-handling gate has recorded a pass for **that exact staged change**. |
 | **H-11** | ADRs are authored only via `/ca:adr`. Both the shell flank (redirects, `cp`, `rm`, `sed -i` into `decisions/`) and the Write/Edit flank are guarded; the skill drops a fresh authoring marker first. |
 | **H-14** | Migration review. A commit staging a database migration is blocked unless a migration-review pass is recorded for that file's current content. |
 | **H-18 / H-19** | H-18 refuses a Write or Edit that would remove or alter the `arbiter: enabled` frontmatter in `.codearbiter/CONTEXT.md`, any patch to that file, and the common shell rewrites that spell its path; the shell side is a string check, so it reads a command only as written. H-19 blocks common gate-pass marker forge paths as cooperative attestation; a determined same-user process remains outside that guarantee. |
 | **H-20** | Refuses a `git commit` that carries `--no-verify` or `-n`, and a `git push` that carries `--no-verify`, since either would skip the repository's pre-commit or pre-push backstop. |
 | **H-21** | A write or edit envelope the host adapter cannot decompose into guardable per-file operations is refused instead of being allowed through uninspected. Retry as a plain supported patch or split the operation. |
 
-H-09b/H-10b is digest-bound: a recorded pass covers only the exact sensitive lines it approved, which closes a time-of-check / time-of-use gap between approval and commit. ADR-0008 co-locates selected work state with its commit: the legacy writer owns `open-tasks.md` until explicit adoption, then native work records own progress. For the design rationale, see [Selected Hardening Notes](/concepts/hardening-history/).
+H-09b/H-10b is digest-bound: a recorded pass is bound to the exact staged change and to each sensitive line in it, so while the staged change still contains a sensitive line, any later addition, removal or edit needs a new pass. That closes a time-of-check / time-of-use gap between review and commit. ADR-0008 co-locates selected work state with its commit: the legacy writer owns `open-tasks.md` until explicit adoption, then native work records own progress. For the design rationale, see [Selected Hardening Notes](/concepts/hardening-history/).
 
 ## Advisory, non-blocking reminders
 
 `post-write-edit.py` (`PostToolUse(Write|Edit)`) surfaces reminders right after a write. These **never block**. They nudge so the blocking gate is not a surprise at commit time.
 
 - **H-09 / H-10:** crypto/TLS or secret pattern touched. Run the gate now; the commit will block until a pass is recorded.
-- **H-12:** the file is governed by an accepted ADR (`governs:` glob). Route to `/ca:reconcile` or `/ca:adr` rather than drift.
+- **H-12:** the file is governed by an ADR that is not superseded or rejected (`governs:` glob). Route to `/ca:reconcile` or `/ca:adr` rather than drift.
 - **H-15:** CI/CD workflow changed. Dispatch `security-reviewer` before the PR merges.
 - **H-16:** deployment / IaC manifest changed. Same.
 - **H-17:** authentication/authorization logic touched (narrow, high-signal patterns only).
@@ -139,9 +139,9 @@ module-identity check proves self-consistency between the operator-launched Pi C
 package root, and reported version. It does **not** prove publisher authenticity. Verify the
 installed source separately with `pi list` and `pi config`.
 
-## Fail-loud, never silently dormant
+## Fail-loud, and when the guards stand down
 
-The hooks fail loud: a blocking gate prints `BLOCKED [H-NN]: …` to stderr and exits 2. The one deliberate fail-*open* is hook-input parsing. A malformed stdin must not brick the session by blocking every subsequent tool call (documented in `_hooklib.read_input()`).
+The hooks fail loud: a blocking gate prints `BLOCKED [H-NN]: …` to stderr and exits 2. On Claude Code, the one deliberate fail-*open* is hook-input parsing: a malformed stdin must not brick the session by blocking every subsequent tool call (documented in `_hooklib.read_input()`). Codex's adapter fails closed instead on input it cannot route, and Pi blocks every mutating tool call when its bridge, Python 3 or Git is unavailable. Activation is separate: a malformed CONTEXT.md leaves every guard off on every host, and on Claude Code a machine without a working Python 3 runs no guard at all (see [Compatibility](/getting-started/compatibility/)).
 
 Enforcement is resilient to host interpreter conventions. Claude Code carries its tested
 interpreter fallback. Codex registers one OS-specific command per event (`python3` on POSIX,

@@ -50,16 +50,16 @@
     "zone": "you",
     "kind": "You",
     "name": "Irreversible-action key",
-    "tagline": "Merges, deletions, releases and overrides always ask first.",
-    "what": "Some actions cannot be cleanly undone: merging to the default branch, deleting a branch or worktree, publishing a release or tag, and the logged bypass itself. codeArbiter asks for explicit confirmation before each of these, even when your intent is obvious. The confirmation is the gate, not friction.",
+    "tagline": "Merges, deletions, releases and overrides need your explicit authority.",
+    "what": "Some actions cannot be cleanly undone: merging to the default branch, deleting a branch or worktree, publishing a release or tag, and the logged bypass itself. codeArbiter takes each one only with your explicit authority, even when your intent is obvious. For a merge, an explicit grant you gave earlier for the same outcome and scope still counts. On Claude Code and Codex this is a rule the agent follows, not a hook check; on Pi the extension also asks you before each push, release or external command in its execute mode. Your authority is the gate, not friction.",
     "machine": "A gold key switch beside the lever. The machine can bring work right up to the key, but only you can turn it.",
     "how": [
       "The lane prepares the action and shows exactly what will happen.",
       "You confirm or decline in the conversation.",
       "Only then does the action run, and the evidence is recorded."
     ],
-    "stops": "No confirmation, no action. Green CI alone never authorizes a merge.",
-    "watch": "Clarity and risk are separate axes. A perfectly clear request to merge still asks first.",
+    "stops": "No explicit authority, no action. Green CI alone never authorizes a merge.",
+    "watch": "Clarity and risk are separate axes. Obvious intent is not authority: a merge goes ahead only on an explicit grant from you, given now or earlier for the same outcome and scope.",
     "source": [
       "plugins/ca/includes/safety-core.md (§6 Irreversible actions)",
       "plugins/ca/arbiter.md (Destructive operations)"
@@ -478,9 +478,9 @@
     "kind": "Enforcement",
     "name": "Enforcement core",
     "tagline": "Small, readable Python guards that run outside the model.",
-    "what": "codeArbiter’s enforcement core is a set of small Python 3 scripts, standard library only, registered as host hooks. They read the event, repository files and local git state, then allow, block or remind. They write inside `.codearbiter/`, plus the statusline setting and the git hook shims that session start installs under `.git/hooks/`, and make no network calls while deciding. In a repository that has not opted in, every guard exits immediately and does nothing.",
-    "machine": "The ring wall between the agent and everything it can touch. Every shell command, write and edit leaves the loop through a gate in this wall.",
-    "watch": "Instructions in a prompt shape what the model tends to do. A hook decides what actually happens. codeArbiter uses both, and relies on the second for hard rules.",
+    "what": "codeArbiter’s enforcement core is a set of small Python 3 scripts, standard library only, registered as host hooks. They read the event, repository files and local git state, then allow, block or remind. Besides `.codearbiter/`, they keep some local state of their own, such as the statusline setting, git hook shims under `.git/` and caches under `~/.codearbiter/`, and the opt-in prune service rewrites the session’s transcript file. They make no network calls while deciding. In a repository that has not opted in, every guard exits immediately and does nothing.",
+    "machine": "The ring wall between the agent and everything it can touch. Shell commands and the host’s built-in writes and edits leave the loop through a gate in this wall.",
+    "watch": "Instructions in a prompt shape what the model tends to do. A hook decides what actually happens. codeArbiter uses both: hooks enforce some hard rules, such as the branch, force-push, audit-log and ADR rules, and the injected rules alone carry others, such as writing tests first and never guessing a `[CONFIRM-NN]` answer.",
     "source": [
       "plugins/ca/hooks/",
       "docs/hooks.md"
@@ -492,14 +492,14 @@
       "fail-closed",
       "activation"
     ],
-    "simple": "A wall of small, plain programs between the agent and your code. Every command and edit must pass a gate in this wall, and the model cannot talk its way past them."
+    "simple": "A wall of small, plain programs between the agent and your code. Shell commands and the host’s own write and edit tools pass a gate in this wall. A gate judges the call itself, so the model cannot argue its way past it, though the shell gate reads a command only as written."
   },
   "activation": {
     "zone": "guards",
     "kind": "Enforcement",
     "name": "Activation switch",
     "tagline": "Dormant everywhere until a repository opts in.",
-    "what": "Install codeArbiter globally and it stays dormant. A repository opts in through `.codearbiter/CONTEXT.md` carrying `arbiter: enabled`. Without that flag, no rules are injected, no guard acts and no governance row appears. A malformed CONTEXT.md fails loud with a breadcrumb instead of silently going dormant. H-18 refuses the writes, edits and shell commands that would drop the flag; disabling a repository takes an external editor and an audit record.",
+    "what": "Install codeArbiter globally and it stays dormant. A repository opts in through `.codearbiter/CONTEXT.md` carrying `arbiter: enabled`. Without that flag, no rules are injected, no guard acts and no governance row appears. A malformed CONTEXT.md switches every guard off; on Claude Code and Codex session start prints a breadcrumb saying so. H-18 refuses Write and Edit calls that would drop the flag, and shell writes that name `.codearbiter/CONTEXT.md`; its shell check reads a command only as written. The supported way to disable a repository is to edit CONTEXT.md outside the agent’s tools. On Pi, an enabled repository also needs Pi’s project-trust decision before the guards act.",
     "machine": "The master key switch on the ring. Its plate reads `arbiter: enabled`.",
     "hooks": [
       "H-18"
@@ -521,7 +521,7 @@
     "kind": "Enforcement",
     "name": "Session start",
     "tagline": "Startup state, the daily briefing and a clean mode.",
-    "what": "At session start the hook clears this session’s mode marker, so every session begins in arbiter mode. It checks the activation flag and prints the live startup state: maturity stage, active mode, blocking `[CONFIRM-NN]` questions, tasks in flight and overrides since the last checkpoint. The first session of the day adds a read-only repository hygiene briefing. It installs or refreshes the git-level backstop hooks, and starts a detached, read-only git fetch for next time.",
+    "what": "A new session begins in arbiter mode; a resumed or compacted session keeps the mode it had. The hook checks the activation flag and prints the live startup state: maturity stage, active mode, blocking `[CONFIRM-NN]` questions and, on a Markdown task board, the tasks in flight (with native work items it points to `work.py list` instead). The first session of the day adds a read-only repository hygiene briefing that includes overrides since the last checkpoint. It installs or refreshes the git-level backstop hooks, and starts a detached, read-only git fetch for next time.",
     "machine": "The beacon on the ring. It lights once per session and reports what is open.",
     "source": [
       "plugins/ca/hooks/session-start.py"
@@ -532,16 +532,16 @@
       "mode-selector",
       "network"
     ],
-    "simple": "A start-of-shift report. When a session begins, it lists open questions, tasks in progress and overrides, and makes sure the session starts in normal mode."
+    "simple": "A start-of-shift report. When a session begins, it shows the project’s stage, the open questions and the work in progress, or how to list it. A new session starts in normal mode, and the day’s first session adds a short repository check-up."
   },
   "persona-injector": {
     "zone": "guards",
     "kind": "Enforcement",
     "name": "Rules injector",
     "tagline": "Adds codeArbiter’s operating rules to the model’s context.",
-    "what": "On each prompt you submit, codeArbiter’s prompt hook composes its safety core with the current mode’s body (arbiter, dangerous or ops) and adds the result to the context. Injection is deduplicated per session, mode and compaction generation, so a session pays for it once per mode it uses rather than every turn, and a return to a mode adds nothing until a compaction. These rules tell the model how to route, when to stop and which rules are hard.",
+    "what": "On Claude Code and Codex, each prompt you submit runs codeArbiter’s prompt hook, which composes its safety core with the current mode’s body (arbiter, dangerous or ops) and adds the result to the context. Injection is deduplicated per session, mode and compaction generation, so a session pays for it once per mode it uses rather than every turn, and a return to a mode adds nothing until a compaction. Only Claude Code starts a new generation at a compaction, so only Claude Code re-injects after one. On Pi, the extension adds the safety core and the arbiter body to the system prompt every turn. These rules tell the model how to route, when to stop and which rules are hard.",
     "machine": "The injector over the request conduit. Your request and the rules travel into the model together.",
-    "watch": "Injected rules are guidance, and the model’s use of guidance is sampled like everything else. That is why the hard rules are also enforced by guards that do not depend on the model listening.",
+    "watch": "Injected rules are guidance, and the model’s use of guidance is sampled like everything else. That is why some hard rules, such as the branch, force-push, audit-log and ADR rules, are also enforced by guards that do not depend on the model listening.",
     "source": [
       "plugins/ca/hooks/prompt-submit.py",
       "plugins/ca/includes/safety-core.md",
@@ -560,7 +560,7 @@
     "kind": "Enforcement",
     "name": "Mode plane",
     "tagline": "arbiter, dangerous or ops, and every switch is logged.",
-    "what": "Typing exactly `mode --dangerous`, `mode --ops` or `mode --arbiter` as the whole prompt flips this session’s mode. The hook intercepts it before the model runs and appends a MODE enter or exit line to `overrides.log`. The injector refuses to compose a non-arbiter body that the log does not back. Some rules survive every mode: no raw secrets, confirmations for irreversible actions, conflicts surfaced and the conflict hierarchy.",
+    "what": "On Claude Code and Codex, typing exactly `mode --dangerous`, `mode --ops` or `mode --arbiter` as the whole prompt flips this session’s mode; Pi has no arbiter, dangerous or ops switch and always runs the arbiter rules. The hook intercepts it before the model runs and appends a MODE enter or exit line to `overrides.log`. The injector refuses to compose a non-arbiter body that the log does not back. Some rules survive every mode: no raw secrets, confirmations for irreversible actions, conflicts surfaced and the conflict hierarchy.",
     "machine": "A three-position rotary switch with an interlock. Turning it prints a line on the audit tape.",
     "source": [
       "plugins/ca/includes/dangerous-mode.md",
@@ -579,7 +579,7 @@
     "kind": "Enforcement",
     "name": "Shell gate (pre-bash)",
     "tagline": "Blocks commands that would break a hard rule.",
-    "what": "Before any shell command runs, `pre-bash.py` inspects the command and blocks those that break a hard rule: committing or pushing to `main` or `master` (H-01), force-push flags (`--force`, `--force-with-lease`, `--force-if-includes` and a separate `-f`) and `+` refspecs (H-02), wildcard staging such as `git add -A` (H-03), rewriting append-only logs (H-05), shell writes to ADRs (H-11), committing crypto or secret changes without a line-bound security pass (H-09b, H-10b), a migration without a migration review (H-14), tampering with activation, markers or protected state (H-18, H-19, H-22) and `--no-verify` or commit’s `-n` (H-20). A block exits with code 2 and a named reason; the command never runs.",
+    "what": "Before any shell command runs, `pre-bash.py` inspects the command and blocks those that break a hard rule: committing or pushing to `main` or `master` (H-01), force-push flags (`--force`, `--force-with-lease`, `--force-if-includes` and a separate `-f`) and `+` refspecs (H-02), wildcard staging such as `git add -A` (H-03), rewriting append-only logs (H-05), shell writes to ADRs (H-11), committing crypto or secret changes without a line-bound security pass (H-09b, H-10b), a migration without a migration review (H-14), tampering with activation, the two gate-pass markers or protected state (H-18, H-19, H-22) and `--no-verify` or commit’s `-n` (H-20). A block exits with code 2 and a named reason; the command never runs.",
     "machine": "The main gate in the ring, with a gold barrier arm. When it drops red, the command was stopped before it executed.",
     "hooks": [
       "H-01",
@@ -613,7 +613,7 @@
     "kind": "Enforcement",
     "name": "Write gate (pre-write, pre-edit)",
     "tagline": "Protects audit logs, ADRs, activation and markers.",
-    "what": "Before a Write or Edit lands, the write guards check the target. Audit logs accept only pure appends (H-05). ADRs can be written only while the adr lane holds a fresh authoring marker (H-11). A write or edit that would drop CONTEXT.md’s activation flag is refused (H-18), and so is any write or edit to a gate-pass marker (H-19). Protected-state entries need their own marker (H-22). If the host adapter cannot map an operation, the guard blocks it rather than guessing (H-21).",
+    "what": "Before a Write or Edit lands, the write guards check the target. Audit logs accept only pure appends (H-05). A Write or Edit to an ADR is refused unless a fresh ADR authoring marker exists (H-11); the adr lane creates that marker, and the guard checks only that it exists and is fresh. A write or edit that would drop CONTEXT.md’s activation flag is refused (H-18), and so is any write or edit to a gate-pass marker (H-19). Protected project state is refused too (H-22): `release-targets.md` accepts a write only under its own fresh authoring marker, while the Markdown task-board files and protected knowledge documents accept no direct write. If the host adapter cannot map an operation, the guard blocks it rather than guessing (H-21).",
     "machine": "The second gate, in front of the fabrication arm.",
     "hooks": [
       "H-05",
@@ -641,7 +641,7 @@
     "kind": "Enforcement",
     "name": "Post-write reminders",
     "tagline": "Reminders after a change, so a later gate is no surprise.",
-    "what": "After a write or edit lands, `post-write-edit.py` checks what changed and lights a reminder. It never blocks. H-07: a dependency manifest changed, so the dependency review is owed. H-09 and H-10: crypto or a possible secret appeared, so the commit will block until the security pass is recorded. H-12: the file is governed by an accepted ADR. H-13: user-facing prose uses an em or en dash as a sentence separator. H-15, H-16 and H-17: CI, deployment or auth logic changed, so the security reviewer is owed before merge.",
+    "what": "After a write or edit lands, `post-write-edit.py` checks what changed and lights a reminder. It never blocks. H-07: a dependency manifest changed, so the dependency review is owed. H-09 and H-10: crypto or a possible secret appeared, so the commit will block until the security pass is recorded. H-12: the file is governed by an ADR that is not superseded or rejected. H-13: user-facing prose uses an em or en dash as a sentence separator. H-15, H-16 and H-17: CI, deployment or auth logic changed, so the security reviewer is owed before merge.",
     "machine": "A lamp tree beside the write gate. A lit lamp names the review that is now owed.",
     "hooks": [
       "H-07",
@@ -668,8 +668,8 @@
     "zone": "guards",
     "kind": "Enforcement",
     "name": "Line-bound security pass",
-    "tagline": "Approval tied to the exact lines it approved.",
-    "what": "When a change adds crypto, TLS or secret-handling code, the commit is blocked (H-09b, H-10b) until the matching security skill records a pass. `security-pass.py` hashes the exact added lines it approved. If those lines change afterwards, the hash no longer matches and the commit blocks again. That closes the gap between “it was reviewed” and “what was reviewed is what is being committed”.",
+    "tagline": "A pass tied to the exact staged change.",
+    "what": "When staged lines match the crypto, TLS-disable or hard-coded-secret patterns, the commit is blocked (H-09b, H-10b) until `security-pass.py` records a pass for that exact staged change. The crypto-compliance and secret-handling skills run it when their review passes. The pass binds the whole staged change as well as each sensitive line, so while the staged change still contains a sensitive line, any later addition, removal or edit blocks the commit again. That closes the gap between “it was reviewed” and “what was reviewed is what is being committed”.",
     "machine": "A stamping press. Each stamp is cut to fit one set of lines and no other.",
     "hooks": [
       "H-09b",
@@ -684,14 +684,14 @@
       "guard-bash",
       "ca-commit"
     ],
-    "simple": "A stamp of approval cut to fit exact lines of code. Change those lines after the security check and the stamp no longer fits, so the commit is blocked again."
+    "simple": "A stamp cut to fit one exact staged change. Change what is staged after the security check while it still holds sensitive code, and the stamp no longer fits, so the commit is blocked again."
   },
   "fail-closed": {
     "zone": "guards",
     "kind": "Enforcement",
     "name": "Fail-closed breaker",
     "tagline": "If a guard crashes, the action is blocked.",
-    "what": "A guard that crashes while scanning a command, write or edit blocks the action (H-00) rather than letting it through, and the blocking checks fail closed on git read errors. Activation fails loud: a malformed CONTEXT.md prints a breadcrumb instead of silently switching governance off. Purely advisory features degrade quietly, so one bad read never breaks your session.",
+    "what": "A guard that crashes while scanning a command, write or edit blocks the action (H-00) rather than letting it through, and the blocking checks fail closed on git read errors. Some failures leave the guards off instead. A malformed CONTEXT.md reads as not enabled, so every guard stands down; on Claude Code and Codex session start prints a breadcrumb saying so, while Pi stays silent. Hosts differ on the rest. Claude Code lets hook input it cannot parse through with a warning, since that points to a change in the host, and without a working Python 3 its guards do not run at all. Codex blocks a call its adapter cannot route, and Pi blocks every mutating tool call when its bridge, Python 3 or Git is unavailable. {{doctor}} reports a missing interpreter. Purely advisory features degrade quietly, so one bad read never breaks your session.",
     "machine": "The breaker box on the ring. When it trips, the gates stay shut.",
     "hooks": [
       "H-00"
@@ -705,7 +705,7 @@
       "guard-write",
       "activation"
     ],
-    "simple": "A safety breaker. If a guard itself breaks, the action is blocked rather than allowed. A broken lock stays locked."
+    "simple": "A safety breaker. If a guard crashes while checking a command or an edit, the action is blocked rather than allowed. A few failures switch the guards off instead, such as a malformed CONTEXT.md and, on some hosts, a missing Python 3."
   },
   "conflict-hierarchy": {
     "zone": "guards",
@@ -899,7 +899,7 @@
     "kind": "Record",
     "name": ".codearbiter/ project record",
     "tagline": "The repository is the memory.",
-    "what": "The project record lives beside the code in `.codearbiter/`: CONTEXT.md (activation, vocabulary, maturity, current objective), knowledge documents such as the tech stack, coding standards and security controls, the task board, open questions, ADRs, specs and plans, the sprint log, checkpoints, audits and the append-only logs. It is checked in, so it travels with the repository and every host reads the same store.",
+    "what": "The project record lives beside the code in `.codearbiter/`: CONTEXT.md (the activation flag and maturity stage), five knowledge documents (the project document, tech stack, coding standards, security controls and code map; HTML under `.codearbiter/context/` in new projects, Markdown in older ones, where CONTEXT.md is itself the project document), work items or a legacy task board, open questions, ADRs, specs and plans, the sprint log, checkpoints, audits and the append-only logs. It is checked in, so it travels with the repository and every host reads the same store.",
     "machine": "The archive tower behind the machine. Whatever a session must not forget is shelved here.",
     "watch": "Models forget when the window ends. Files do not. “State is read, not remembered”: a claim about now comes from an instrument run now.",
     "source": [
@@ -957,7 +957,7 @@
     "kind": "Record",
     "name": "Architecture decisions (ADRs)",
     "tagline": "Numbered, dated, attributed and immutable.",
-    "what": "ADRs in `.codearbiter/decisions/` record architecture decisions with context, alternatives and the person who decided. Only the adr lane writes them. Once accepted they are immutable history: a changed decision is a new ADR that supersedes the old one. An ADR can declare the paths it governs, and edits to those paths light the H-12 reminder.",
+    "what": "ADRs in `.codearbiter/decisions/` record architecture decisions with context, alternatives and the person who decided. The adr lane writes them; the guards refuse shell writes whose command names `.codearbiter/decisions/`, and any Write or Edit made without a fresh ADR authoring marker (H-11). Once accepted they are immutable history: a changed decision is a new ADR that supersedes the old one. An ADR can declare the paths it governs, and edits to those paths light the H-12 reminder.",
     "machine": "Engraved tablets standing in front of the archive.",
     "hooks": [
       "H-11",
@@ -980,7 +980,7 @@
     "kind": "Record",
     "name": "Task board",
     "tagline": "Work items, written by one sanctioned writer.",
-    "what": "The task board records work to do, in progress and done. It changes only through the task lane’s writer, which validates each transition under an OS lock: start stamps a date, done accepts queued or in-progress work, and nothing is deleted to complete it. Newer repositories keep native work items under `.codearbiter/work/`; existing Markdown boards continue in `open-tasks.md`.",
+    "what": "The task board records work to do, in progress and done. It changes through the task lane’s writer, which validates each transition under an OS lock: start stamps a date, done accepts queued or in-progress work, and nothing is deleted to complete it. Newer repositories keep native work items under `.codearbiter/work/`; existing Markdown boards continue in `open-tasks.md` and `done-tasks.md`, where the guards refuse Write and Edit calls to them and shell writes that name them (H-22).",
     "machine": "A kanban board on the side of the archive, with a single pen chained to it.",
     "source": [
       "plugins/ca/hooks/taskwrite.py",
@@ -992,7 +992,7 @@
       "ca-standup",
       "vault"
     ],
-    "simple": "The to-do board, changed only through one approved pen, so tasks are never silently deleted or skipped ahead."
+    "simple": "The to-do board. The task lane’s writer is its one approved pen, and finishing a task never deletes it."
   },
   "audit-ledger": {
     "zone": "record",
@@ -1014,7 +1014,7 @@
       "ca-audit",
       "smarts"
     ],
-    "simple": "Logs you can only add to, never edit or delete. They record overrides, mode changes and the actions hooks refuse the agent, so anyone can check later what happened."
+    "simple": "Logs the agent may only add to. The guards refuse its writes and edits that are not appends, and shell rewrites that name a log, though you can still edit the files yourself. They record overrides, mode changes and the actions hooks refuse the agent, so anyone can check later what happened."
   },
   "evidence-shelf": {
     "zone": "record",
@@ -1074,7 +1074,7 @@
     "kind": "World",
     "name": "Feature branches",
     "tagline": "Every change travels on a branch.",
-    "what": "Work happens on branches and reaches the default branch through a pull request; a direct commit or push to `main` or `master` is refused (H-01). Spike branches (`spike/*`) are disposable and can never merge. When asked, codeArbiter isolates parallel units in git worktrees and integrates them back for independent commit-gate checks.",
+    "what": "Work happens on branches and reaches the default branch through a pull request; a direct commit or push to `main` or `master` is refused (H-01), and force-push is refused on every branch (H-02). Spike branches (`spike/*`) are disposable; the spike lane never merges one or opens a pull request from it. When asked, codeArbiter isolates parallel units in git worktrees and folds them back onto one working branch, which then takes a single commit-gate pass.",
     "machine": "The rails leading from the working tree toward the vault.",
     "related": [
       "main-vault",
@@ -1091,7 +1091,7 @@
     "kind": "World",
     "name": "Protected main and master",
     "tagline": "No direct commit or push. No force-push.",
-    "what": "`main` and `master` are protected by name, in any letter case: no direct commit or push to either (H-01). A default branch with any other name does not get H-01. Force-push is refused on every branch (H-02). Changes arrive by pull request and merge only with your confirmation, green hosted CI on the exact head and verified ADR source ancestry.",
+    "what": "`main` and `master` are protected by name, in any letter case: no direct commit or push to either (H-01). A default branch with any other name does not get H-01. Force-push is refused on every branch (H-02). Changes arrive by pull request and merge only with your explicit authority, green hosted CI on the exact head and verified ADR source ancestry.",
     "machine": "The vault at the end of the rails. Its door is trimmed in gold because opening it is a decision.",
     "hooks": [
       "H-01",
@@ -1110,7 +1110,7 @@
     "kind": "World",
     "name": "Git-level backstop",
     "tagline": "pre-commit and pre-push hooks underneath the agent.",
-    "what": "codeArbiter also installs `.git/hooks/pre-commit` and `pre-push`, which run `git-enforce.py` whenever git runs its hooks for a commit or push, outside any AI host. The shell gate sees only the literal command string, so a commit built through shell indirection could slip past it; the git hook checks the commit or push itself. Git can be told to skip its hooks. The shell gate refuses the usual flags for that, `--no-verify` and commit’s `-n` (H-20), but it cannot see every way git is configured. Existing hook managers such as husky are preserved.",
+    "what": "codeArbiter also installs `.git/hooks/pre-commit` and `pre-push`, which run `git-enforce.py` whenever git runs its hooks for a commit or push, outside any AI host. The shell gate sees only the literal command string, so a commit built through shell indirection could slip past it; the git hook checks the commit or push itself. Git can be told to skip its hooks. The shell gate refuses the usual flags for that, `--no-verify` and commit’s `-n` (H-20), but it cannot see every way git is configured. An existing hook that codeArbiter did not write, such as husky’s, is left in place; codeArbiter then installs nothing for that phase and warns you to call its check from your hook.",
     "machine": "A lock box under the rails. A commit or push that slips past the shell gate still meets it, as long as git runs its hooks.",
     "hooks": [
       "H-20"
@@ -1124,7 +1124,7 @@
       "repo",
       "main-vault"
     ],
-    "simple": "A second lock built into git itself. Whenever git runs its hooks for a commit or push, the same rules are checked again here, so a trick spelling that slipped past the first check is caught."
+    "simple": "A second lock built into git itself. Whenever git runs its hooks for a commit or push, the branch, force-push, security-pass and migration-review rules are checked again here, so an unusual spelling that slipped past the first check can still be caught."
   },
   "remote-ci": {
     "zone": "world",
@@ -1145,7 +1145,7 @@
     "kind": "Outside",
     "name": "Network boundary",
     "tagline": "Exactly two background reads, neither blocking.",
-    "what": "The enforcement core makes no network call while deciding. Two background touches exist: a detached, read-only git fetch against your own configured remote at session start, and a once-daily, fail-silent check of the public GitHub Releases API for a newer version. Neither sends repository content and neither delays your session. There is no hosted codeArbiter control plane.",
+    "what": "The enforcement core makes no network call while deciding. Two background touches exist: a detached, read-only git fetch against your own configured remote at session start, and a once-daily, fail-silent check of the public GitHub Releases API for a newer version. Neither sends repository content and neither delays your session. There is no hosted codeArbiter control plane. The opt-in farm preview is separate: it sends task text as written and source with pattern-based secret redaction to a model endpoint.",
     "machine": "A small antenna outside the ring. It carries only the session-start beacon’s two background reads.",
     "source": [
       "docs/hooks.md (The short version)",
@@ -1155,7 +1155,7 @@
       "session-start",
       "farm"
     ],
-    "simple": "codeArbiter barely talks to the internet: a once-a-day update check and a background fetch from your own git server. None of your code is sent anywhere."
+    "simple": "codeArbiter barely talks to the internet: a once-a-day update check and a background fetch from your own git server, and neither sends your code. The exception is opt-in: the farm preview sends task text and source to a model endpoint, with secret-looking values removed from the source only."
   },
   "farm": {
     "zone": "outside",
@@ -1163,7 +1163,7 @@
     "name": "Execution farm",
     "preview": true,
     "tagline": "Opt-in offload of sprint tasks.",
-    "what": "{{sprint --farm}} is an off-by-default Feature Forge preview. It sends byte-capped, secret-redacted task context to an OpenAI-compatible endpoint you configure, and it is inert without the flag and a provider key. Results come back through the same gates. Farm dispatch from typed HTML plans is blocked; the legacy Markdown path is the preview.",
+    "what": "{{sprint --farm}} is an off-by-default Feature Forge preview. It sends the task’s description and context as written, plus the failing test and current in-scope source with pattern-based secret redaction, to an OpenAI-compatible endpoint: OpenCode Zen unless you set another. Only the file context is capped in bytes. It is inert without the flag and a provider key. Results come back through the same gates. Farm dispatch from typed HTML plans is blocked; the legacy Markdown path is the preview.",
     "machine": "A remote rack beyond the floor, painted preview orange, reached by one narrow filtered pipe.",
     "source": [
       "plugins/ca/includes/farm.md",
@@ -1173,7 +1173,7 @@
       "ca-sprint",
       "network"
     ],
-    "simple": "An optional, experimental way to send sprint tasks to an outside AI service you choose, with secrets removed. It stays off unless you turn it on."
+    "simple": "An optional, experimental way to send sprint tasks to an outside AI service, OpenCode Zen unless you pick another. Secret-looking values are removed from the code it sends, but not from the task text. It stays off unless you turn it on."
   },
   "sandbox": {
     "zone": "outside",
