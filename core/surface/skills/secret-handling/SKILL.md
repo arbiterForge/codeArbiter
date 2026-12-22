@@ -45,11 +45,11 @@ Trace each secret to all sinks. These are prohibited regardless of project, with
 - Telemetry, metrics, tracing, span attributes.
 - Any LLM prompt or agent context — treat the provider as out-of-boundary; verify shape with length, prefix, or hash, never the value.
 - Serialized state, session storage, or JWT payload.
-- A database column, except the store *reference* (path, ID, ARN) in the format `security-controls.md` requires. A migration adding a reference column without a format check constraint BLOCKs.
+- A database column, except the store *reference* (path, ID, ARN) in the format `security-controls` requires. A migration adding a reference column without a format check constraint BLOCKs.
 
 Keep each secret only for the lifetime and exposure boundary approved for its access method. A request-scoped secret ends with its request. Policy-approved owning-process runtime input may remain only for that bounded process/workflow lifetime; it is not permission for a module-level cache, unrelated child environment, serialized state, or longer-lived copy. Check the actual child argv and environment before treating an injection as approved.
 
-Dispatch the independent `auth-crypto-reviewer` agent (`{{PLUGIN_ROOT}}/agents/auth-crypto-reviewer.md`) to confirm the exact staged candidate in the intended worktree against `security-controls.md`; the change author must not self-approve.
+Dispatch the independent `auth-crypto-reviewer` agent (`{{PLUGIN_ROOT}}/agents/auth-crypto-reviewer.md`) to confirm the exact staged candidate in the intended worktree against `security-controls`; the change author must not self-approve.
 
 Gate: no secret reaches a prohibited sink or persists beyond its policy-approved lifetime.
 

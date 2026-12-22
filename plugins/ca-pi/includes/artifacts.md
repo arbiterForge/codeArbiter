@@ -159,3 +159,24 @@ does not authorize ordinary work or replace current host/security rules.
 Never open newer saved state with an incompatible old engine; use a matching
 installed cohort and preserve the journal. After newer edits, forward
 recovery takes precedence over overwriting current work with an old backup.
+
+## Readiness diagnostics
+
+Use `client.validate({"artifact_id": artifact_id, "gate": "ready"})` or
+`client.call("validate", request, permit_invalid=True)`. Inspect valid and all
+diagnostics even on ordinary draft rejection. Never take a false result as a pass.
+Read the resolved common definitions along with the kind schema.
+
+For specs, provide title, summary, approach choice and tradeoff, scope and criteria.
+Every criterion needs kind, obligation, statement, intent_refs pointing to scope
+IDs, guarantees, scenarios (given/when/then), verification (method, planned_target,
+oracle, negative_control), and applicability (mode and rationale). Supply trigger
+and preconditions for conditional criteria. Cover all active scope IDs.
+
+For plans, include checkpoints and tasks with paths, criterion_refs, steps,
+verification, done_when, rollback, checkpoint and execution_scope equal to that
+checkpoint. Verification needs argv and assertion. Name planned test outcomes
+in required_tests for test commands even before those tests exist. Incomplete
+drafts can be saved. The draft_preview bind operation requires readiness in this
+engine, so assemble the complete plan before binding. Use the checkpoint ID
+for accept-scope and a task ID for task operations. A completed batch is not test proof.

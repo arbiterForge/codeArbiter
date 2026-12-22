@@ -20,7 +20,7 @@ available version.
 ## Routes to
 
 The `dependency-reviewer` agent (`{{PLUGIN_ROOT}}/agents/dependency-reviewer.md`). The agent
-reads `{{PROJECT_DIR}}/.codearbiter/security-controls.md` (allowed/denied licenses, provenance
+reads `security-controls` (allowed/denied licenses, provenance
 and supply-chain policy) and the format-selected tech-stack document
 (`{{PLUGIN_ROOT}}/includes/knowledge.md`; stack fit, dependency
 manager) to judge the package.
@@ -63,8 +63,7 @@ Then:
   unpinned invocation resolves to whatever was published this morning, which is
   the supply-chain exposure the review exists for and the one part of it that
   still applies at full strength.
-- **Use the approved registry.** `https://registry.npmjs.org` is the only one
-  (`security-controls.md`); no `git+`, no `file:`, no non-TLS source.
+- **Use the approved registry.** Resolve the project-approved registry for the actual ecosystem, including pipx, uvx and npx. Missing policy blocks. Use no `git+`, no `file:`, no non-TLS source.
 - **Confirm before running**, naming the exact command. One approval, not a
   review — the operator has already made the adoption decision, which is "no".
 - **Isolate what you can.** Prefer a cache directory under the system temp dir

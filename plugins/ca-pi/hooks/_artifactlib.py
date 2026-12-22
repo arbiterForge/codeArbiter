@@ -1023,7 +1023,12 @@ class ArtifactClient:
     def __init__(self, root: str | Path, installation: str | Path, *, timeout: float | None = None,
                  initialize_store: bool = True):
         self.root = _trusted_directory(root, "UNSAFE_ROOT")
-        self.installation = _trusted_directory(installation, "CAPABILITY_MISSING")
+        try:
+            self.installation = _trusted_directory(installation, "CAPABILITY_MISSING")
+        except ArtifactError as error:
+            from _firstproject import remedy
+            raise ArtifactError(error.code, f"Cannot use native helper directory {installation}. "
+                                + remedy(__file__)) from error
         self.timeout = _engine_timeout() if timeout is None else timeout
         # A fresh clone or worktree has no local store, and reads never create
         # one. With this set, the client creates it once through init-store.
@@ -1120,6 +1125,10 @@ class ArtifactClient:
         except BaseException:
             os.close(fd)
             raise
+
+    def validate(self, request: dict[str, Any]) -> dict:
+        """Return structured invalid-draft diagnostics. Transport failures still raise."""
+        return self.call("validate", request, permit_invalid=True)
 
     def call(self, operation: str, request: dict[str, Any] | None = None, *, permit_invalid: bool = False) -> dict:
         try:

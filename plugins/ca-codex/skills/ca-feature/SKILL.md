@@ -8,14 +8,30 @@ argument-hint: "<what you want to build>"
 
 The feature entry maintains a useful spec and plan before full-lane implementation. The user request supplies the intended authorization; the artifact engine does not require another permission code. Check criteria and applicable tests before claiming completion.
 
+## Resolve required inputs
+
+Follow the readiness interview and repair section in [includes/knowledge.md](../../includes/knowledge.md).
+Run `knowledge.py readiness --phase setup` and resolve every reported key through
+its owner. For existing or planned implementation run `knowledge.py readiness --phase all`
+before introducing dependencies or writing code. Gather the toolchain in one
+review. Preserve real answers, recheck the result and keep unresolved questions
+visible. A missing gate input blocks its dependent operation. Do not improvise
+a command, policy, approval or scope exemption.
+
 ## Durable work outcome
 
 Use the installed `hooks/work.py` facade through [includes/helper-invocation.md](../../includes/helper-invocation.md)
-from the intended project worktree. An actionable feature has one `WORK-ID`
+from the intended project worktree. An actionable feature has one primary `WORK-ID`
 through authoring, implementation and delivery. If the request names a work ID,
 read `work.py context <WORK-ID>` first and retain its exact bindings. Never
 equate two outcomes by title. If selection is ambiguous, list the bounded
 candidates and ask for an exact ID before changing either item.
+
+When a single outcome already spans several work IDs, confirm the exact ordered
+set and primary ID. Read every context and verify scope, project and authority.
+Repeat the following attach steps for each selected ID using distinct stable
+operation IDs and the same canonical spec and plan. On interruption reconcile
+all bindings before resuming. Verify and close each item only against its own scope.
 
 For a full lane, resolve or create the canonical spec first. If an explicit
 `WORK-ID` was already selected, retain it and attach the actual spec ID there
@@ -116,8 +132,13 @@ inline with no grader or scout, and state its one-line result with the mini-spec
 artifact. If the scan shows that the better approach would violate any small-lane criterion above,
 route to the **full lane**.
 
-**Small lane:** state the mini-spec inline (the 1–3 criteria). Unless the user requested a pause or a real consequential question remains, proceed without a second permission reply. Append one line to `<project-root>/.codearbiter/triage.log`
-(append-only, `>>`):
+Record the selected lane once using the installed `hooks/append-triage.py`
+with `--lane small` or `--lane full`, `--scope "<one-line outcome>"` and
+`--basis "<criteria met or reason for full>"`. The writer resolves Git identity
+and UTC time. A full record has the same columns with `LANE: full`. Stop on
+write failure before starting TDD. The following line shows the format only.
+
+**Small lane:** state the mini-spec inline (the 1–3 criteria). Unless the user requested a pause or a real consequential question remains, proceed without a second permission reply. The writer appends to `<project-root>/.codearbiter/triage.log`:
 
 ```
 [ISO-8601 timestamp] | BY: <git user.email> | LANE: small | SCOPE: <one-line> | BASIS: <criteria met>

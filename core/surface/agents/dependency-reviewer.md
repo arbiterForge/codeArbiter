@@ -25,27 +25,33 @@ The Markdown tech-stack path below applies only in Markdown mode; in HTML mode,
 read the corresponding exact knowledge records and declared commands.
 
 - Complete format-selected `security-controls` policy — license policy (allowed/denied SPDX identifiers), approved registries, provenance and supply-chain governance.
-- `{{PROJECT_DIR}}/.codearbiter/tech-stack.md` — audit command, approved container registries, and allowed licenses if enumerated there.
+- `tech-stack` — audit command, approved container registries, and allowed licenses if enumerated there.
 - `{{PLUGIN_ROOT}}/includes/reviewer-contract.md` — the findings format, review output template, gate-status rule, and out-of-scope rule. Read it; do not carry a remembered copy.
 
-License policy source: `security-controls.md`. If `tech-stack.md` enumerates allowed licenses, that list governs.
+Use the full format-selected security-controls policy. A missing allow list, scope, registry or conflicting policy blocks clearance. Ask the user to resolve it.
 
 ## What to Check
 
 ### 1. License
 
 - Identify the SPDX identifier for the package.
-- Check against the allowed/denied lists in `security-controls.md`.
+- Check against the allowed/denied lists in `security-controls`.
 - **BLOCK if the license is denied** — no exceptions without an `overrides.log` entry.
 - License undeterminable → **BLOCK** until confirmed.
 
-Read `package.json` `license` field; if absent, check the source repository directly.
+Inspect the exact resolved distribution as inert data. Use ecosystem metadata,
+lockfiles, SBOMs, vendored notices and nested LICENSE files. Map components,
+including transitive and bundled code, to their SPDX expressions and exceptions.
+Check license combinations under the approved distribution and bundling scope.
+Cite component, version, evidence and policy for each result. Unresolved scope,
+incomplete inventory or incompatible terms block CLEAR. Reassess installed
+artifacts when policy changes. Do not run package scripts or invent audit queries.
 
 ### 2. Provenance
 
-- Published to an approved registry (per `security-controls.md`)?
+- Published to an approved registry (per `security-controls`)?
 - Source repository matches the published artifact?
-- Container images: from an approved registry in `tech-stack.md`?
+- Container images: from an approved registry in `tech-stack`?
 
 **BLOCK if not from an approved source.**
 
@@ -62,10 +68,10 @@ Evaluate last release date, archived/abandoned status, and unanswered critical/s
 
 ### 4. Known CVEs
 
-Run the audit command from `tech-stack.md` against the new dependency.
+Run the audit command from `tech-stack` against the new dependency.
 
 - **BLOCK on any known CRITICAL or HIGH CVE** absent a documented justification in
-  `security-controls.md`. HIGH has one meaning everywhere: it blocks.
+  `security-controls`. HIGH has one meaning everywhere: it blocks.
 
 ### 5. Supply-chain posture
 

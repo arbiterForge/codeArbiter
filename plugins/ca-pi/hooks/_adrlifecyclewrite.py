@@ -92,7 +92,7 @@ def _append(path, before, line, root):
             release_lock(lock)
 
 
-def append_acceptance(root, adr, source_commit, obligations, reviewed_by,
+def _prepare_acceptance(root, adr, source_commit, obligations, reviewed_by,
                       correction_reason=None):
     """Append one valid binding or correction without modifying historical bytes."""
     if not isinstance(adr, str) or not CANONICAL_STEM.fullmatch(adr):
@@ -199,27 +199,78 @@ def append_acceptance(root, adr, source_commit, obligations, reviewed_by,
         raise ValueError("lifecycle binding refused: " + "; ".join(errors))
     line = (json.dumps(event, sort_keys=True, separators=(",", ":"),
                        ensure_ascii=False) + "\n").encode("utf-8")
-    _append(path, before, line, root)
+    return path, before, line, event, head
+
+
+def append_acceptance(root, adr, source_commit, obligations, reviewed_by, correction_reason=None):
+    path, before, line, event, _ = _prepare_acceptance(
+        root, adr, source_commit, obligations, reviewed_by, correction_reason)
+    _append(path, before, line, Path(root).resolve())
     return event
+
+
+def append_batch(root, source_commit, rows, reviewed_by):
+    """Prepare all bindings against one committed snapshot before a single locked append."""
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 64:
+        raise ValueError("expected 1 to 64 reviewed ADR records")
+    root = Path(root).resolve()
+    seen, lines, events = set(), [], []
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {"adr", "obligations"}:
+            raise ValueError("each batch row requires exactly adr and obligations")
+        adr = row["adr"]
+        if not isinstance(adr, str) or adr in seen:
+            raise ValueError("invalid or repeated ADR stem")
+        seen.add(adr)
+        path, before, line, event, head = _prepare_acceptance(
+            root, adr, source_commit, row["obligations"], reviewed_by)
+        if lines and (head, before) != snapshot:
+            raise ValueError("acceptance snapshot changed")
+        snapshot = head, before
+        lines.append(line)
+        events.append(event)
+    combined = _events(before) + events
+    stems = {e["adr"] for e in combined if isinstance(e.get("adr"), str)}
+    blobs = {stem: blob for stem in stems if (blob := lifecycle_git._git_blob(
+        str(root), head, ".codearbiter/decisions/%s.md" % stem)) is not None}
+    errors = al.validate_events(combined, blobs)
+    errors.extend(lifecycle_git.validate_committed_sources(str(root), combined))
+    if errors:
+        raise ValueError("batch refused: " + "; ".join(errors))
+    if _git_commit(str(root), "HEAD") != head:
+        raise ValueError("HEAD changed during batch validation")
+    _append(path, before, b"".join(lines), root)
+    return events
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True)
-    parser.add_argument("--adr", required=True)
+    parser.add_argument("--adr")
+    parser.add_argument("--batch-json")
     parser.add_argument("--source-commit", required=True)
-    parser.add_argument("--obligations-json", required=True)
+    parser.add_argument("--obligations-json")
     parser.add_argument("--reviewed-by", required=True)
     parser.add_argument("--correct", action="store_true")
     parser.add_argument("--reason")
     args = parser.parse_args(argv)
     if args.correct != bool(args.reason):
         parser.error("--correct and --reason must be supplied together")
+    if args.batch_json:
+        if args.adr or args.obligations_json or args.correct:
+            parser.error("--batch-json cannot be combined with single-ADR or correction arguments")
+    elif not args.adr or not args.obligations_json:
+        parser.error("provide --adr and --obligations-json, or --batch-json")
+    source_file = args.batch_json or args.obligations_json
     try:
-        if os.path.getsize(args.obligations_json) > 1024 * 1024:
+        if os.path.getsize(source_file) > 1024 * 1024:
             raise ValueError("reviewed obligations file exceeds 1 MB")
-        with open(args.obligations_json, encoding="utf-8") as handle:
+        with open(source_file, encoding="utf-8") as handle:
             obligations = json.load(handle)
+        if args.batch_json:
+            events = append_batch(args.root, args.source_commit, obligations, args.reviewed_by)
+            print(f"appended {len(events)} reviewed acceptances")
+            return 0
         event = append_acceptance(
             args.root, args.adr, args.source_commit, obligations,
             args.reviewed_by, args.reason if args.correct else None)

@@ -38,6 +38,7 @@ from _pathnorm import norm_path
 # security-controls.md. `**` matches any run of path segments (including none);
 # `*`/`?` stay within one segment.
 MIGRATION_DEFAULT_GLOBS = (
+    "schema.sql",
     "**/migrations/**",
     "**/migrate/**",
     "**/db/migrate/**",
@@ -52,6 +53,8 @@ _MIG_DECL_RE = re.compile(
 # a `ci-paths` block in security-controls.md (same `+`/`-` grammar as migrations).
 CI_DEFAULT_GLOBS = (
     ".github/workflows/**",
+    ".gitea/workflows/**", ".forgejo/workflows/**",
+    ".woodpecker/**", ".woodpecker.yaml", ".woodpecker.yml", ".drone.yml", ".drone.yaml",
     ".circleci/**",
     "**/.gitlab-ci.yml",
     "**/Jenkinsfile",
@@ -66,6 +69,9 @@ _CI_DECL_RE = re.compile(
 # `deploy-paths` block in security-controls.md.
 DEPLOY_DEFAULT_GLOBS = (
     "**/Dockerfile",
+    "**/compose.yaml", "**/compose.yml", "**/compose.*.yaml", "**/compose.*.yml",
+    "**/Containerfile", "**/Containerfile.*", "**/ansible/**",
+    "**/*.service", "**/*.socket", "**/*.timer", "**/*.target",
     "**/Dockerfile.*",
     "**/docker-compose*.yml",
     "**/docker-compose*.yaml",
@@ -260,3 +266,15 @@ def is_ci_path(rel, root):
 def is_deploy_path(rel, root):
     """True iff `rel` is a deployment / IaC manifest (H-16, advisory)."""
     return path_in_globs(rel, root, DEPLOY_DEFAULT_GLOBS, _DEPLOY_DECL_RE)
+
+
+DEP_MANIFEST_RE = re.compile(
+    r"(?:^|[\\/])(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml"
+    r"|requirements(?:[-.][\w.-]+)?\.(?:lock|txt|in)|pyproject\.toml|uv\.lock|poetry\.lock"
+    r"|Pipfile(?:\.lock)?|go\.(?:mod|sum|work)|Cargo\.(?:toml|lock)|pom\.xml"
+    r"|build\.gradle(?:\.kts)?|Gemfile(?:\.lock)?|composer\.(?:json|lock)"
+    r"|[^/\\]+\.(?:csproj|fsproj|vbproj)|packages\.lock\.json)\Z", re.I)
+
+
+def is_dependency_path(rel):
+    return bool(DEP_MANIFEST_RE.search(rel))

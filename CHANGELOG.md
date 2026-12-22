@@ -12,6 +12,14 @@ predate the plugin rewrite and are grouped by date.
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-22
+
+### Changed
+
+- Check Git and native capabilities before scaffolding. Collect project decisions and verification declarations across new and existing projects.
+- Support reviewed ADR batches and timestamped triage. Keep gate events in Git metadata, separate from tracked audit history.
+- Improve command attribution, policy scope detection and staged dependency review.
+
 ## [4.0.0] - 2026-11-13
 
 ### Changed

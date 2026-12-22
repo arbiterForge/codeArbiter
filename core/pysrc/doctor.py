@@ -262,11 +262,9 @@ def check_artifact_capability(plugin_root_path, repository_root=None):
         protocol, schema_version = _artifact_contract()
     except Exception as error:  # noqa: BLE001 - bounded unhealthy result
         code = str(getattr(error, "code", "CAPABILITY_MISSING"))[:80]
-        fail(
-            f"artifact capability unavailable ({code}) — repair or reinstall the "
-            "pinned artifact payload; new/existing HTML work is blocked, while "
-            "unrelated legacy Markdown remains usable"
-        )
+        from _firstproject import remedy
+        fail(f"artifact capability unavailable ({code}) — {remedy(__file__)} "
+             "HTML work is blocked, while unrelated legacy Markdown remains usable")
         return
 
     required = {
@@ -566,6 +564,11 @@ def main():
     report_payload_identity(hostapi.observe_payload_identity(host, root))
     check_payload(root, host)
     repo_root = check_repo()
+    from _firstproject import require_git
+    try:
+        require_git(repo_root)
+    except ValueError as error:
+        fail(str(error))
     check_artifact_capability(root, repo_root)
     check_git_hook_freshness(repo_root)
     check_mcp(host)

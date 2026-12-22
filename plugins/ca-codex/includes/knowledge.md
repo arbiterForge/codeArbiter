@@ -140,3 +140,60 @@ decisions.
   promoted automatically.
 - A Git conflict in a knowledge page: `knowledge.py merge-conflict <path>` merges
   record by record and writes only when no record was changed on both sides.
+
+## Readiness interview and repair
+
+Run the installed `knowledge.py readiness --phase setup` after discovery and before
+initialization, including on resumed and brownfield runs. Use `--phase all` when
+a toolchain exists or will be introduced. On an initialized project repair in
+place before the first dependent action. Exit 2 returns missing, conflicting and
+unconfirmed declarations. Exit 1 is a read failure. Neither establishes readiness.
+Use one stable question per key in open-questions.md. Link a gap to its owner and
+affected gate, resume without duplicates, and close it only on verified resolution.
+Unknown background observations may remain. A required input cannot be dropped,
+invented or classified as a low finding. Resolve all applicable keys before proceeding.
+
+Inspect existing material first. Show the user a compact group of candidate values
+and their sources. Ask only about missing, conflicting or changed decisions. Reuse
+traceable, unchanged decisions. Record the actual choice and attribution. Reject
+placeholder values. For a real absence, state the boundary and why it applies,
+such as "Local-only project with no publication remote". Never ask for a credential.
+Use the exact keys below as current record titles in the named owner. Use one record
+per key, with a meaningful statement and `basis: user-reported` only for an actual
+user decision. Retain observed evidence separately. Reconcile existing records
+through the supported update operation instead of duplicating them.
+
+| Owner | Setup decisions |
+|---|---|
+| project | outcome, failure-experience, integrations, risks, distribution |
+| tech-stack | default-branch, remote, forge, tracker, merge-evidence |
+| security-controls | allowed-licenses, bundled-licenses, registries, secret-store, prohibited-crypto, review-paths |
+
+Ask about exclusions, supported users, data location, release intent, SPDX allow
+and deny rules, transitive and bundled scope, package/container/tool registries,
+secret store references, approved primitives, migration/CI/deploy scope and any
+custom paths. Establish protected branches, forge, provider CLI, runner trust,
+required jobs, merge method and durable tracker. A missing remote requires an
+explicit choice. An unavailable remote does not mean local-only.
+
+Before planning implementation, capture `runtime-version`, `packaging` (name,
+layout and build), `platforms`, `test-framework`, `coverage-profile` (metrics,
+threshold, scope, exclusions and hosts) in tech-stack and `conventions` in
+coding-standards. Review test, coverage, audit and lint dependencies together.
+Separate tool install, profile binding, command adoption and execution authority.
+Register tech-stack command records titled `test`, `lint`, `secrets-scan`,
+`coverage` and `audit`. Use matching command purposes except coverage and audit,
+which use `other`. Include exact argv, cwd and run_state. Syntax-only compilation
+cannot stand in for lint. Check every surface independently, preserving stronger
+existing profiles. Recheck changed inputs. Inventory is a completeness check only.
+Verify actual authority and semantics before using it. No repository record grants
+permission to execute or claims a passing result.
+
+For retained Markdown, use the same owners and a line of the form
+`- key [user-reported]: value`; command values are JSON objects with purpose, argv,
+cwd and run_state. Keep existing content. Never silently convert formats.
+
+For a decomposition question put the question in `statement` and the user's actual
+nonblank answer in `answer`. Set `type: question`, `status: answered` and
+`basis: user-reported` alongside the normal identity, scope and references.
+Do not put an answer on other record types.

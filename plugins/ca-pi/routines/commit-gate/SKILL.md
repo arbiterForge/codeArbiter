@@ -13,6 +13,24 @@ recorded invocation in `tech-stack.md` without entering this committing procedur
 readiness belongs to the existing PR workflow; an informational or message-only request
 must not reach staging, commit, or this procedure's writing close.
 
+## Resolve declared controls
+
+Read the readiness contract in `<plugin-root>/includes/knowledge.md`. Before
+committing code run `knowledge.py readiness --phase all --staged` against the
+final index. Resolve every gap with the user before proceeding. Verify each
+command and profile against actual user authority. Never adopt a command to
+satisfy a missing declaration during preflight. Run the staged inventory again
+after restaging. On any dependency_review_paths entry dispatch dependency-reviewer
+on the exact candidate, including deletions, with full policy and bundled scope.
+Require a clear verdict and harvest every NEEDS-TRIAGE finding. A stale review blocks.
+
+For a verified governance-only first baseline on an unborn feature branch,
+record the absence of application surfaces and why tests and lint do not apply.
+Only those absent-surface checks are inapplicable. Require staged secrets scanning,
+structural checks, independent reviews, explicit path staging and approval.
+After the first source commit run context-check for code-map and tooling drift
+before finishing. Reverify any resulting changes.
+
 ## Pre-flight
 
 Read these, or STOP and surface the gap — never guess a command:

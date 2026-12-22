@@ -1195,6 +1195,22 @@ def main():
     plugin = host.plugin_root()
     ctx = os.path.join(root, ".codearbiter", "CONTEXT.md")
 
+    # Self-heal a stale ca-owned statusLine pin before the dormant gate: the
+    # statusline is wired GLOBALLY in ~/.claude/settings.json, so a plugin update
+    # must re-point it in every session, not only in arbiter-enabled repos.
+    # Gated on the host capability (ADR-0011): a host with no statusline surface
+    # (Codex) has nothing to heal.
+    if host.has_statusline:
+        heal_statusline_wiring(plugin)
+
+    enabled, malformed = frontmatter_enabled(ctx)
+    if not enabled:
+        if malformed:
+            print("codeArbiter: .codearbiter/CONTEXT.md is present but its frontmatter is "
+                  "malformed (opening '---' with no closing '---'). The plugin is DORMANT — "
+                  "fix the frontmatter to activate.", file=sys.stderr)
+        sys.exit(0)
+
     # T-42/T-47 (#437): the single mode-plane settlement pass — see the
     # module comment above clear_mode_marker for the full contract
     # (owner-liveness heuristic, the merged dev-active migration, the
@@ -1227,22 +1243,6 @@ def main():
         print(f"codeArbiter: mode plane unavailable this session ({type(exc).__name__}: "
               f"{exc}); continuing as '{_modelib.MODES[0]}' with every gate enforced.",
               file=sys.stderr)
-
-    # Self-heal a stale ca-owned statusLine pin before the dormant gate: the
-    # statusline is wired GLOBALLY in ~/.claude/settings.json, so a plugin update
-    # must re-point it in every session, not only in arbiter-enabled repos.
-    # Gated on the host capability (ADR-0011): a host with no statusline surface
-    # (Codex) has nothing to heal.
-    if host.has_statusline:
-        heal_statusline_wiring(plugin)
-
-    enabled, malformed = frontmatter_enabled(ctx)
-    if not enabled:
-        if malformed:
-            print("codeArbiter: .codearbiter/CONTEXT.md is present but its frontmatter is "
-                  "malformed (opening '---' with no closing '---'). The plugin is DORMANT — "
-                  "fix the frontmatter to activate.", file=sys.stderr)
-        sys.exit(0)
 
     # #161: arbiter is active — ensure the git-level enforcement backstop
     # (pre-commit/pre-push) is installed and points at the CURRENT plugin path.

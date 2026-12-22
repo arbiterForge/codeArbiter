@@ -97,7 +97,7 @@ must handle.
 ## Securable
 
 **Question:** does the option enable the project's security posture — as defined in
-`${CLAUDE_PROJECT_DIR}/.codearbiter/security-controls.md` — without retrofit?
+`security-controls` — without retrofit?
 
 **Considerations:**
 - Authentication boundary: who the actor is.
@@ -112,4 +112,4 @@ must handle.
 underestimating the hardening burden of bundled components.
 
 **Settles an Unknown:** the trust boundary the option crosses, and the control
-`security-controls.md` requires there.
+`security-controls` requires there.
