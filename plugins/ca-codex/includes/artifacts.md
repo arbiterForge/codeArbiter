@@ -177,6 +177,7 @@ For plans, include checkpoints and tasks with paths, criterion_refs, steps,
 verification, done_when, rollback, checkpoint and execution_scope equal to that
 checkpoint. Verification needs argv and assertion. Name planned test outcomes
 in required_tests for test commands even before those tests exist. Incomplete
-drafts can be saved. The draft_preview bind operation requires readiness in this
-engine, so assemble the complete plan before binding. Use the checkpoint ID
+drafts can be saved. Use draft_preview with a ready source and a structurally
+valid plan. After binding, run validate with gate ready and show every gap.
+Complete coverage and readiness before approval or execution. Use the checkpoint ID
 for accept-scope and a task ID for task operations. A completed batch is not test proof.

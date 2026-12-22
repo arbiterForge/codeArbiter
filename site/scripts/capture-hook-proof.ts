@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmdirSync,
   rmSync,
   writeFileSync,
@@ -28,7 +29,7 @@ const hookTool = "plugins/ca/hooks/pre-bash.py";
 const hookPath = join(repoRoot, ...hookTool.split("/"));
 const outputDir = join(siteRoot, "src", "assets", "proof");
 const attemptedCommand = ["git", "add", "-A"].join(" ");
-// The audit sink the hook appends to inside the disposable fixture.
+// A tracked historical log must stay byte-identical after a block.
 const gateEventsPath = ".codearbiter/gate-events.log";
 
 /** Create a temporary directory, refusing one that resolves outside tmpdir() before anything can delete it. */
@@ -236,7 +237,12 @@ export async function captureHookProof(
     const statusAfter = fixture.git("status", "--short").trimEnd();
     const stagedAfter = fixture.git("diff", "--cached", "--name-only").trimEnd();
     const stderr = hook.stderr.trim().replace(/\r\n/g, "\n");
-    const gateEvent = readFileSync(join(fixture.project, ...gateEventsPath.split("/")), "utf8").trim();
+    const events = join(fixture.project, ".git", "codearbiter-events");
+    const worktrees = readdirSync(events);
+    if (worktrees.length !== 1 || statusAfter !== statusBefore) {
+      throw new Error("Expected one local event stream and unchanged worktree status");
+    }
+    const gateEvent = readFileSync(join(events, worktrees[0], "gate-events.log"), "utf8").trim();
 
     if (hook.status !== 2 || !stderr.includes("BLOCKED [H-03]")) {
       throw new Error(`Expected a real H-03 exit-2 block; got exit=${hook.status} stderr=${stderr}`);

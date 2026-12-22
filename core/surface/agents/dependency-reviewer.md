@@ -68,7 +68,7 @@ Evaluate last release date, archived/abandoned status, and unanswered critical/s
 
 ### 4. Known CVEs
 
-Run the audit command from `tech-stack` against the new dependency.
+In Markdown mode run the audit command from `tech-stack.md`. In HTML mode use the confirmed audit declaration from the tech-stack knowledge owner. Stop if the command or execution authority is missing.
 
 - **BLOCK on any known CRITICAL or HIGH CVE** absent a documented justification in
   `security-controls`. HIGH has one meaning everywhere: it blocks.

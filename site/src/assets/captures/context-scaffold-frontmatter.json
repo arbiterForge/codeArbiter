@@ -5,11 +5,13 @@
   "tool": "plugins/ca/hooks/init-codearbiter.py",
   "argv": [
     "python",
-    "plugins/ca/hooks/init-codearbiter.py"
+    "plugins/ca/hooks/init-codearbiter.py",
+    "--format",
+    "markdown"
   ],
   "exitCode": 0,
-  "shown": "file .codearbiter/CONTEXT.md (first 5 lines)",
-  "output": "---\narbiter: enabled\nstage: 1\ncontext-format: html\n---",
+  "shown": "file .codearbiter/CONTEXT.md (first 4 lines)",
+  "output": "---\narbiter: enabled\nstage: 1\n---",
   "hashing": "sha256 over file bytes with CRLF collapsed to LF",
   "sources": [
     {
@@ -18,7 +20,7 @@
     },
     {
       "path": "plugins/ca/hooks/_artifactlib.py",
-      "sha256": "db10153f438023ca6eb7e32f77e1898fbd2f806cdc5ef98bdffb078e27e65187"
+      "sha256": "840b9152cd794e5c443bba714fbbe07571ffc377ce1fd4d18bb238f86907afab"
     },
     {
       "path": "plugins/ca/hooks/_artifactmanifestlib.py",
@@ -33,8 +35,12 @@
       "sha256": "1f4f95d55502d022f60bc9754a629a3fd38f0914ad69903fb5aa4aa8c4da8f5a"
     },
     {
+      "path": "plugins/ca/hooks/_firstproject.py",
+      "sha256": "e9616998680ba76dd86f5e15fda828795ab14a149cb1be4963838c603f3a3863"
+    },
+    {
       "path": "plugins/ca/hooks/_gitexec.py",
-      "sha256": "81dddb3db3ab62c297a8431aa18a566146a931e0babd68ba1e869aa0044071b5"
+      "sha256": "c283cff6cb1795f50f8ca1a0ceebe1f6fca92e58a96f1ee4b1e07e5ae095dc2f"
     },
     {
       "path": "plugins/ca/hooks/_githooks.py",
@@ -42,7 +48,7 @@
     },
     {
       "path": "plugins/ca/hooks/_hooklib.py",
-      "sha256": "c4fb09bb14c49162e073f156aa37f7f5ccf8e9867f60bb49f6d8c4a75a7be895"
+      "sha256": "03d57e48e82a2047720fa3a4d510bac0dcfa1e764a50e3551d680adf9906de8a"
     },
     {
       "path": "plugins/ca/hooks/_host.py",
@@ -58,11 +64,11 @@
     },
     {
       "path": "plugins/ca/hooks/_scopelib.py",
-      "sha256": "03d1f066863d08c952ebda8d9b6f1515813f53a4fd3fc0af560a735f63954e0b"
+      "sha256": "2acfd88aca4a88ce4d14684b37ba0e2836ba40773eb4cb1cd9fcb8f1ef8bd70d"
     },
     {
       "path": "plugins/ca/hooks/_sensitivelib.py",
-      "sha256": "a3902997c16d367a3c7e6e7247a42ba35d962e2c885f9ed3e8e1ab0ce98ec506"
+      "sha256": "99cb88b51a9a90a5987347552c82b61b6efb589bae04e86a370754674c3de4a8"
     },
     {
       "path": "plugins/ca/hooks/_taskboardlib.py",
@@ -78,7 +84,7 @@
     },
     {
       "path": "plugins/ca/hooks/init-codearbiter.py",
-      "sha256": "641f0d04057ea22bff6fc39ce6fd95324901c4cc810617f4a783842cd31086b3"
+      "sha256": "4e38da06dd75b9441aee86104620feb0af51147d37a7d76c1cde9f93259c07a0"
     }
   ]
 }
