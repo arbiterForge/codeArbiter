@@ -57,9 +57,9 @@
     },
     {
       "path": "core/pysrc/prompt-submit.py",
-      "blob": "0342e1120e5d7de0b74054f8779d5f081275f250",
-      "revision": "986be542da6b8b4e48b4fe2336b3e0a4b1085bd4",
-      "summary": "Startup emits mode and project state; ordinary prompts compose safety-core with the current ledger-backed persona. Delivery tracks the last emitted mode and compaction generation, so an observed A-to-B-to-A sequence redelivers A while unchanged turns do not. If recording a delivery fails, the owner attempts to invalidate the stale session record. If update and invalidation both fail, it diagnoses unconfirmed dedup; durable invalidation and later redelivery are not guaranteed. Recovery notices use a separate identity. Compact first-session routing guidance keeps the invocation visible.",
+      "blob": "a32e90cad576772e6ee09b57ba2c6404aa89a4aa",
+      "revision": "115fb8f1f83a231755f790a07a858200b99a76c8",
+      "summary": "Startup emits mode and project state; ordinary prompts compose safety-core with the current ledger-backed persona. Delivery tracks the last emitted mode and compaction generation, so an observed A-to-B-to-A sequence redelivers A while unchanged turns do not. If recording a delivery fails, the owner attempts to invalidate the stale session record. If update and invalidation both fail, it diagnoses unconfirmed dedup; durable invalidation and later redelivery are not guaranteed. Recovery notices use a separate identity. Compact first-session routing guidance keeps the invocation visible. Explicit project confirmation rechecks pending declaration content and grants no execution permission.",
       "nodes": [
         "o-runtime",
         "c-live",
@@ -519,7 +519,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "blob": "1609b09666d5d15591cd12522e7aed323534c703",
+      "blob": "2303d15ced7f432a57d32e4036a73c2238772618",
       "summary": "Record installation, decisions and draft handling in the integration candidate. Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
       "nodes": [
         "o-release"
