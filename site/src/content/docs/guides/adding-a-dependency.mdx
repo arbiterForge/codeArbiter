@@ -6,7 +6,7 @@ journey:
   time: "10–20 min, plus review"
   outcome: "An explicit adoption decision or a confirmed one-time inspection, with the exact version, policy, command and resulting changes accounted for."
   prerequisites:
-    - An initialized repository and its security-controls.md and tech-stack.md
+    - An initialized repository and its security controls and tech stack
     - A concrete package or tool, purpose and intended scope
     - Permission to obtain and execute third-party code in this environment
   proof: "Adoption matches the reviewed version and manifest/lockfile diff; a one-time run preserves project artifacts and records its command and output location."
@@ -85,8 +85,9 @@ including staged changes. These read-only checks identify the starting state, no
 
 ## What the Reviewer Checks
 
-The read-only `dependency-reviewer` reads `.codearbiter/security-controls.md` and
-`.codearbiter/tech-stack.md`. Its findings distinguish the package identity, policy, approved
+The read-only `dependency-reviewer` reads current security controls and tech stack records
+through the knowledge reader. In Markdown projects it reads `.codearbiter/security-controls.md`
+and `.codearbiter/tech-stack.md`. Its findings distinguish the package identity, policy, approved
 source, maintenance signal, known advisories and supply-chain concerns such as install scripts.
 The reviewer does not run install commands or edit the project.
 
@@ -99,10 +100,9 @@ silently treated as clearance. Inspect the actual findings, not just a final PAS
 
 ## The Repository's License Policy
 
-Your project's declared policy governs. Read both policy files; the reviewer charter gives an
-allowed-license list in `tech-stack.md` precedence when one is enumerated there. If the files
-contain incompatible requirements or a package's license is unknown, obtain a project-owner
-resolution rather than silently editing the policy or copying another repository's exceptions.
+The security-controls policy governs allowed licenses, including bundled components.
+Compare the tech stack for conflicting decisions. Missing or conflicting policy blocks
+clearance until the project owner resolves it. Recheck the actual package after changes.
 A license identifier in an example is not a legal determination or an approval for your project.
 
 ## The CVE Gate
@@ -122,9 +122,9 @@ adding it to the project's dependency graph. All of these conditions must hold:
 3. It changes no manifest, lockfile, base image or committed artifact.
 
 The command still requires an exact version, the approved registry, and confirmation naming the
-exact command before execution. Its npm one-time path specifies `https://registry.npmjs.org`;
-it does not authorize `git+`, `file:` or non-TLS sources. A different registry requirement is a
-reason to stop and resolve policy, not improvise an exception.
+exact command before execution. Use the approved registry for the selected ecosystem.
+For example, use `https://registry.npmjs.org` only when approved for that project.
+Reject git, file and non-TLS sources. Resolve missing policy before running any tool.
 
 For a duplicate-code investigation, a request could be:
 

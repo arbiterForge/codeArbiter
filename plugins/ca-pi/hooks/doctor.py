@@ -350,6 +350,35 @@ def check_repo():
     return root
 
 
+def check_declarations(root):
+    if not root:
+        return
+    from _activationlib import arbiter_active
+    if not arbiter_active(root):
+        return
+    try:
+        import knowledge
+        from _readiness import inventory, legacy_records
+        from _artifactlib import ArtifactClient, helper_installation
+        client = None
+        if knowledge.kl.context_format(root) == "html":
+            client = ArtifactClient(root, helper_installation(__file__), initialize_store=False)
+
+        def read(doc):
+            if client is None:
+                return legacy_records(root, doc)
+            return knowledge._records(client, knowledge._doc_id(doc))
+
+        missing = inventory(read, "all")["missing"]
+        for owner in sorted({row["owner"] for row in missing}):
+            keys = ", ".join(row["key"] for row in missing if row["owner"] == owner)
+            warn(f"{owner} needs confirmation: {keys}. Run knowledge.py readiness and refresh project context.")
+        if not missing:
+            ok("project declarations complete, execution permission separate")
+    except Exception as error:
+        warn(f"Cannot inspect project declarations ({type(error).__name__}). Check knowledge.py readiness.")
+
+
 def check_git_hook_freshness(root):
     """Verify the effective Git backstop, then report registry freshness.
 
@@ -570,6 +599,7 @@ def main():
     except ValueError as error:
         fail(str(error))
     check_artifact_capability(root, repo_root)
+    check_declarations(repo_root)
     check_git_hook_freshness(repo_root)
     check_mcp(host)
     if getattr(host, "has_statusline", True):

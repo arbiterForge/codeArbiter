@@ -29,7 +29,7 @@ describe('dependency adoption and one-time inspection guidance', () => {
   it('retains pinning, registry, confirmation and output obligations on all host projections', () => {
     for (const path of ['../plugins/ca/commands/add-dep.md', '../plugins/ca-codex/skills/ca-add-dep/SKILL.md', '../plugins/ca-pi/skills/ca-add-dep/SKILL.md']) {
       const host = read(path);
-      for (const term of ['Pin the exact version', 'https://registry.npmjs.org', 'Confirm before running', 'Report what ran', 'MUST NOT modify a manifest or a lockfile']) expect(host).toContain(term);
+      for (const term of ['Pin the exact version', 'Resolve the project-approved registry', 'Missing policy blocks', 'Confirm before running', 'Report what ran', 'MUST NOT modify a manifest or a lockfile']) expect(host).toContain(term);
     }
     for (const term of ['/ca:add-dep', '$ca-add-dep', '/ca-add-dep', 'https://registry.npmjs.org', 'system temporary directory']) expect(guide).toContain(term);
     expect(guide).toContain('confirmation naming the\nexact command before execution');
@@ -43,9 +43,9 @@ describe('dependency adoption and one-time inspection guidance', () => {
   });
   it('uses actual project policy and does not fabricate a package safety review', () => {
     const reviewer = read('../core/surface/agents/dependency-reviewer.md');
-    expect(reviewer).toContain('If `tech-stack.md` enumerates allowed licenses, that list governs');
+    expect(reviewer).toContain('Use the full format-selected security-controls policy.');
     expect(reviewer).toContain('Do not run install commands');
-    expect(guide).toContain('`tech-stack.md` precedence');
+    expect(guide).toContain('Missing or conflicting policy blocks');
     expect(guide).toContain('entire dependency graph has no advisories');
     for (const source of [guide, curated]) {
       expect(source).not.toContain('6M+ weekly downloads');

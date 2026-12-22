@@ -2224,6 +2224,26 @@ def _check_h20_commit_no_verify(commit):
                       "commit. Remove the flag; use /override for a sanctioned bypass.")
 
 
+_HISTORY = re.compile(GIT + r"\s+(?P<verb>merge|cherry-pick|rebase|revert|reset|branch)(?![-\w])" + COMMIT_ARGS)
+
+
+def _check_history(text, root):
+    for match in _HISTORY.finditer(text):
+        verb = match.group("verb")
+        args = match.group("args").strip()
+        if args in ("-h", "--help", "--abort", "--quit"):
+            continue
+        if verb == "branch" and not re.search(r"(?:^|\s)(?:-[a-zA-Z]*[dD]|--delete)(?:\s|$)", args):
+            continue
+        if verb == "reset" and not re.search(r"(?:^|\s)--(?:hard|keep|merge|soft|mixed)(?:\s|$)", args):
+            continue
+        cwd = git_cwd(match.group(), root)
+        branch = _require_branch(cwd)
+        if is_protected_branch(branch, cwd) or (not branch and _require_tip(cwd)):
+            block("H-01", "Protected history requires verified delivery. Use a feature branch "
+                  "for changes and the finishing workflow for integration and cleanup.")
+
+
 def _check_h01_commit_protected_branch(commit, cwd):
     """H-01: no commit directly to main/master — case-insensitive, and a detached
     HEAD sitting on a protected branch's tip counts (the commit lands on its
@@ -3128,6 +3148,9 @@ def run_guards(payload, root, ti):
                       f"failing closed (ORCHESTRATOR §2). Verify the -C target exists "
                       f"before committing/pushing.")
 
+    _check_history(cmd if heredoc_shell_fallback else git_view, exec_root)
+    if commit and COMMIT_RE.search(git_view, commit.end()):
+        block("H-01", "Run each commit separately so its staged candidate can be verified.")
     _check_h20_commit_no_verify(commit)
     _check_h01_commit_protected_branch(commit, cwd)
 

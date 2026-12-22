@@ -54,6 +54,29 @@ class FirstProject(unittest.TestCase):
         self.assertTrue(SECRET_RE.search("-----BEGIN " + "OPENSSH PRIVATE KEY-----"))
         self.assertFalse(SECRET_RE.search("PASSWORD=" + "${FROM_ENV}"))
 
+    def test_history_scope(self):
+        from unittest.mock import patch
+        subprocess.run(["git", "config", "codearbiter.protectedBranch", "trunk"], cwd=self.root, check=True)
+        with patch.object(guard, "block", side_effect=SystemExit(2)):
+            with self.assertRaises(SystemExit):
+                guard._check_history("git merge topic", self.root)
+            guard._check_history("git merge-base HEAD topic", self.root)
+            guard._check_history("git branch --list", self.root)
+            guard._check_history("git reset -- file", self.root)
+            subprocess.run(["git", "switch", "-c", "topic"], cwd=self.root, check=True, capture_output=True)
+            guard._check_history("git merge trunk", self.root)
+
+    def test_declaration_diagnostics(self):
+        import doctor
+        from unittest.mock import patch
+        cad = self.root / ".codearbiter"
+        cad.mkdir()
+        (cad / "CONTEXT.md").write_bytes(b"---\narbiter: enabled\n---\n")
+        with patch.object(doctor, "warn") as warnings:
+            doctor.check_declarations(str(self.root))
+        self.assertIn("allowed-licenses", str(warnings.call_args_list))
+        self.assertEqual([p.name for p in cad.iterdir()], ["CONTEXT.md"])
+
     def test_preflight(self):
         import _firstproject
         _firstproject.require_git(self.root)
