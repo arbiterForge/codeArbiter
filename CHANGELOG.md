@@ -16,6 +16,7 @@ predate the plugin rewrite and are grouped by date.
 
 ### Changed
 
+- Resolve hosted delivery targets and support owner-confirmed local-only fast-forwards with a retained receipt.
 - Report missing setup and verification declarations in doctor. Check history changes against the selected branch policy.
 - Create the first direct decision entry and append later selections through the locked decision writer.
 - Bind incomplete plan drafts to a ready specification and identify the owning record in readiness diagnostics.

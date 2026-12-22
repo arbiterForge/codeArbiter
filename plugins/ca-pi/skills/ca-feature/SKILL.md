@@ -164,8 +164,7 @@ Route through the pipeline in order; each step gates the next:
    matching route-selected plan path with bijective criterion↔task coverage.
 3. **`executing-plans`** (`<plugin-root>/routines/executing-plans/SKILL.md`) — runs coherent batches through `subagent-driven-development`, directly or with useful agents. Reports real progress and check results; pauses only for explicitly requested checkpoints or real missing decisions.
 4. **`commit-gate`** — the only path to a commit; nine gates, including behavioral proof.
-5. **`finishing-a-development-branch`** — terminal step: open-PR / merge-via-PR / discard. Every
-   change lands through a PR; never a direct write to the default branch.
+5. **`finishing-a-development-branch`** — terminal step: open-PR / merge-via-PR / discard. Hosted changes land through a PR. Explicit local-only projects use the reviewed fast-forward in verification-boundary.md.
 
 The autonomous counterpart (`/ca-sprint`) maintains the same spec→plan but passes the full plan to
 `subagent-driven-development` directly, without per-batch checkpoints. That path is its own entry,
@@ -173,7 +172,7 @@ not `/feature`.
 
 ## Scope routing
 
-Scope suggests useful author skills (`backend-author`, `frontend-author`, `infra-author`), not mandatory one-agent-per-task dispatch. Run the affected local checks and preserve failures; exhaustive cross-area and cross-platform proof remains exact-head hosted CI before merge under `<plugin-root>/includes/verification-boundary.md`.
+Scope suggests useful author skills (`backend-author`, `frontend-author`, `infra-author`), not mandatory one-agent-per-task dispatch. Run the affected local checks and preserve failures; exhaustive cross-area and cross-platform proof follows the selected delivery policy before merge under `<plugin-root>/includes/verification-boundary.md`.
 
 ## When NOT to use
 

@@ -18,10 +18,16 @@ Read-only review of a change. Routes to `dispatching-parallel-agents` (`{{PLUGIN
 
 ## Flow
 
+Resolve the confirmed delivery provider first under
+`{{PLUGIN_ROOT}}/includes/verification-boundary.md`. Apply its provider operations
+throughout. GitHub commands below apply only to GitHub. In local-only projects
+use the local procedure for integration and retain every independent review,
+verification and confirmation gate. Never select local-only after a network error.
+
 1. Resolve scope from `$ARGUMENTS`:
    - **empty** → the current working diff (unchanged default).
    - **a path** → that path (unchanged).
-   - **`#<number>`, a bare number, or a GitHub PR URL** → an INBOUND PR. Fetch its diff with
+   - **`#<number>`, a bare number, or a verified provider PR URL** → an INBOUND PR. Fetch its diff with
      `gh pr diff <number>` and review that. If `gh` is missing or unauthenticated, STOP and say so —
      do NOT silently fall back to the working diff, which would report a verdict on the wrong change
      under the PR's name.

@@ -25,6 +25,12 @@ coverage hole.
 > ${CLAUDE_PLUGIN_ROOT}/includes/command-compatibility.md.
 <!-- catalog-compatibility-notice:end -->
 
+Resolve the confirmed delivery provider first under
+`${CLAUDE_PLUGIN_ROOT}/includes/verification-boundary.md`. Apply its provider operations
+throughout. GitHub commands below apply only to GitHub. In local-only projects
+use the local procedure for integration and retain every independent review,
+verification and confirmation gate. Never select local-only after a network error.
+
 ## Entry boundaries
 
 Select this owner for an already-merged branch cleanup request, `/ca:pr --cleanup`,

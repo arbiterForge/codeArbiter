@@ -304,8 +304,8 @@
     },
     {
       "path": "core/surface/commands/standup.md",
-      "blob": "623b994b9ca4dbfebb04666d617dd76cc42bf663",
-      "summary": "Startup and status expose a bounded read-only registered recovery inventory. Partial pages are lower bounds; unknown or corrupt state remains unavailable. Optional notice markers are presentation bookkeeping, never restored permission.",
+      "blob": "42b7ab0ca23dbc3e8b5c4b0c63c67a0bee746e7c",
+      "summary": "Startup and status expose a bounded read-only registered recovery inventory. Partial pages are lower bounds; unknown or corrupt state remains unavailable. Optional notice markers are presentation bookkeeping, never restored permission. Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
       "nodes": [
         "c-live",
         "k-status",
@@ -315,8 +315,8 @@
     },
     {
       "path": "core/surface/commands/watch.md",
-      "blob": "76da75f92d2f83207dfd1ba587425710567bac86",
-      "summary": "One detached GitHub CLI watch refreshes checks itself. Current check states and head binding determine the verdict; cancelled checks or an interrupted watch do not supply green verification. The refresh interval sets no elapsed-time deadline, and process exit alone never grants merge authority.",
+      "blob": "1eea567c84030effa28b35d596cd88b8f3032b92",
+      "summary": "One detached GitHub CLI watch refreshes checks itself. Current check states and head binding determine the verdict; cancelled checks or an interrupted watch do not supply green verification. The refresh interval sets no elapsed-time deadline, and process exit alone never grants merge authority. Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
       "nodes": [
         "r-watch",
         "o-watch-clean"
@@ -346,8 +346,8 @@
     },
     {
       "path": "core/surface/includes/harvest.md",
-      "blob": "1995cf0f251057ab32b9cdd9143c1af0aa501136",
-      "summary": "Qualifying follow-ups are registered at discovery with exact producer origin and source binding. Terminal harvest reconciles uncertain effects before selected promotion under existing authority. Unregistered text is not recovered work.",
+      "blob": "3760d88dcdfa15863bd9fb21cacdabc34ccd34cc",
+      "summary": "Qualifying follow-ups are registered at discovery with exact producer origin and source binding. Terminal harvest reconciles uncertain effects before selected promotion under existing authority. Unregistered text is not recovered work. Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
       "nodes": [
         "c-harvest",
         "c-decisions",
@@ -454,8 +454,8 @@
     },
     {
       "path": "core/surface/commands/feature.md",
-      "blob": "8755527714e3347ec1c88cbbcf53c6285a7bea77",
-      "summary": "Select related work with a primary outcome and record both small and full lane decisions.",
+      "blob": "b7955cab6907a47f365f2c201a9d62cdf5d9aedc",
+      "summary": "Select related work with a primary outcome and record both small and full lane decisions. Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
       "nodes": [
         "o-feature-spec",
         "f-entry",
@@ -519,10 +519,74 @@
     },
     {
       "path": "CHANGELOG.md",
-      "blob": "d43a6a16e9e39bd07e3ddbbd621ff3da2996701d",
-      "summary": "Record installation, decisions and draft handling in the integration candidate.",
+      "blob": "1609b09666d5d15591cd12522e7aed323534c703",
+      "summary": "Record installation, decisions and draft handling in the integration candidate. Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
       "nodes": [
         "o-release"
+      ]
+    },
+    {
+      "path": "core/surface/commands/review.md",
+      "blob": "82e64a8cfff368d352aad1c24477c9fd896576a5",
+      "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
+      "nodes": [
+        "o-review",
+        "r-entry",
+        "r-fleet",
+        "c-review",
+        "c-deliver"
+      ]
+    },
+    {
+      "path": "core/surface/includes/safety-core.md",
+      "blob": "d99efebced39684698595571a5df675dbee4c371",
+      "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
+      "nodes": [
+        "o-runtime"
+      ]
+    },
+    {
+      "path": "core/surface/includes/verification-boundary.md",
+      "blob": "ec955112de24875397df9f02c69fbe4b8de627bb",
+      "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
+      "nodes": [
+        "o-runtime"
+      ]
+    },
+    {
+      "path": "core/surface/skills/finishing-a-development-branch/SKILL.md",
+      "blob": "354d4edb6c9eea6a221a86179d378b4bf6d129e3",
+      "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
+      "nodes": [
+        "f-accept",
+        "o-runtime"
+      ]
+    },
+    {
+      "path": "core/surface/skills/post-merge-cleanup/SKILL.md",
+      "blob": "2f899eec63ee5342f7d28d24fafd098b1e59279e",
+      "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
+      "nodes": [
+        "o-runtime"
+      ]
+    },
+    {
+      "path": "core/surface/skills/release/SKILL.md",
+      "blob": "bf84468ad10e07f41039ab3e983b914f6fd5a866",
+      "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
+      "nodes": [
+        "o-release",
+        "r-release",
+        "r-policy",
+        "r-publish"
+      ]
+    },
+    {
+      "path": "core/surface/skills/tribunal/SKILL.md",
+      "blob": "91f91a2bb311378658a924de0ff1b0862f364c1e",
+      "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
+      "nodes": [
+        "o-runtime"
       ]
     }
   ]

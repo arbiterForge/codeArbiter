@@ -200,7 +200,7 @@ execute only on explicit filing authorization. Discussion issues are a separatel
 selected design-choice path. Record actual created/existing results and failures.
 A chosen hand-off/no-filing path appends filing-skipped; completed authorized
 filing appends issues-filed. Unanswered choices or unresolved failures stay pending.
-Findings file as GitHub issues, never `open-tasks.md`; never author an ADR.
+Use the approved durable tracker under `{{PLUGIN_ROOT}}/includes/verification-boundary.md`. Reserve GitHub issue commands for GitHub. Never author an ADR or rewrite open-tasks.md.
 
 ## Phase 6 — Telemetry disposition and completion · gate: STOP
 

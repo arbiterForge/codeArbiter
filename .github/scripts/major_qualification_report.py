@@ -2044,6 +2044,7 @@ _HOOK_SINGLE_OWNER_PATHS = SOURCE_PATHS | frozenset([
  'core/pysrc/_firstproject.py',
  'core/pysrc/_readiness.py',
  'core/pysrc/append-triage.py',
+ 'core/pysrc/delivery.py',
  'core/pysrc/append-decision.py',
  '.codearbiter/decisions/0043-assistive-state-engine.md',
  'plugins/ca-codex/SPRINT.md',

@@ -11,6 +11,10 @@ All notable changes to the **ca-sandbox** plugin are recorded here. Format follo
 
 ## [0.2.0] - 2026-11-13
 
+### Fixed
+
+- Refresh the Vite and semver development dependency graph.
+
 ### Added
 
 - Exercise real builder cache hits, manifest invalidation and concurrent cold misses through the existing Docker qualification owner; require immutable-image and runtime readback for each result.

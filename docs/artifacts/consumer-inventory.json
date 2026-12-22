@@ -424,16 +424,19 @@
       "treatment": "legacy-compatible",
       "closure": "implemented-local-host-qualification-pending",
       "task_refs": ["T-017", "T-021"],
-      "canonical_paths": ["core/pysrc/doctor.py", "core/surface/commands/doctor.md"],
+      "canonical_paths": ["core/pysrc/_firstproject.py", "core/pysrc/doctor.py", "core/surface/commands/doctor.md"],
       "generated_paths": [
+        "plugins/ca/hooks/_firstproject.py",
         "plugins/ca/hooks/doctor.py",
+        "plugins/ca-codex/hooks/_firstproject.py",
         "plugins/ca-codex/hooks/doctor.py",
+        "plugins/ca-pi/hooks/_firstproject.py",
         "plugins/ca-pi/hooks/doctor.py",
         "plugins/ca/commands/doctor.md",
         "plugins/ca-codex/skills/ca-doctor/SKILL.md",
         "plugins/ca-pi/skills/ca-doctor/SKILL.md"
       ],
-      "reason": "Doctor invokes the installation-pinned capability and bounded repository diagnostics without eager schema loading or Markdown fallback. Exact-head generated-host qualification remains required."
+      "reason": "Onboarding and doctor invoke the installation-pinned capability and bounded repository diagnostics without eager schema loading or Markdown fallback. Exact-head generated-host qualification remains required."
     },
     {
       "id": "startup-context",
