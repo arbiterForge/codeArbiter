@@ -539,7 +539,7 @@
     },
     {
       "path": "core/surface/includes/safety-core.md",
-      "blob": "d99efebced39684698595571a5df675dbee4c371",
+      "blob": "a64eb2e98afc259e0bfc6667f5e334246eba4e2b",
       "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
       "nodes": [
         "o-runtime"
@@ -559,33 +559,6 @@
       "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
       "nodes": [
         "f-accept",
-        "o-runtime"
-      ]
-    },
-    {
-      "path": "core/surface/skills/post-merge-cleanup/SKILL.md",
-      "blob": "2f899eec63ee5342f7d28d24fafd098b1e59279e",
-      "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
-      "nodes": [
-        "o-runtime"
-      ]
-    },
-    {
-      "path": "core/surface/skills/release/SKILL.md",
-      "blob": "bf84468ad10e07f41039ab3e983b914f6fd5a866",
-      "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
-      "nodes": [
-        "o-release",
-        "r-release",
-        "r-policy",
-        "r-publish"
-      ]
-    },
-    {
-      "path": "core/surface/skills/tribunal/SKILL.md",
-      "blob": "91f91a2bb311378658a924de0ff1b0862f364c1e",
-      "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
-      "nodes": [
         "o-runtime"
       ]
     }

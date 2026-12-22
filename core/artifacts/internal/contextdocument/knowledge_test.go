@@ -57,3 +57,26 @@ func TestSectionsDistinguishesGenericTitleFromRuleHeading(t *testing.T) {
 		t.Fatalf("section content classification: sections=%v err=%v", sections, err)
 	}
 }
+
+func TestInitializationRetiresOnlyGeneratedOnboardingText(t *testing.T) {
+	const header = "---\narbiter: enabled\nstage: 1\ncontext-format: html\n---\n\n# Project: Example\n\n"
+	const stub = "<!-- This .codearbiter/ directory is the root-level project-state store. It lives\noutside .claude/ so it survives even if the codeArbiter plugin is uninstalled.\nThe `arbiter: enabled` frontmatter above is the activation flag.\n\nThis CONTEXT.md is a stub: it carries no initialization sentinel yet, so the\norchestrator routes you to /ca:create-context (if source already exists) or\n/ca:decompose (greenfield) to populate the real project context. That flow writes\nthe sentinel and normal operation begins. -->\n\n_Not yet initialized. Run /ca:create-context or /ca:decompose to populate._\n"
+	for _, eol := range []string{"\n", "\r\n"} {
+		for _, custom := range []bool{false, true} {
+			body := stub
+			if custom {
+				body = strings.Replace(body, "Not yet initialized", "Custom introduction", 1)
+			}
+			raw := strings.ReplaceAll(header+body+"Keep this note.\n", "\n", eol)
+			out, err := MarkerInsert([]byte(raw))
+			if err != nil {
+				t.Fatal(err)
+			}
+			text := string(out)
+			if strings.Count(text, "<!--INITIALIZED-->") != 1 || !strings.Contains(text, "Keep this note.") ||
+				strings.Contains(text, "This CONTEXT.md is a stub") != custom {
+				t.Fatalf("unexpected initialization output %q", text)
+			}
+		}
+	}
+}

@@ -148,6 +148,16 @@ initialization, including on resumed and brownfield runs. Use `--phase all` when
 a toolchain exists or will be introduced. On an initialized project repair in
 place before the first dependent action. Exit 2 returns missing, conflicting and
 unconfirmed declarations. Exit 1 is a read failure. Neither establishes readiness.
+After resolving missing fields, if `unconfirmed` has entries, repeat the same
+readiness command with `--request`. Show only changed choices, their sources
+and any exact commands in one review. Ask the owner to send the returned
+`confirm project` reply verbatim. Never submit that reply for them. It expires
+after 15 minutes. Requesting a reply does not authorize anything. Re-read
+readiness and require `confirmed: true` before initialization or dependent work.
+The prompt hook checks the current record digests. A changed choice requires
+fresh confirmation. A new clone needs its own confirmations. Commands still
+need separate execution authority. If capture failed, refresh the review.
+
 Use one stable question per key in open-questions.md. Link a gap to its owner and
 affected gate, resume without duplicates, and close it only on verified resolution.
 Unknown background observations may remain. A required input cannot be dropped,

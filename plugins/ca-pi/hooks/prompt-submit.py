@@ -561,6 +561,11 @@ def _handle_user_prompt_submit(payload, host):
     approval_context = ""
     if token is None:
         contexts = []
+        if active and prompt.startswith("confirm project "):
+            from _readiness import capture_prompt
+            notice = capture_prompt(root, prompt, host.name, session_id)
+            if notice:
+                contexts.append(notice)
         approval = _approvallib.consume_from_hook(
             root=root,
             plugin_root=host.plugin_root(),

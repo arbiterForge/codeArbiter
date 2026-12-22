@@ -8,6 +8,7 @@ All notable changes to `ca-pi` are documented in this file.
 
 ### Changed
 
+- Confirm changed declarations through the prompt hook and retire generated onboarding text on initialization.
 - Resolve hosted delivery targets and support owner-confirmed local-only fast-forwards with a retained receipt.
 - Report missing setup and verification declarations in doctor. Check history changes against the selected branch policy.
 - Create the first direct decision entry and append later selections through the locked decision writer.

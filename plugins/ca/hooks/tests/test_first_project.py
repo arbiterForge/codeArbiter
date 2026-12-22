@@ -135,6 +135,42 @@ class FirstProject(unittest.TestCase):
         docs["tech-stack"].append(docs["tech-stack"][0])
         self.assertEqual("conflict", r.inventory(docs.get, "all")["missing"][0]["reason"])
 
+    def test_decision_capture_and_drift(self):
+        import _readiness as ready
+        import json
+        cad = self.root / ".codearbiter"
+        cad.mkdir()
+        for owner, keys in ready.GROUPS["setup"].items():
+            path = self.root / ready.LEGACY_PATHS[owner]
+            prefix = "---\narbiter: enabled\n---\n" if owner == "project" else ""
+            path.write_text(prefix + "".join(f"- {k} [user-reported]: Fixture {k}\n" for k in keys),
+                            encoding="utf-8")
+        def check(request=False):
+            return ready.review(self.root, lambda name: ready.legacy_records(self.root, name),
+                                "setup", request=request)
+        def reply(code):
+            return subprocess.run([sys.executable, str(HOOKS / "prompt-submit.py")],
+                                  input=json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "test",
+                                                    "cwd": str(self.root), "prompt": code}),
+                                  env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.root)},
+                                  cwd=self.root, text=True, capture_output=True, check=True)
+        first = check(True)
+        self.assertFalse(first["confirmed"])
+        reply(first["reply"])
+        self.assertTrue(check()["confirmed"])
+        policy = self.root / ready.LEGACY_PATHS["security-controls"]
+        policy.write_text(policy.read_text(encoding="utf-8").replace("Fixture allowed-licenses", "MIT"),
+                          encoding="utf-8")
+        reply(first["reply"])
+        self.assertEqual(check()["unconfirmed"], ["allowed-licenses"])
+        request = check(True)
+        policy.write_text(policy.read_text(encoding="utf-8").replace("MIT", "ISC"), encoding="utf-8")
+        reply(request["reply"])
+        self.assertFalse(check()["confirmed"])
+        reply(check(True)["reply"])
+        self.assertTrue(check()["confirmed"])
+        self.assertFalse(check()["execution_authorized"])
+
     def test_configured_branch(self):
         subprocess.run(["git", "config", "codearbiter.protectedBranch", "trunk"], cwd=self.root, check=True)
         for branch in ("trunk", "MAIN", "master"):

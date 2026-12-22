@@ -2,6 +2,7 @@ package contextdocument
 
 import (
 	"bytes"
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -13,7 +14,34 @@ const HTMLFormat = "context-format: html"
 
 // MarkerInsert adds the standalone initialization marker after validating the
 // CONTEXT activation frontmatter. It grants no approval.
-func MarkerInsert(raw []byte) ([]byte, error) { return markerInsert(raw) }
+func MarkerInsert(raw []byte) ([]byte, error) {
+	// Only retire the complete generated text. Preserve user edits, the
+	// project heading and original line endings in the same transaction.
+	for _, prefix := range []string{"/ca:", "/ca-", "$ca-"} {
+		for _, template := range []string{
+			"<!-- This .codearbiter/ directory is the root-level project-state store. It lives\noutside .claude/ so it survives even if the codeArbiter plugin is uninstalled.\nThe `arbiter: enabled` frontmatter above is the activation flag.\n\nThis CONTEXT.md is a stub: it carries no initialization sentinel yet, so the\norchestrator routes you to %[1]screate-context (if source already exists) or\n%[1]sdecompose (greenfield) to populate the real project context. That flow writes\nthe sentinel and normal operation begins. -->\n\n_Not yet initialized. Run %[1]screate-context or %[1]sdecompose to populate._\n",
+			"<!-- This .codearbiter/ directory is the root-level project-state store. It lives\noutside .claude/ so it survives even if the codeArbiter plugin is uninstalled.\nThe `arbiter: enabled` frontmatter above is the activation flag.\n\nWhen the initialization sentinel is absent, the orchestrator routes you to %[1]screate-context (if source already exists) or\n%[1]sdecompose (greenfield) to populate the real project context. That flow writes\nthe sentinel and normal operation begins. -->\n\n_Before first use, populate through %[1]screate-context or %[1]sdecompose. The standalone initialization marker records completion._\n",
+		} {
+			for _, eol := range []string{"\n", "\r\n"} {
+				stub := []byte(strings.ReplaceAll(fmt.Sprintf(template, prefix), "\n", eol))
+				i := bytes.Index(raw, stub)
+				if i < 0 || bytes.Count(raw, stub) != 1 {
+					continue
+				}
+				_, end, err := frontmatterEnd(raw)
+				if err != nil || i < end || !strings.HasPrefix(strings.TrimLeft(string(raw[end:i]), "\r\n"), "# Project: ") {
+					continue
+				}
+				heading := strings.Trim(string(raw[end:i]), "\r\n")
+				if strings.ContainsAny(heading, "\r\n") {
+					continue
+				}
+				return markerInsert(bytes.Replace(raw, stub, nil, 1))
+			}
+		}
+	}
+	return markerInsert(raw)
+}
 
 // ValidateBoard checks the task board shape used by initialization.
 func ValidateBoard(raw []byte) error { return validateBoard(raw) }

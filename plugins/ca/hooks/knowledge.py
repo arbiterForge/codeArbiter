@@ -172,6 +172,7 @@ def main(argv=None):
     readiness = sub.add_parser("readiness", help="list missing gate declarations without running commands")
     readiness.add_argument("--phase", choices=("setup", "implementation", "all"), default="all")
     readiness.add_argument("--staged", action="store_true")
+    readiness.add_argument("--request", action="store_true", help="prepare a reply for changed declarations")
     pr = sub.add_parser("relevant")
     pr.add_argument("paths", nargs="+")
     prd = sub.add_parser("read")
@@ -221,7 +222,7 @@ def main(argv=None):
         print(json.dumps({"ok": False, "error": str(exc)}))
         return 1
     print(json.dumps(result, ensure_ascii=False))
-    if args.verb == "readiness" and result["missing"]:
+    if args.verb == "readiness" and not result["confirmed"] and not (args.request and result.get("reply")):
         return 2
     return 0
 
@@ -235,7 +236,7 @@ def _dispatch(args, client, root):
                 return _readiness.legacy_records(root, doc)
             return _records(client, _doc_id(doc), "records")
 
-        result = _readiness.inventory(read, args.phase)
+        result = _readiness.review(root, read, args.phase, request=args.request)
         if args.staged:
             result["dependency_review_paths"] = _readiness.staged_dependencies(root)
         return result
@@ -313,11 +314,13 @@ def _dispatch(args, client, root):
                 created.append(_doc_id(doc))
         return {"created": created}
     if args.verb == "initialize":
-        from _readiness import inventory
-        setup = inventory(lambda doc: _records(client, _doc_id(doc), "records"), "setup")
+        from _readiness import review
+        setup = review(root, lambda doc: _records(client, _doc_id(doc), "records"), "setup")
         if setup["missing"]:
             raise ValueError("Resolve setup questions before initialization: " +
                              ", ".join(row["key"] for row in setup["missing"]))
+        if not setup["confirmed"]:
+            raise ValueError("Review setup declarations with knowledge.py readiness --phase setup --request")
         return client.call("knowledge-initialize", {"operation_id": _op_id("knowledge-init", _context_digest(root)),
                                                     "expected": {kl.LEGACY_PATHS["project"]: _context_digest(root)}})
     if args.verb == "convert":

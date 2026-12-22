@@ -259,7 +259,14 @@ class KnowledgeCli(unittest.TestCase):
             rows = [dict(type="fact", title=k, statement=v, basis="user-reported",
                          scope={"paths": []}, related_refs=[], source_refs=[]) for k, v in fields.items()]
             self.knowledge("add", doc, "--record", json.dumps(rows))
-        self.assertTrue(self.knowledge("readiness", "--phase", "setup")["declarations_complete"])
+        request = self.knowledge("readiness", "--phase", "setup", "--request")
+        self.assertFalse(request["confirmed"])
+        self.assertIn("Review setup", self.knowledge("initialize", success=False)["error"])
+        subprocess.run([sys.executable, "-B", str(self.plugin / "hooks" / "prompt-submit.py")],
+                       input=json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "setup-fixture",
+                                         "cwd": str(self.root), "prompt": request["reply"]}),
+                       cwd=self.root, env=self.env, capture_output=True, encoding="utf-8", timeout=120, check=True)
+        self.assertTrue(self.knowledge("readiness", "--phase", "setup")["confirmed"])
 
     def test_setup_gaps_block_initialization_without_marking_context(self):
         self.scaffold()

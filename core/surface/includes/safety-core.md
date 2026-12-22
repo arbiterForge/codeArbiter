@@ -35,6 +35,16 @@ Cite the level of any non-obvious tradeoff in the PR description.
 
 ---
 
+## Provider routing
+
+Before release, issue filing (including tribunal), PR, watch, review, standup or
+cleanup, resolve the delivery target under `includes/verification-boundary.md`.
+Apply that provider's procedure wherever an owner describes GitHub actions.
+Use gh commands only for GitHub. Preserve tag, version, evidence, confirmation,
+deduplication and readback requirements for Gitea. Local-only projects may
+prepare a release and keep durable local findings. Never claim hosted publication,
+filing or merged-PR evidence there. Stop before any unsupported operation.
+
 ## §5 — Scope-touch review
 
 Before acting on a scope-touch (auth/crypto/secrets, dependencies, migrations, telemetry,

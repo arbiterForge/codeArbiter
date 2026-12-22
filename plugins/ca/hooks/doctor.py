@@ -358,7 +358,7 @@ def check_declarations(root):
         return
     try:
         import knowledge
-        from _readiness import inventory, legacy_records
+        from _readiness import review, legacy_records
         from _artifactlib import ArtifactClient, helper_installation
         client = None
         if knowledge.kl.context_format(root) == "html":
@@ -369,11 +369,15 @@ def check_declarations(root):
                 return legacy_records(root, doc)
             return knowledge._records(client, knowledge._doc_id(doc))
 
-        missing = inventory(read, "all")["missing"]
+        status = review(root, read, "all")
+        missing = status["missing"]
+        if status["unconfirmed"]:
+            warn("Review changed project decisions with knowledge.py readiness --request: "
+                 + ", ".join(status["unconfirmed"]))
         for owner in sorted({row["owner"] for row in missing}):
             keys = ", ".join(row["key"] for row in missing if row["owner"] == owner)
             warn(f"{owner} needs confirmation: {keys}. Run knowledge.py readiness and refresh project context.")
-        if not missing:
+        if status["confirmed"]:
             ok("project declarations complete, execution permission separate")
     except Exception as error:
         warn(f"Cannot inspect project declarations ({type(error).__name__}). Check knowledge.py readiness.")
