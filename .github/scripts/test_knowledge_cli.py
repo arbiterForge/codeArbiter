@@ -244,6 +244,31 @@ class KnowledgeCli(unittest.TestCase):
     def scaffold(self, *extra):
         self.script("init-codearbiter.py", "--root", str(self.root), *extra)
 
+    def resolve_setup(self):
+        decisions = {
+            "project": {"outcome": "Demonstrate local editing", "failure-experience": "Explain errors",
+                        "integrations": "Local filesystem only", "risks": "Prevent lost writes",
+                        "distribution": "Private fixture"},
+            "tech-stack": {"default-branch": "main", "remote": "Local-only project",
+                           "forge": "Offline", "tracker": "Local board", "merge-evidence": "Local tests"},
+            "security-controls": {"allowed-licenses": "MIT", "bundled-licenses": "Include all",
+                                  "registries": "Deny all", "secret-store": "Environment",
+                                  "prohibited-crypto": "No application crypto", "review-paths": "Built-in defaults"},
+        }
+        for doc, fields in decisions.items():
+            rows = [dict(type="fact", title=k, statement=v, basis="user-reported",
+                         scope={"paths": []}, related_refs=[], source_refs=[]) for k, v in fields.items()]
+            self.knowledge("add", doc, "--record", json.dumps(rows))
+        self.assertTrue(self.knowledge("readiness", "--phase", "setup")["declarations_complete"])
+
+    def test_setup_gaps_block_initialization_without_marking_context(self):
+        self.scaffold()
+        self.knowledge("create-missing")
+        before = (self.root / CONTEXT).read_bytes()
+        refusal = self.knowledge("initialize", success=False)
+        self.assertIn("allowed-licenses", refusal["error"])
+        self.assertEqual(before, (self.root / CONTEXT).read_bytes())
+
     def select_legacy_board(self):
         state = self.root / ".codearbiter"
         (state / "open-tasks.md").write_text("# Open tasks\n\n## In-flight\n\n## Queued\n", encoding="utf-8")
@@ -263,6 +288,7 @@ class KnowledgeCli(unittest.TestCase):
         first = self.knowledge("add", "tech-stack", "--record", json.dumps(unknown))
         again = self.knowledge("add", "tech-stack", "--record", json.dumps(unknown))
         self.assertEqual((first["record"], again["reused"]), ("FACT-001", True))
+        self.resolve_setup()
         self.knowledge("initialize")
         context = (self.root / CONTEXT).read_text(encoding="utf-8")
         self.assertIn("arbiter: enabled\n", context)
@@ -418,6 +444,7 @@ class KnowledgeCli(unittest.TestCase):
         self.scaffold()
         board = self.root / ".codearbiter/open-tasks.md"
         self.knowledge("create-missing")
+        self.resolve_setup()
         self.knowledge("initialize")
         work = {"type": "work_item", "title": "Native candidate", "statement": "Track one result.",
                 "basis": "user-reported", "scope": {"paths": []}, "related_refs": [], "source_refs": []}
@@ -435,6 +462,7 @@ class KnowledgeCli(unittest.TestCase):
         self.scaffold()
         board = self.root / ".codearbiter/open-tasks.md"
         self.knowledge("create-missing")
+        self.resolve_setup()
         self.knowledge("initialize")
         project = self.root / ".codearbiter/work/project.json"
         identity = project.read_bytes()
@@ -471,6 +499,7 @@ class KnowledgeCli(unittest.TestCase):
         self.scaffold()
         self.select_legacy_board()
         self.knowledge("create-missing")
+        self.resolve_setup()
         self.knowledge("initialize")
         context = (self.root / CONTEXT).read_bytes()
         board = self.root / ".codearbiter/open-tasks.md"
@@ -498,6 +527,7 @@ class KnowledgeCli(unittest.TestCase):
     def test_initialized_brownfield_partial_acquisition_keeps_unknowns_and_candidates_local(self):
         self.scaffold()
         self.knowledge("create-missing")
+        self.resolve_setup()
         self.knowledge("initialize")
         board = self.root / ".codearbiter/open-tasks.md"
         project = self.root / ".codearbiter/work/project.json"
@@ -544,6 +574,7 @@ class KnowledgeCli(unittest.TestCase):
     def test_initialized_brownfield_duplicate_external_candidates_need_selected_promotion(self):
         self.scaffold()
         self.knowledge("create-missing")
+        self.resolve_setup()
         self.knowledge("initialize")
         board = self.root / ".codearbiter/open-tasks.md"
         project = self.root / ".codearbiter/work/project.json"

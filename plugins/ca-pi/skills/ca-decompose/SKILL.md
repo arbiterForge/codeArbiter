@@ -62,6 +62,23 @@ acquisition section in `<plugin-root>/routines/decompose/references/markdown-for
 Do not silently convert. The numbered procedure below remains the greenfield
 route for projects that have not been initialized.
 
+## Resolve required inputs
+
+Follow the readiness interview and repair section in `<plugin-root>/includes/knowledge.md`.
+Run `knowledge.py readiness --phase setup` and resolve every reported key through
+its owner. For existing or planned implementation run `knowledge.py readiness --phase all`
+before introducing dependencies or writing code. Gather the toolchain in one
+review. Preserve real answers, recheck the result and keep unresolved questions
+visible. A missing gate input blocks its dependent operation. Do not improvise
+a command, policy, approval or scope exemption.
+
+
+Apply this check after the project documents have been populated, immediately
+before the structural initialization step below. Structural acceptance of open
+questions never authorizes leaving a required key unanswered. Record answered
+questions using separate statement and answer fields. Organize proposed work
+by independently deliverable outcome.
+
 ## 1. Inspect and resume
 
 Read `.codearbiter/CONTEXT.md` frontmatter. An initialized project returns to normal
@@ -101,7 +118,7 @@ record an inapplicable area with its reason:
 | Risks | Material risks with mitigations, open questions, bounded spikes and architecture-change triggers. |
 
 Record answered interview questions as decomposition `question` records
-(`status: answered`, `basis: user-reported`) with the user's actual answer in the required `answer` field and the question in `statement`.
+(`status: answered`, `basis: user-reported`) with the user's actual answer.
 The global `open-questions.md` owner holds unanswered or deferred questions
 and their current status; link its stable identity from the decomposition
 instead of keeping a second mutable question status. A closed session must
@@ -150,7 +167,7 @@ Add knowledge records for what is known now:
 Leave unknowns as `unknown` records rather than inventing facts. Preserve
 `CONTEXT.md` frontmatter exactly; the scaffold owns activation and stage.
 
-Group components by independently deliverable outcome. Promote each approved `work_item` with `knowledge.py promote <WORK-ID>`. It adds the
+Promote each approved `work_item` with `knowledge.py promote <WORK-ID>`. It adds the
 task through the task board's own writer and is safe to repeat. Never write task
 rows directly or mark planned work done. Record an unresolved consequential
 choice in `open-questions.md` through its existing owner; it alone tracks the
@@ -161,22 +178,12 @@ initialized brownfield acquisition, retain that same global question owner.
 Preserve
 `overrides.log`, `last-checkpoint` and all ADR history.
 
-## Resolve required inputs
-
-Follow the readiness interview and repair section in `<plugin-root>/includes/knowledge.md`.
-Run `knowledge.py readiness --phase setup` and resolve every reported key through
-its owner. For existing or planned implementation run `knowledge.py readiness --phase all`
-before introducing dependencies or writing code. Gather the toolchain in one
-review. Preserve real answers, recheck the result and keep unresolved questions
-visible. A missing gate input blocks its dependent operation. Do not improvise
-a command, policy, approval or scope exemption.
-
 ## 5. Initialize and return to work
 
 Run `knowledge.py initialize`. It checks that the five knowledge documents
 exist and parse. A selected legacy board is validated; a new native owner gets
 its portable project ID in the same transaction as the standalone
-`<!--INITIALIZED-->` marker. Only unrelated open questions may remain after setup readiness. A refusal names
+`<!--INITIALIZED-->` marker. Open questions do not prevent it. A refusal names
 the document or work owner to repair; never append the marker manually.
 
 Report the populated context, open questions and any actual checks, then continue

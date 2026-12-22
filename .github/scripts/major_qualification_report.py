@@ -2041,6 +2041,9 @@ Q02_FINDING_RECIPES = {
 # Single-owner finding routes use existing unfiltered commands. Shared source
 # transport grants no multi-owner, whole-task, model or installed-host claim.
 _HOOK_SINGLE_OWNER_PATHS = SOURCE_PATHS | frozenset([
+ 'core/pysrc/_firstproject.py',
+ 'core/pysrc/_readiness.py',
+ 'core/pysrc/append-triage.py',
  '.codearbiter/decisions/0043-assistive-state-engine.md',
  'plugins/ca-codex/SPRINT.md',
  'plugins/ca-codex/routines/context-check/SKILL.md',

@@ -23,6 +23,23 @@ explicit initialized brownfield project-model request also uses the existing
 initial-population route keeps its `<!--INITIALIZED-->` lock; an initialized
 repository never clears the marker or re-enters Phase 6 to refresh content.
 
+## Resolve required inputs
+
+Follow the readiness interview and repair section in [includes/knowledge.md](../../includes/knowledge.md).
+Run `knowledge.py readiness --phase setup` and resolve every reported key through
+its owner. For existing or planned implementation run `knowledge.py readiness --phase all`
+before introducing dependencies or writing code. Gather the toolchain in one
+review. Preserve real answers, recheck the result and keep unresolved questions
+visible. A missing gate input blocks its dependent operation. Do not improvise
+a command, policy, approval or scope exemption.
+
+
+Apply this check after the project documents have been populated, immediately
+before the structural initialization step below. Structural acceptance of open
+questions never authorizes leaving a required key unanswered. Record answered
+questions using separate statement and answer fields. Organize proposed work
+by independently deliverable outcome.
+
 ## Pre-flight
 
 Read these, or STOP and surface the gap — never guess project identity or a command:
@@ -253,16 +270,6 @@ If inspection finds existing decision records (`docs/decisions/`, `adr/`), refer
 
 Do NOT scaffold any cut doc — see [includes/cut-docs.md](../../includes/cut-docs.md) for the canonical never-scaffold list. Maturity lives in the `stage:` frontmatter of `CONTEXT.md`, not a separate file.
 
-## Resolve required inputs
-
-Follow the readiness interview and repair section in [includes/knowledge.md](../../includes/knowledge.md).
-Run `knowledge.py readiness --phase setup` and resolve every reported key through
-its owner. For existing or planned implementation run `knowledge.py readiness --phase all`
-before introducing dependencies or writing code. Gather the toolchain in one
-review. Preserve real answers, recheck the result and keep unresolved questions
-visible. A missing gate input blocks its dependent operation. Do not improvise
-a command, policy, approval or scope exemption.
-
 ## Phase 6 — Initialization lock · gate: BLOCK
 
 Run `knowledge.py initialize`. The engine checks that all five knowledge
@@ -270,7 +277,7 @@ documents exist and parse. For a selected legacy owner it validates the task
 board; for a new native owner it creates the portable project ID. It writes the
 standalone `<!--INITIALIZED-->` marker to `CONTEXT.md` in the same journaled
 transaction as any new project identity.
-Only unrelated background gaps may remain after the readiness interview. A refusal names the
+Unknown records and open questions do not prevent it. A refusal names the
 document or selected work owner to repair; never append the marker by hand.
 
 Report which categories were inspected, remaining unknowns, documents changed

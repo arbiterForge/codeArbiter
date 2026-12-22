@@ -6,17 +6,13 @@ All notable changes to the **ca-codex** plugin are recorded here. Format follows
 
 ## [Unreleased]
 
-## [0.30.1] - 2026-12-22
+## [0.30.0] - 2026-11-13
 
 ### Changed
 
 - Check Git and native capabilities before scaffolding. Collect project decisions and verification declarations across new and existing projects.
 - Support reviewed ADR batches and timestamped triage. Keep gate events in Git metadata, separate from tracked audit history.
 - Improve command attribution, policy scope detection and staged dependency review.
-
-## [0.30.0] - 2026-11-13
-
-### Changed
 
 - Reuse the validated worktree for automatic recovery scans, avoiding a second Git process within the existing one-second deadline.
 - Keep protected Python stdin writes guarded when a PowerShell here-string body precedes its executor or a later command follows it.
