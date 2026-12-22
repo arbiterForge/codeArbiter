@@ -16,6 +16,7 @@ predate the plugin rewrite and are grouped by date.
 
 ### Changed
 
+- Create the first direct decision entry and append later selections through the locked decision writer.
 - Bind incomplete plan drafts to a ready specification and identify the owning record in readiness diagnostics.
 - Check Git and native capabilities before scaffolding. Collect project decisions and verification declarations across new and existing projects.
 - Support reviewed ADR batches and timestamped triage. Keep gate events in Git metadata, separate from tracked audit history.

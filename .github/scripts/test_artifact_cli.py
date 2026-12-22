@@ -382,26 +382,37 @@ class CliTests(unittest.TestCase):
         self.assert_error(result, envelope, "PAIR_MISMATCH")
         self.assertEqual(self.files(), before)
 
+    def test_incomplete_preview_binds_but_does_not_pass_readiness(self):
+        spec, plan = self.initial_draft_pair()
+        rebound = self.successful("plan-bind", {
+            **self.draft_bind_request(spec, plan), "changes": [
+                {"op": "header.update", "fields": {"summary": " "}},
+                {"op": "record.update", "symbol": "T-001", "fields": {"steps": []}},
+            ],
+        })
+        self.assertEqual(rebound["revision"], plan["revision"] + 1)
+        before = self.files()
+        result, envelope = self.invoke("validate", {"artifact_id": plan["artifact_id"], "gate": "ready"})
+        self.assertEqual(result.returncode, 2, envelope)
+        self.assertFalse(envelope["result"]["valid"])
+        gaps = [r for r in envelope["result"]["diagnostics"] if r["code"] == "NOT_READY"]
+        self.assertGreaterEqual(len(gaps), 2, gaps)
+        self.assertEqual(self.files(), before)
+
     def test_draft_rebind_runs_full_ready_and_keeps_invalid_changes_atomic(self):
         from test_artifact_authoring import spec_normative
         spec, plan = self.initial_draft_pair()
         valid_change = [{"op": "record.update", "symbol": "T-001", "fields": {
             "steps": ["Retain the original negative oracle.", "Apply the typed correction."],
         }}]
-        invalid_changes = [
-            [{"op": "header.update", "fields": {"summary": " "}}],
-            [{"op": "record.update", "symbol": "T-001", "fields": {"steps": []}}],
-            [{"op": "record.update", "symbol": "T-001", "fields": {"criterion_refs": ["SPEC-INITIAL#AC-001", "SPEC-INITIAL#AC-MISSING"]}}],
-        ]
-        for number, changes in enumerate(invalid_changes):
-            with self.subTest(changes=changes):
-                before = self.files()
-                result, envelope = self.invoke("plan-bind", {
-                    **self.draft_bind_request(spec, plan), "changes": changes,
-                })
-                self.assertNotEqual(result.returncode, 0, envelope)
-                self.assertIn(envelope["error"]["code"], {"NOT_READY", "INVALID_CRITERION_REF"})
-                self.assertEqual(self.files(), before)
+        before = self.files()
+        result, envelope = self.invoke("plan-bind", {
+            **self.draft_bind_request(spec, plan), "changes": [
+                {"op": "record.update", "symbol": "T-001", "fields": {
+                    "criterion_refs": ["SPEC-INITIAL#AC-001", "SPEC-INITIAL#AC-MISSING"]}}],
+        })
+        self.assert_error(result, envelope, "INVALID_CRITERION_REF")
+        self.assertEqual(self.files(), before)
 
         self.successful("apply", {
             "artifact_id": spec["artifact_id"], "operation_id": "cli-not-ready-spec",

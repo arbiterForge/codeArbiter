@@ -17,6 +17,11 @@ only for this kind. A choice alone never promotes a proposed ADR. Only the
 lifecycle binding establishes Accepted/Planned. The remaining format and SMARTS
 requirements apply to variance entries.
 
+For a direct choice, run the installed `hooks/append-decision.py` with
+`--adr <existing-stem> --choice "<exact choice>" --basis "<reason>" --decider "<user>"`.
+It creates the log on first use and allocates the next number. Check history
+before retrying a command whose result was lost.
+
 Entries are numbered sequentially (`DECISION-0001`, …; no gaps) and separated by `---`:
 
 ```markdown

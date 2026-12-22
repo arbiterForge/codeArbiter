@@ -46,8 +46,8 @@
     },
     {
       "path": "core/surface/skills/commit-gate/SKILL.md",
-      "blob": "31d100450d46ecdb3203ed796a08c7aa1117181b",
-      "summary": "Qualifying follow-ups are registered at discovery with exact producer origin and source binding. Terminal harvest reconciles uncertain effects before selected promotion under existing authority. Unregistered text is not recovered work.",
+      "blob": "b418757e44384c5256da4cf3a18f3908700a205c",
+      "summary": "Qualifying follow-ups are registered at discovery with exact producer origin and source binding. Terminal harvest reconciles uncertain effects before selected promotion under existing authority. Unregistered text is not recovered work. Review staged dependency changes with their project policy.",
       "nodes": [
         "c-harvest",
         "c-decisions",
@@ -57,9 +57,9 @@
     },
     {
       "path": "core/pysrc/prompt-submit.py",
-      "blob": "5fcb6c3e41b051b530887c702a3fe33d078e7448",
+      "blob": "0342e1120e5d7de0b74054f8779d5f081275f250",
       "revision": "9bc844c61d4ef05ec16796a9671628913f10a5a6",
-      "summary": "Startup emits mode and project state; ordinary prompts compose safety-core with the current ledger-backed persona. Delivery tracks the last emitted mode and compaction generation, so an observed A-to-B-to-A sequence redelivers A while unchanged turns do not. If recording a delivery fails, the owner attempts to invalidate the stale session record. If update and invalidation both fail, it diagnoses unconfirmed dedup; durable invalidation and later redelivery are not guaranteed. Recovery notices use a separate identity.",
+      "summary": "Startup emits mode and project state; ordinary prompts compose safety-core with the current ledger-backed persona. Delivery tracks the last emitted mode and compaction generation, so an observed A-to-B-to-A sequence redelivers A while unchanged turns do not. If recording a delivery fails, the owner attempts to invalidate the stale session record. If update and invalidation both fail, it diagnoses unconfirmed dedup; durable invalidation and later redelivery are not guaranteed. Recovery notices use a separate identity. Compact first-session routing guidance keeps the invocation visible.",
       "nodes": [
         "o-runtime",
         "c-live",
@@ -77,8 +77,8 @@
     },
     {
       "path": "core/surface/commands/init.md",
-      "blob": "74749ae037e276cda66cc6f90addf2d0ad88e914",
-      "summary": "Repository activation gates governance and per-turn persona delivery; startup can settle mode or repair an owned global statusline earlier. The task-board writer retains its lock sidecar; initialization adds its exact Git-common info/exclude rule under an exclusive lock. Existing permissions, foreign hooks and user configuration remain preserved.",
+      "blob": "b48ab146244c70b35814c8b4f7bf7b84f02eca14",
+      "summary": "Repository activation gates governance and per-turn persona delivery; startup can settle mode or repair an owned global statusline earlier. The task-board writer retains its lock sidecar; initialization adds its exact Git-common info/exclude rule under an exclusive lock. Existing permissions, foreign hooks and user configuration remain preserved. Check the chosen environment and resolve missing project declarations during intake.",
       "nodes": [
         "o-init",
         "o-runtime",
@@ -107,8 +107,8 @@
     },
     {
       "path": "core/surface/skills/writing-plans/SKILL.md",
-      "blob": "7f93794bde693fd632a9f298129148c002e737ab",
-      "summary": "Qualifying follow-ups are registered at discovery with exact producer origin and source binding. Terminal harvest reconciles uncertain effects before selected promotion under existing authority. Unregistered text is not recovered work.",
+      "blob": "6fde7fdb29450dc312b1d7b383982ded871305ed",
+      "summary": "Qualifying follow-ups are registered at discovery with exact producer origin and source binding. Terminal harvest reconciles uncertain effects before selected promotion under existing authority. Unregistered text is not recovered work. Declare verification commands and coverage before implementation.",
       "nodes": [
         "c-harvest",
         "c-decisions",
@@ -118,8 +118,8 @@
     },
     {
       "path": "core/pysrc/_artifactlib.py",
-      "blob": "0074f23a0a3d3a1994081d0be41c63e7fe06dff3",
-      "summary": "The canonical release-manifest contract is shared by producers and consumers, including optional qualification metadata. A declaration never substitutes for matching payload digests, executable format and native-tested qualification. Re-reviewed f-capability, b-profile and k-doctor against the committed bridge at 970518e7: OS-specific hook registration, native selection and request dispatch use interpreter OS identity, avoiding Windows version-discovery shells. Native architecture, unsupported-platform refusal, executable identity and launch bounds remain. This is source review, not installed-host qualification.",
+      "blob": "97ec8ad1f071fbba33125d551987980c35792f1b",
+      "summary": "The canonical release-manifest contract is shared by producers and consumers, including optional qualification metadata. A declaration never substitutes for matching payload digests, executable format and native-tested qualification. Re-reviewed f-capability, b-profile and k-doctor against the committed bridge at 970518e7: OS-specific hook registration, native selection and request dispatch use interpreter OS identity, avoiding Windows version-discovery shells. Native architecture, unsupported-platform refusal, executable identity and launch bounds remain. This is source review, not installed-host qualification. Show helper recovery instructions and expose validation diagnostics.",
       "nodes": [
         "f-capability",
         "b-profile",
@@ -253,8 +253,8 @@
     },
     {
       "path": "core/artifacts/internal/operations/lifecycle.go",
-      "blob": "b5b344b6b7c2d1d12c383fb12b6b90e3fe5003a8",
-      "summary": "Recorded progress and derived check applicability remain separate. Blocking a dependency preserves downstream progress and independent stops. Legacy STALE remains unresolved; receipt labels are unassessed until actual evidence is checked.",
+      "blob": "7036e131b8015583ccf067f7ab6a94f90dadf114",
+      "summary": "Recorded progress and derived check applicability remain separate. Blocking a dependency preserves downstream progress and independent stops. Legacy STALE remains unresolved; receipt labels are unassessed until actual evidence is checked. A draft can bind to a ready specification before all criteria have tasks.",
       "nodes": [
         "f-resume",
         "f-selection",
@@ -324,8 +324,8 @@
     },
     {
       "path": "core/surface/includes/artifacts.md",
-      "blob": "b3f612df41d0b42231933b8dae7d737c86a8652f",
-      "summary": "Recorded progress and derived check applicability remain separate. Blocking a dependency preserves downstream progress and independent stops. Legacy STALE remains unresolved; receipt labels are unassessed until actual evidence is checked.",
+      "blob": "1d0ee19a36d2b922393547fd76652d96322b9312",
+      "summary": "Recorded progress and derived check applicability remain separate. Blocking a dependency preserves downstream progress and independent stops. Legacy STALE remains unresolved; receipt labels are unassessed until actual evidence is checked. Validate the draft after binding and finish readiness before approval.",
       "nodes": [
         "f-resume",
         "f-selection",
@@ -357,8 +357,8 @@
     },
     {
       "path": "core/pysrc/_workflowrecoverylib.py",
-      "blob": "c47fdcaa3087d3943a6380dca0c7ffd1df0fbe8c",
-      "summary": "Qualifying follow-ups are registered at discovery with exact producer origin and source binding. Terminal harvest reconciles uncertain effects before selected promotion under existing authority. Unregistered text is not recovered work. Decision and decline publication carries the caller preimage through both atomic comparisons; a concurrent append remains a conflict with its effect unresolved. Only finite trusted reason codes supply bounded scan and startup recovery guidance. An uncertain decline stays claimed until exact audit readback settles it; changed facts use a new linked obligation without reopening settled history. Fallback notices use the same session fingerprint check after a host records delivery.",
+      "blob": "77952a96dc4c17a94e509bfc9ae74275a8114cf5",
+      "summary": "Qualifying follow-ups are registered at discovery with exact producer origin and source binding. Terminal harvest reconciles uncertain effects before selected promotion under existing authority. Unregistered text is not recovered work. Decision and decline publication carries the caller preimage through both atomic comparisons; a concurrent append remains a conflict with its effect unresolved. Only finite trusted reason codes supply bounded scan and startup recovery guidance. An uncertain decline stays claimed until exact audit readback settles it; changed facts use a new linked obligation without reopening settled history. Fallback notices use the same session fingerprint check after a host records delivery. Explain unavailable recovery storage and separate guidance from the status text.",
       "nodes": [
         "c-harvest",
         "c-decisions",
@@ -432,8 +432,8 @@
     },
     {
       "path": "core/surface/includes/reviewer-contract.md",
-      "blob": "355bfac4f20d2dc4a750212d16119357d7427043",
-      "summary": "A known correctable terminal review can receive a fresh linked request with current target, contract and explicit completion selections. Immutable separately versioned lineage supports exact operation replay across interruption. The old terminal request stays unchanged; a fresh independent child and actual first terminal observation remain required. Unknown failures, user/host denials and unresolved findings are not permission to retry.",
+      "blob": "9591c2efa3d66d8277a6f98eb4c7479df555380b",
+      "summary": "A known correctable terminal review can receive a fresh linked request with current target, contract and explicit completion selections. Immutable separately versioned lineage supports exact operation replay across interruption. The old terminal request stays unchanged; a fresh independent child and actual first terminal observation remain required. Unknown failures, user/host denials and unresolved findings are not permission to retry. Collect unresolved findings from partial reviewer returns and preserve their scope.",
       "nodes": [
         "f-spec-review",
         "f-recovery",
@@ -443,14 +443,87 @@
     },
     {
       "path": "core/pysrc/_bashguardlib.py",
-      "blob": "383ad7d3ead2cb2cd924b2ce815cdcfd79b8317f",
-      "summary": "Simple quote-balanced top-level statements keep interpreter write scanning within each invocation. Binary overrides bind the actual staged candidate. Visible literal PowerShell here-string interpreter bodies reach protected-write guards; dynamic or nested stdin remains outside that finite projection. Conservative checks and existing authority gates remain in place.",
+      "blob": "bff7a01e4ecc31e27764d7b6cb6ada6827c26ab6",
+      "summary": "Simple quote-balanced top-level statements keep interpreter write scanning within each invocation. Binary overrides bind the actual staged candidate. Visible literal PowerShell here-string interpreter bodies reach protected-write guards; dynamic or nested stdin remains outside that finite projection. Conservative checks and existing authority gates remain in place. Clarify append recovery and distinguish read-only searches from writes.",
       "nodes": [
         "f-recovery",
         "c-read",
         "c-proof"
       ],
       "revision": "ddd98dc1ab7a5ceb9a13ffdb4a84c7d2131d094c"
+    },
+    {
+      "path": "core/surface/commands/feature.md",
+      "blob": "8755527714e3347ec1c88cbbcf53c6285a7bea77",
+      "summary": "Select related work with a primary outcome and record both small and full lane decisions.",
+      "nodes": [
+        "o-feature-spec",
+        "f-entry",
+        "f-spec",
+        "f-plan",
+        "f-selection"
+      ]
+    },
+    {
+      "path": "core/surface/commands/add-dep.md",
+      "blob": "1bb66c0b3f06ec112f646282e35b149795776b8a",
+      "summary": "Resolve the approved package source and license policy before adoption.",
+      "nodes": [
+        "o-runtime"
+      ]
+    },
+    {
+      "path": "core/pysrc/init-codearbiter.py",
+      "blob": "0aacfe05184b3054fa916c74c7d467da6510a281",
+      "summary": "Check Git worktree and HTML helper compatibility before scaffold writes.",
+      "nodes": [
+        "o-init",
+        "b-new",
+        "b-refresh",
+        "b-preview",
+        "b-apply",
+        "b-refreshed",
+        "k-init-alias"
+      ]
+    },
+    {
+      "path": "core/surface/skills/context-creation/SKILL.md",
+      "blob": "e9f0341cd1906029b8a869253781d37356560d00",
+      "summary": "Check for missing declarations on existing projects.",
+      "nodes": [
+        "o-brown",
+        "o-knowledge",
+        "c-brown",
+        "b-new",
+        "b-profile",
+        "b-scouts",
+        "b-join",
+        "b-gaps",
+        "b-docs",
+        "b-approve",
+        "b-finalize",
+        "b-recover-entry"
+      ]
+    },
+    {
+      "path": "core/surface/skills/decompose/SKILL.md",
+      "blob": "20852e81ad8bfd141238f8acba3d7618842fee40",
+      "summary": "Collect consequential project decisions during greenfield setup.",
+      "nodes": [
+        "o-green",
+        "c-green",
+        "o-knowledge",
+        "c-store",
+        "k-init-alias"
+      ]
+    },
+    {
+      "path": "CHANGELOG.md",
+      "blob": "65586ce789a42f37b010f3528d0f78f360f65033",
+      "summary": "Record installation, decisions and draft handling in the integration candidate.",
+      "nodes": [
+        "o-release"
+      ]
     }
   ]
 }

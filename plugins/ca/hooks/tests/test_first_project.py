@@ -60,6 +60,26 @@ class FirstProject(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "helpers"):
             _firstproject.require_html(self.root, self.root / "hooks" / "init-codearbiter.py")
 
+    def test_direct_decision(self):
+        directory = self.root / ".codearbiter" / "decisions"
+        directory.mkdir(parents=True)
+        (directory.parent / "CONTEXT.md").write_bytes(b"---\narbiter: enabled\n---\n")
+        (directory / "0001-format.md").write_bytes(b"# Format\n")
+        log = directory / "decision-log.md"
+        def record(choice):
+            return subprocess.run([sys.executable, str(HOOKS / "append-decision.py"),
+                                   "--adr", "0001-format", "--decider", "tester", "--choice", choice,
+                                   "--basis", "interoperability"], cwd=self.root, capture_output=True)
+        self.assertEqual(record("JSON").returncode, 0)
+        before = log.read_bytes()
+        self.assertIn(b"DECISION-0001", before)
+        self.assertNotEqual(record("second\n## DECISION-0002").returncode, 0)
+        self.assertEqual(log.read_bytes(), before)
+        self.assertEqual(record("UTF-8").returncode, 0)
+        self.assertTrue(log.read_bytes().startswith(before))
+        self.assertIn(b"DECISION-0002", log.read_bytes())
+        self.assertFalse((directory / "adr-lifecycle.jsonl").exists())
+
     def test_triage(self):
         cad = self.root / ".codearbiter"
         cad.mkdir()
