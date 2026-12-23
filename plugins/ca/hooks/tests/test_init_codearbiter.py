@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import subprocess
 import os
 import sys
 import tempfile
@@ -40,6 +41,11 @@ class TestFreshScaffold(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = self.tmp.name
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        # These unit tests exercise scaffold transactions independently of packaging.
+        probe = mock.patch("_firstproject.require_html", autospec=True)
+        probe.start()
+        self.addCleanup(probe.stop)
         self.cad = os.path.join(self.root, ".codearbiter")
 
     def tearDown(self):
@@ -238,6 +244,11 @@ class TestStageFlag(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = self.tmp.name
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        # These unit tests exercise scaffold transactions independently of packaging.
+        probe = mock.patch("_firstproject.require_html", autospec=True)
+        probe.start()
+        self.addCleanup(probe.stop)
         self.cad = os.path.join(self.root, ".codearbiter")
 
     def tearDown(self):
@@ -268,6 +279,11 @@ class TestIdempotencyGuard(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = self.tmp.name
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        # These unit tests exercise scaffold transactions independently of packaging.
+        probe = mock.patch("_firstproject.require_html", autospec=True)
+        probe.start()
+        self.addCleanup(probe.stop)
         # First scaffold
         ic.main(["--root", self.root])
 
@@ -301,6 +317,11 @@ class TestCheckMode(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = self.tmp.name
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        # These unit tests exercise scaffold transactions independently of packaging.
+        probe = mock.patch("_firstproject.require_html", autospec=True)
+        probe.start()
+        self.addCleanup(probe.stop)
 
     def tearDown(self):
         self.tmp.cleanup()

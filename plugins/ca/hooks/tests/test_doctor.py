@@ -479,7 +479,7 @@ class TestArtifactCapabilityDiagnostics(unittest.TestCase):
         self.assertEqual(_levels(), ["FAIL"])
         line = _lines()[0]
         self.assertIn("CAPABILITY_MISSING", line)
-        self.assertIn("repair or reinstall", line)
+        self.assertIn("reinstall", line.lower())
         self.assertIn("legacy Markdown", line)
 
     def test_unqualified_platform_is_not_reported_available(self):

@@ -20,7 +20,7 @@
     },
     {
       "path": "plugins/ca/hooks/_artifactlib.py",
-      "sha256": "840b9152cd794e5c443bba714fbbe07571ffc377ce1fd4d18bb238f86907afab"
+      "sha256": "a4f28c50089a9371734c7f4a66fcad5fea8f2190b0cd3211527678d6a14893c8"
     },
     {
       "path": "plugins/ca/hooks/_artifactmanifestlib.py",
@@ -36,7 +36,7 @@
     },
     {
       "path": "plugins/ca/hooks/_firstproject.py",
-      "sha256": "e9616998680ba76dd86f5e15fda828795ab14a149cb1be4963838c603f3a3863"
+      "sha256": "1fb21a9f65f79d2876ff8f9bec3333da65e1a8b5caba64267d8ffe3df1509436"
     },
     {
       "path": "plugins/ca/hooks/_gitexec.py",
