@@ -85,6 +85,22 @@ controls and exact-head hosted CI for every hosted merge still apply.
 
 Establish applicable verification for the current HEAD. Reuse observed results whose checked source and inputs still match. For a committed branch, derive paths and obligations from the explicit base-to-HEAD diff and run missing or affected checks under `verification-boundary.md`, followed by the review matrix below. Bind secrets scanning and specialized security/migration checks to that same base-to-HEAD subject. An empty staged set does not establish branch coverage. Report these read-only readiness results without creating commit markers. This verification does not invoke commit-only phases or create a commit. Authorized uncommitted work uses `commit-gate` before delivery.
 
+### Reconcile verification before reporting completion
+
+For each selected spec and plan, compare verification IDs and planned targets
+with the actual checks at this head. Include the test identifier, command,
+result, observed counts, skips and evidence location in the branch report and
+authorized PR description or local integration record. Identify unmatched
+criteria and obsolete counts explicitly. A partial run covers only its selected
+tests. Keep failed, skipped and unrun cases separate.
+
+Explain which fields remain planning estimates. A planned verification record
+does not track live test results automatically. Never infer a pass from task
+completion or change an oracle to match the run. Use the owning workflow for
+approved corrections. Recheck the new head after changes. For first source or
+tooling drift missed during commit, run the context-check audit before closing
+the branch and surface any outstanding refresh.
+
 ## Phase 1 — State assembly · gate: BLOCK
 
 Assemble the facts the decision needs. Nothing is presented until all are in hand:

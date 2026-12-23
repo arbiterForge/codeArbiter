@@ -46,8 +46,8 @@
     },
     {
       "path": "core/surface/skills/commit-gate/SKILL.md",
-      "blob": "b418757e44384c5256da4cf3a18f3908700a205c",
-      "summary": "Qualifying follow-ups are registered at discovery with exact producer origin and source binding. Terminal harvest reconciles uncertain effects before selected promotion under existing authority. Unregistered text is not recovered work. Review staged dependency changes with their project policy.",
+      "blob": "fbc3ce7ecbdb2b81430b4184ae1a6e31c74090e9",
+      "summary": "Qualifying follow-ups are registered at discovery with exact producer origin and source binding. Terminal harvest reconciles uncertain effects before selected promotion under existing authority. Unregistered text is not recovered work. Review staged dependency changes with their project policy. Check context drift when source or tooling changes.",
       "nodes": [
         "c-harvest",
         "c-decisions",
@@ -555,8 +555,8 @@
     },
     {
       "path": "core/surface/skills/finishing-a-development-branch/SKILL.md",
-      "blob": "e41526d3c7240100ade5c47977152fd85d05108c",
-      "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
+      "blob": "99dd2cde145c04b170bede137fb85442cb042e69",
+      "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery. Reconcile planned verification with actual branch results.",
       "nodes": [
         "f-accept",
         "o-runtime"

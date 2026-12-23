@@ -25,17 +25,29 @@ on the exact candidate, including deletions, with full policy and bundled scope.
 Require a clear verdict and harvest every NEEDS-TRIAGE finding. A stale review blocks.
 
 For a verified governance-only first baseline on an unborn feature branch,
-record the absence of application surfaces and why tests and lint do not apply.
+inspect the entire index and confirm no source, tooling, build configuration,
+dependency or deployment surface exists. Run `knowledge.py readiness --phase setup --staged`
+for this baseline. Record the exact unborn branch ref and staged tree identity
+in place of a HEAD commit. A failed Git read, detached HEAD or ambiguous
+inventory cannot establish this exception. Record why tests and lint do not apply.
 Only those absent-surface checks are inapplicable. Require staged secrets scanning,
 structural checks, independent reviews, explicit path staging and approval.
-After the first source commit run context-check for code-map and tooling drift
-before finishing. Reverify any resulting changes.
+After the first source commit, compare the committed tree with the previous
+tree (empty for a verified unborn branch). When a source root, manifest,
+test runner or deployment path first appears or changes, inspect code-map
+and tooling drift through `<plugin-root>/routines/context-check/SKILL.md`.
+Include missing and empty maps even when no provenance exists yet. Present
+the observed paths and proposed changes. Refresh the selected documents
+under existing authority or request the missing decision. Preserve custom
+content. Review and commit authorized changes through this gate and reverify
+the resulting head. A context-only follow-up with unchanged source inputs
+does not trigger another refresh.
 
 ## Pre-flight
 
 Read these, or STOP and surface the gap — never guess a command:
 
-- `<project-root>/.codearbiter/tech-stack.md` — test, lint, and secrets-scan invocations. Stop if missing; do not guess. In an HTML-knowledge repository the same declarations come from `"$PY" "<plugin-root>/hooks/knowledge.py" commands` (see `<plugin-root>/includes/knowledge.md`); stop if the command you need is not declared. A declared command's `run_state` is what was reported, not proof it passes.
+- `<project-root>/.codearbiter/tech-stack.md` — test, lint, and secrets-scan invocations. For the governance-only exception above, require the secrets scan and applicable structural checks. Stop if required commands are missing; do not guess. In an HTML-knowledge repository the same declarations come from `"$PY" "<plugin-root>/hooks/knowledge.py" commands` (see `<plugin-root>/includes/knowledge.md`); stop if the command you need is not declared. A declared command's `run_state` is what was reported, not proof it passes.
 - `<plugin-root>/includes/verification-boundary.md` — the required split between focused local proof and exhaustive exact-head hosted CI.
 - A git repository must be present and `git status` available. Before any mutation, capture and
   retain the HEAD identity, exact `git status --porcelain --untracked-files=all` inventory, index
