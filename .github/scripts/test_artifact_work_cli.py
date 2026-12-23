@@ -9,6 +9,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -38,6 +39,21 @@ class WorkCLITest(unittest.TestCase):
             subprocess.run([sys.executable, str(REPO / "tools/build-artifacts.py"),
                             "--output", str(cls.installation)], cwd=REPO, check=True,
                            capture_output=True, text=True)
+
+        # Run setup from an installed layout with this matrix cell's tested
+        # native payload. Never resolve a binary from the governed checkout.
+        bundle = tempfile.TemporaryDirectory(prefix="ca-work-plugin-")
+        cls.addClassCleanup(bundle.cleanup)
+        plugin = Path(bundle.name).resolve() / "ca"
+        shutil.copytree(REPO / "plugins/ca/hooks", plugin / "hooks",
+                        ignore=shutil.ignore_patterns("__pycache__", "tests"))
+        shutil.copytree(cls.installation, plugin / "helpers/artifacts")
+        cls.init_script = str(plugin / "hooks/init-codearbiter.py")
+
+    def scaffold_script(self) -> str:
+        subprocess.run(["git", "init", "--quiet", "-b", "feature/work-fixture", str(self.root)], check=True,
+                       capture_output=True)
+        return self.init_script
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -85,7 +101,7 @@ class WorkCLITest(unittest.TestCase):
         self.assertEqual(selected["coordination"]["send_status"], "paused")
 
     def test_first_native_work_survives_fresh_clone(self) -> None:
-        scaffold = subprocess.run([sys.executable, str(REPO / "core/pysrc/init-codearbiter.py"),
+        scaffold = subprocess.run([sys.executable, self.scaffold_script(),
                                    "--root", str(self.root)], capture_output=True, text=True)
         self.assertEqual(scaffold.returncode, 0, scaffold.stderr)
         self.assertFalse((self.root / ".codearbiter" / "open-tasks.md").exists())
@@ -149,7 +165,7 @@ class WorkCLITest(unittest.TestCase):
                     "work-get", {"work_id": first["work_id"]})
 
     def test_two_clones_share_project_identity_before_either_creates_work(self) -> None:
-        scaffold = subprocess.run([sys.executable, str(REPO / "core/pysrc/init-codearbiter.py"),
+        scaffold = subprocess.run([sys.executable, self.scaffold_script(),
                                    "--root", str(self.root)], capture_output=True, text=True)
         self.assertEqual(scaffold.returncode, 0, scaffold.stderr)
         for slug in ("project", "tech-stack", "coding-standards", "security-controls", "code-map"):
@@ -189,7 +205,7 @@ class WorkCLITest(unittest.TestCase):
             self.assertNotEqual(identities[0][1], identities[1][1])
 
     def test_existing_scaffold_repairs_work_attributes_without_replacing_custom_rules(self) -> None:
-        script = str(REPO / "core/pysrc/init-codearbiter.py")
+        script = self.scaffold_script()
         scaffold = subprocess.run([sys.executable, script, "--root", str(self.root)],
                                   capture_output=True, text=True)
         self.assertEqual(scaffold.returncode, 0, scaffold.stderr)
@@ -676,7 +692,7 @@ class WorkCLITest(unittest.TestCase):
             _workadopt.preview(self.root)
 
     def test_adopted_task_details_remain_selected_and_readable(self) -> None:
-        scaffold = subprocess.run([sys.executable, str(REPO / "core/pysrc/init-codearbiter.py"),
+        scaffold = subprocess.run([sys.executable, self.scaffold_script(),
                                    "--root", str(self.root)], capture_output=True, text=True)
         self.assertEqual(scaffold.returncode, 0, scaffold.stderr)
         board = self.root / ".codearbiter" / "open-tasks.md"
