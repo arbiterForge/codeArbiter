@@ -346,8 +346,8 @@
     },
     {
       "path": "core/surface/includes/harvest.md",
-      "blob": "3760d88dcdfa15863bd9fb21cacdabc34ccd34cc",
-      "summary": "Qualifying follow-ups are registered at discovery with exact producer origin and source binding. Terminal harvest reconciles uncertain effects before selected promotion under existing authority. Unregistered text is not recovered work. Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
+      "blob": "a7ebe49b1003e2ce46350f626e3ea22e7e950cb9",
+      "summary": "Qualifying follow-ups are registered at discovery with exact producer origin and source binding. Terminal harvest reconciles uncertain effects before selected promotion under existing authority. Unregistered text is not recovered work. Use the confirmed provider and distinguish hosted proof from explicitly local delivery. File must-survive issues with the approved tracker.",
       "nodes": [
         "c-harvest",
         "c-decisions",

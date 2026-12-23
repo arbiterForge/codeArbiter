@@ -314,7 +314,11 @@ class TestEphemeralToolCarveOut(unittest.TestCase):
         for rel, text in self.add_dep_surfaces():
             with self.subTest(rel=rel):
                 self.assertRegex(text, r"(?i)pin the exact version")
-                self.assertRegex(text, r"registry\.npmjs\.org")
+                section = text[text.lower().index("ephemeral tool run"):]
+                self.assertIn("project-approved registry for the actual ecosystem", section)
+                self.assertIn("Missing policy blocks", section)
+                self.assertIn("no non-TLS source", section)
+                self.assertNotIn("registry.npmjs.org", section)
 
     def test_it_must_not_touch_a_manifest_or_lockfile_and_verifies_it(self):
         # The load-bearing constraint, and the fact that it is CHECKED rather

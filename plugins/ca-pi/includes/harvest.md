@@ -121,7 +121,7 @@ does so at **Phase 7, before staging** — not after the commit. Promoted work
 changes are staged from the selected owner and **ride the work commit** as part of the same payload. This is a
 contingent default: an abandoned branch or PR abandons the board additions with it
 (self-correcting per ADR-0008). A follow-up that **must survive** abandonment should be filed
-through the approved durable tracker under `<plugin-root>/includes/verification-boundary.md`. Obtain filing authority first.
+as an issue in the approved durable tracker under `<plugin-root>/includes/verification-boundary.md`. Obtain filing authority first.
 
 Pass the artifact identity (e.g. `checkpoint-2026-06-13`, `spec:<slug>`,
 `sprint:<slug>`) to the extractor. Each returned candidate's `origin` is the

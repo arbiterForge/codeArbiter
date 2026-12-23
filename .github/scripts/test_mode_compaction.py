@@ -181,15 +181,9 @@ class TestModePlaneFailureNeverCostsTheEnforcer(unittest.TestCase):
     """
 
     def _run_dormant(self):
-        """`run()` in a repo with no arbiter frontmatter, returning stderr.
-
-        Dormant deliberately: `main()` exits at the activation gate, which sits
-        BELOW the mode-plane block and above the enforcer install, so this
-        isolates the guard from every later concern (statusline healing, the
-        install itself, the startup-state emitters) while still executing the
-        real `main()` rather than a rehearsal of it.
-        """
+        """A dormant repository must not enter the mode plane."""
         root = _fresh_repo()
+        self.addCleanup(shutil.rmtree, root)
         prev = os.environ.get("CLAUDE_PROJECT_DIR")
         os.environ["CLAUDE_PROJECT_DIR"] = root   # no git spawn for project_root
         err = io.StringIO()
@@ -213,32 +207,13 @@ class TestModePlaneFailureNeverCostsTheEnforcer(unittest.TestCase):
                 os.environ["CLAUDE_PROJECT_DIR"] = prev
         return raised.exception.code, err.getvalue()
 
-    def test_a_raising_mode_plane_does_not_abort_session_start(self):
-        code, _err = self._run_dormant()
-        self.assertIn(code, (0, None),
-                      "a mode-plane failure aborted SessionStart before the enforcer install")
-
-    def test_the_failure_is_announced_rather_than_swallowed(self):
-        """A silently-absent mode plane is indistinguishable from a working one.
-
-        The breadcrumb is what makes "mode never flips on this host" a
-        diagnosable condition instead of a mystery, and it must name the
-        posture the session actually fell back to.
-        """
-        _code, err = self._run_dormant()
-        self.assertIn("mode plane unavailable", err)
-        self.assertIn(ARBITER, err, "the breadcrumb must name the posture it fell back to")
+    def test_dormant_session_leaves_mode_plane_inactive(self):
+        code, err = self._run_dormant()
+        self.assertIn(code, (0, None))
+        self.assertNotIn("mode plane unavailable", err)
 
     def test_installed_enforcer_blocks_protected_commits_across_mode_revisits(self):
-        """The claim in this class's name, proved where it can be false.
-
-        The dormant fixture above exits at the activation gate, which sits
-        ABOVE the install — so both tests there would pass even if a mode-plane
-        failure did prevent hook installation. They pin "startup survives"; only
-        this pins "the backstop is there afterwards", which is the property
-        that matters. Needs a real git repository, because `_githooks.install`
-        writes into `.git/hooks/`.
-        """
+        """An active session reports fallback and still installs both hooks."""
         root = _fresh_repo()
         self.addCleanup(shutil.rmtree, root)
         git = _git()
@@ -259,7 +234,7 @@ class TestModePlaneFailureNeverCostsTheEnforcer(unittest.TestCase):
             # for the registered adapter just as an installed host would.
             enforcer = os.path.join(plugin_root, "hooks", "git-enforce.py")
             with (mock.patch.object(_githooks, "_enforcer_path", return_value=enforcer),
-                  contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO())):
+                  contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err):
                 try:
                     ss.run(_RaisingModeRootHost(plugin_root))
                 except SystemExit as exc:
@@ -272,6 +247,8 @@ class TestModePlaneFailureNeverCostsTheEnforcer(unittest.TestCase):
             else:
                 os.environ["CLAUDE_PROJECT_DIR"] = prev
 
+        self.assertIn("mode plane unavailable", err.getvalue())
+        self.assertIn(ARBITER, err.getvalue(), "the diagnostic must name the fallback posture")
         hooks = os.path.join(root, ".git", "hooks")
         for name in ("pre-commit", "pre-push"):
             self.assertTrue(
