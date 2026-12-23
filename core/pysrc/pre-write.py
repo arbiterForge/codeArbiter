@@ -110,6 +110,14 @@ def _guard_op(root, op):
     # a Write is a full overwrite. (path set: _hooklib.is_audit_log)
     if "audit" in classes:
         if kind == "write":
+            if (os.path.basename(fpath) == "decision-log.md"
+                    and not os.path.lexists(os.path.join(root, fpath))):
+                block("H-05", "Create the first decision entry by append. Write can replace "
+                              "history if another writer wins the race. For a direct choice "
+                              "run installed hooks/append-decision.py --adr <numbered-stem> "
+                              "--choice <selection> --basis <reason> --decider <identity>. "
+                              "For other entries use the documented decision format and "
+                              "append with Git Bash printf '%s\\n' <line> >> <path>.")
             block("H-05", "The .codearbiter audit logs (overrides.log, triage.log, sprint-log.md, decisions/decision-log.md) "
                           "are append-only (ORCHESTRATOR §7); Write would replace history. "
                           + audit_append_guidance())

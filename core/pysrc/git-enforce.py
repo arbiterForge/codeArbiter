@@ -397,9 +397,19 @@ def pre_push(root):
 def main():
     utf8_stdio()
     root = repo_root()
+    phase = sys.argv[1] if len(sys.argv) > 1 else ""
+    if phase == "scan-staged":
+        if not arbiter_active(root):
+            sys.exit("Staged scan requires an enabled project.")
+        added = cached_added_lines(root)
+        if added is None or isinstance(added, BinarySecurityContext):
+            sys.exit("Unreadable or binary staged content requires explicit review.")
+        if added.digests:
+            sys.exit("Staged security findings require review before proceeding.")
+        print("Staged security scan passed.")
+        return
     if not arbiter_active(root):
         sys.exit(0)
-    phase = sys.argv[1] if len(sys.argv) > 1 else ""
     if phase == "pre-commit":
         pre_commit(root)
     elif phase == "pre-push":

@@ -89,6 +89,16 @@ class FirstProject(unittest.TestCase):
         (directory.parent / "CONTEXT.md").write_bytes(b"---\narbiter: enabled\n---\n")
         (directory / "0001-format.md").write_bytes(b"# Format\n")
         log = directory / "decision-log.md"
+        import json
+        attempted = subprocess.run(
+            [sys.executable, str(HOOKS / "pre-write.py")], cwd=self.root,
+            input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(log),
+                              "content": "First choice"}}).encode(), capture_output=True,
+            env=dict(os.environ, CLAUDE_PROJECT_DIR=str(self.root), CLAUDE_PLUGIN_ROOT=str(HOOKS.parent)))
+        self.assertEqual(attempted.returncode, 2)
+        self.assertIn(b"append-decision.py", attempted.stderr)
+        self.assertFalse(log.exists())
+
         def record(choice):
             return subprocess.run([sys.executable, str(HOOKS / "append-decision.py"),
                                    "--adr", "0001-format", "--decider", "tester", "--choice", choice,
@@ -281,3 +291,36 @@ class FirstProject(unittest.TestCase):
         subprocess.run([sys.executable, str(HOOKS / "session-start.py")], cwd=self.root,
                        input=b'{"session_id":"fixture"}', env=env, check=True)
         self.assertFalse((self.root / ".codearbiter").exists())
+
+class FollowUp(unittest.TestCase):
+    def test_repeated_notice(self):
+        import contextlib
+        import io
+        import runpy
+        from types import SimpleNamespace
+        module = runpy.run_path(str(HOOKS / "prompt-submit.py"))
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            module["_emit_notice"](SimpleNamespace(name="claude"), "文" * 2500)
+        self.assertLess(len(output.getvalue().encode()), 1800)
+        self.assertIn(module["_modelib"].PERSONA_SENTINEL, output.getvalue())
+
+    def test_unborn_scan_and_identity(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve()
+            def scan():
+                return subprocess.run([sys.executable, str(HOOKS / "git-enforce.py"), "scan-staged"],
+                                      cwd=root, capture_output=True)
+            subprocess.run(["git", "init", "-q", "-b", "feature/bootstrap"], cwd=root, check=True)
+            self.assertNotEqual(scan().returncode, 0)
+            subprocess.run([sys.executable, str(HOOKS / "init-codearbiter.py"), "--format", "markdown",
+                            "--root", str(root)], cwd=root, capture_output=True, check=True)
+            header = (root / ".codearbiter/overrides.log").read_text(encoding="utf-8")
+            self.assertIn("BY: <git user.email>", header)
+            note = root / "README.md"
+            note.write_text("A baseline\n")
+            subprocess.run(["git", "add", "README.md"], cwd=root, check=True)
+            self.assertEqual(scan().returncode, 0)
+            note.write_text('password = "synthetic-test"\n')
+            subprocess.run(["git", "add", "README.md"], cwd=root, check=True)
+            self.assertNotEqual(scan().returncode, 0)

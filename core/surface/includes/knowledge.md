@@ -119,8 +119,9 @@ decisions.
 ## Initialize, convert, promote, merge
 
 - Greenfield or brownfield: `knowledge.py create-missing`, add the records you
-  have, then `knowledge.py initialize`. Unanswered questions stay `unknown` or
-  `open`; initialization needs the documents to exist and parse. A selected
+  have, then resolve and confirm setup through the readiness interview below.
+  Run `knowledge.py initialize` only after setup is confirmed. Unanswered
+  background questions may stay `unknown` or `open`. A selected
   legacy board is validated; new native enrollment creates its portable project
   ID with the marker. Keep the returned ID in the enrollment commit before
   independent clones create their first work items.
@@ -188,6 +189,28 @@ secret store references, approved primitives, migration/CI/deploy scope and any
 custom paths. Establish protected branches, forge, provider CLI, runner trust,
 required jobs, merge method and durable tracker. A missing remote requires an
 explicit choice. An unavailable remote does not mean local-only.
+
+### First commit and existing checkout repair
+
+For an unborn branch verify the symbolic HEAD and absence of its ref. Ask for
+the intended default and feature names. With consent register the default
+locally and use `git switch -c <feature>` before writing the baseline. Verify
+the new symbolic HEAD. Keep the default unborn until approved integration. On an
+existing checkout compare the confirmed default and protected branches with
+`git config --local --get-all codearbiter.protectedBranch`. With consent add
+each missing name using `git config --local --add codearbiter.protectedBranch <name>`.
+Read back and verify. Never replace custom protections or assume a clone inherited them.
+
+Offer the installed `git-enforce.py scan-staged` as a baseline secrets scan.
+After approval record a tech-stack command titled `secrets-scan` with purpose
+`secrets-scan`, cwd `.` and argv containing the resolved Python executable,
+the absolute installed `{{PLUGIN_ROOT}}/hooks/git-enforce.py` and `scan-staged`.
+Use the actual paths for this host. Always run it on the final staged tree.
+Keep stronger project requirements. A governance-only baseline needs no
+invented test or lint commands. Commit reviewed proposals together through
+commit-gate. Bind the batch acceptance review to that immutable commit and
+record the accepted decisions together in a separate governed commit. Never
+invent a parent or mark proposals accepted before review.
 
 Before planning implementation, capture `runtime-version`, `packaging` (name,
 layout and build), `platforms`, `test-framework`, `coverage-profile` (metrics,

@@ -37,13 +37,6 @@ file change is committed alongside the manifest change — never one without the
 
 ## Ephemeral tool run — one invocation, nothing adopted
 
-A one-time developer tool is not a dependency, and reviewing it as one is what
-issue #346 records going wrong: a duplicate-code investigation was interrupted
-and pushed toward project-dependency review for `jscpd`, which the operator had
-explicitly said must never be listed as a dependency. The redirect loop then
-reached for `/ca:override`, a bypass invented to cover missing coverage. This
-section is that coverage.
-
 **The distinction is the dependency GRAPH, not the download.** Adopting or
 changing anything that enters `package.json`, a lockfile, or a base image is the
 review above, unchanged. Running a pinned tool once, against the repository,
@@ -76,11 +69,6 @@ that is adoption, and it stops here and routes to the review above. Verify
 rather than trust: `git status --porcelain` over the manifest and lockfile paths
 must be unchanged after the run. A tool that requires adoption to run at all is
 a dependency, and saying so is the correct answer.
-
-This is a bounded carve-out inside this command, not a command of its own
-(ADR-0023). A new command would add a public surface — the catalog, the Pi
-command catalog, the README counts, the site sidebar — to govern an action whose
-whole definition is that it changes nothing.
 
 ## Hard gate
 

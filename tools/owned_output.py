@@ -67,6 +67,7 @@ def publish_files(root, namespace, updates, removals=()):
     retain = False
     applied = []
     old = {}
+    modes = {}
     try:
         changes = {_target(root, path): data for path, data in updates.items()}
         deleted = {_target(root, path) for path in removals}
@@ -81,11 +82,16 @@ def publish_files(root, namespace, updates, removals=()):
             old[target] = before
             if before is not None:
                 (staging / f"{index}.old").write_bytes(before)
+                if os.name == "posix":
+                    # Replacement creates a fresh inode. Retain permissions, never special bits.
+                    modes[target] = target.stat().st_mode & 0o777
             if target in changes:
                 staged = staging / f"{index}.new"
                 staged.write_bytes(changes[target])
                 if staged.read_bytes() != changes[target]:
                     raise OSError(f"staged byte mismatch: {target}")
+                if target in modes:
+                    staged.chmod(modes[target])
                 pending[target] = staged
         (staging / "journal.json").write_text(json.dumps([
             {"path": str(path.relative_to(root)), "existed": old[path] is not None}
@@ -109,6 +115,8 @@ def publish_files(root, namespace, updates, removals=()):
                 else:
                     recovery = staging / "rollback"
                     recovery.write_bytes(old[target])
+                    if target in modes:
+                        recovery.chmod(modes[target])
                     os.replace(recovery, target)
             except BaseException:
                 retain = True

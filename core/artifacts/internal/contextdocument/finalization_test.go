@@ -44,7 +44,7 @@ func finalizationFixture(t *testing.T) (*store.FS, func(), Finalization) {
 	for path, body := range map[string]string{
 		".codearbiter/open-tasks.md":     "# Open tasks\n",
 		".codearbiter/open-questions.md": "# Open questions\n\n_None open._\n",
-		".codearbiter/overrides.log":     "# codeArbiter override log - append-only audit artifact. Never edit or delete prior lines.\n# Format: [ISO-8601] | BY: <name> <<email>> | GATE: <gate bypassed> | REASON: <reason>\n",
+		".codearbiter/overrides.log":     "# codeArbiter override log - append-only audit artifact. Never edit or delete prior lines.\n# Format: [ISO-8601] | BY: <git user.email> | GATE: <gate bypassed> | REASON: <reason>\n",
 	} {
 		mutationWrite(t, f, path, []byte(body))
 		expected[path] = canonical.BytesHash([]byte(body))

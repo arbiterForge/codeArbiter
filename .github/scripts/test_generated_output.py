@@ -22,6 +22,23 @@ class GeneratedOutputTests(unittest.TestCase):
         with self.assertRaises(TypeError): publish_files(self.root,'test',{self.a:b'new',self.b:None})
         self.assertEqual(self.a.read_bytes(),b'old-a');self.assertEqual(self.b.read_bytes(),b'old-b')
         assert_complete(self.root,'test')
+    @unittest.skipUnless(os.name == "posix", "POSIX file permissions")
+    def test_permissions_survive_replacement_and_rollback(self):
+        self.a.chmod(0o750)
+        self.b.chmod(0o600)
+        publish_files(self.root, "test", {self.a: b"hook", self.b: b"data"})
+        self.assertEqual(self.a.stat().st_mode & 0o777, 0o750)
+        self.assertEqual(self.b.stat().st_mode & 0o777, 0o600)
+        real = os.replace
+        def fail(src, dst):
+            if Path(dst) == self.b:
+                raise OSError("controlled rename")
+            return real(src, dst)
+        with mock.patch("os.replace", side_effect=fail), self.assertRaisesRegex(OSError, "controlled"):
+            publish_files(self.root, "test", {self.a: b"revision", self.b: b"update"})
+        self.assertEqual(self.a.read_bytes(), b"hook")
+        self.assertEqual(self.a.stat().st_mode & 0o777, 0o750)
+
     def test_late_rename_failure_rolls_back_and_clean_rerun_converges(self):
         real=os.replace
         def fail(src,dst):

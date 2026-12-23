@@ -25,6 +25,20 @@ class Delivery(unittest.TestCase):
         self.candidate = delivery.local_candidate(self.root, "trunk", "topic")
         self.proof = {"candidate": self.candidate, "checks": {"linux": "PASS"}, "reviews": {"peer": "PASS"}}
 
+    def test_first_default_ref_requires_explicit_creation_and_review(self):
+        self.git("config", "--local", "codearbiter.defaultBranch", "initial")
+        with self.assertRaises(ValueError):
+            delivery.local_candidate(self.root, "initial", "topic")
+        candidate = delivery.local_candidate(self.root, "initial", "topic", bootstrap=True)
+        self.assertIsNone(candidate["before"])
+        proof = dict(self.proof, candidate=candidate)
+        with self.assertRaises(ValueError):
+            delivery.integrate(self.root, candidate, proof, lambda *_: False)
+        delivery.integrate(self.root, candidate, proof, lambda *_: True)
+        self.assertEqual(self.git("rev-parse", "initial"), candidate["head"])
+        with self.assertRaises(ValueError):
+            delivery.local_candidate(self.root, "initial", "topic", bootstrap=True)
+
     def test_fast_forward(self):
         result = delivery.integrate(self.root, self.candidate, self.proof, lambda *_: True)
         self.assertEqual(self.git("rev-parse", "trunk"), self.candidate["head"])
@@ -90,3 +104,30 @@ class Delivery(unittest.TestCase):
         denied = delivery.Gitea.https(target, target["api"], None, lambda *_: False)
         with self.assertRaises(ValueError):
             denied.request("POST", "issues", {})
+
+class IssueWorkflow(unittest.TestCase):
+    def test_issue_readback_retry_and_close(self):
+        target = {"provider": "gitea", "api": "https://forge.example/api/v1/repos/org/project"}
+        rows, writes = [], []
+
+        def send(method, url, data):
+            if method == "GET":
+                if "?" in url:
+                    return rows if url.endswith("&page=1") else []
+                return rows[0]
+            writes.append(method)
+            if method == "POST":
+                rows.append(dict(data, state="open", number=7))
+            else:
+                rows[0].update(data)
+            return rows[0]
+
+        adapter = delivery.Gitea(target, send)
+        for state in ("open", "open", "closed", "closed"):
+            result = adapter.issue("WORK-7", "Title", "Details", state)
+            self.assertEqual(result["state"], state)
+        self.assertEqual(writes, ["POST", "PATCH"])
+        rows.append(dict(rows[0], number=8))
+        with self.assertRaises(ValueError):
+            adapter.issue("WORK-7", "Title", "Details")
+        self.assertEqual(writes, ["POST", "PATCH"])
