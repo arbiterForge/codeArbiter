@@ -1,5 +1,9 @@
 # SMARTS — lens reference (lazy)
 
+Resolve project policy and tooling through `${CLAUDE_PLUGIN_ROOT}/includes/knowledge.md`.
+In HTML projects read active records by role. Markdown paths refer to legacy
+owners only. Missing required inputs block the affected assessment.
+
 Per-lens detail behind the one-line summaries in [`core.md`](core.md). `core.md` owns the role,
 verdicts, cell rules and strength; this file only deepens what each lens asks. Load it only under
 the condition `core.md` states — never for a routine scan the summaries already settle.

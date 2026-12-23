@@ -1,9 +1,16 @@
 # Issue filing
 
+Resolve project policy and tooling through `${CLAUDE_PLUGIN_ROOT}/includes/knowledge.md`.
+In HTML projects read active records by role. Markdown paths refer to legacy
+owners only. Missing required inputs block the affected assessment.
+
 Only explicit selection and authorization permits filing. Silence, a report
 acknowledgment, a command in tech-stack.md or a stored script grants no authority.
-Use the documented tracker command if authorized; otherwise gh issue create on a
-GitHub origin, otherwise STOP. Findings file as GitHub issues, never open-tasks.md.
+Use the authorized tracker under `${CLAUDE_PLUGIN_ROOT}/includes/verification-boundary.md`.
+For Gitea, use the installed delivery helper with the approved remote, host,
+repository, stable finding ID and reviewed body. Require verified issue readback.
+For GitHub use the GitHub procedure below. Without an authorized tracker stop.
+Never substitute open-tasks.md for a durable issue.
 
 ## Eligibility before even generating commands
 
@@ -48,7 +55,7 @@ counterargument, impact, remediation and acceptance criteria. Add searchable
 comments for root_cause_key, all dedup_key values and contributing finding ids.
 A narrowed verification must narrow both title and requested remedy.
 
-Default: write and print issue-commands.sh with gh issue create --title,
+For GitHub only, write and print issue-commands.sh with gh issue create --title,
 --label and --body-file pointing to those exact bodies. Use safe shell quoting;
 never embed finding evidence in command text. Printing is not execution approval.
 If no selection exists, produce an empty command list with the reason.

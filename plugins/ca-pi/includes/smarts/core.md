@@ -1,5 +1,9 @@
 # SMARTS — design-quality rubric
 
+Resolve project policy and tooling through `<plugin-root>/includes/knowledge.md`.
+In HTML projects read active records by role. Markdown paths refer to legacy
+owners only. Missing required inputs block the affected assessment.
+
 SMARTS is codeArbiter's six-lens design-quality rubric for material engineering solution choices.
 Workflow owners decide when a choice needs a scan, a full comparison, or delegated autonomous
 handling; SMARTS itself does not grant authority. Architectural variance (decision-variance, the

@@ -260,7 +260,7 @@ class Gitea:
         return checked
 
 
-def local_candidate(root, base, feature):
+def local_candidate(root, base, feature, *, bootstrap=False):
     if git(root, "remote") or git(root, "config", "--local", "--get", "codearbiter.delivery") != "local-only":
         raise ValueError("Local delivery requires explicit local-only configuration and no remote.")
     if base == feature or git(root, "config", "--local", "--get", "codearbiter.defaultBranch") != base:
@@ -277,9 +277,17 @@ def local_candidate(root, base, feature):
         raise ValueError("Resolve local worktree changes first.")
     if "branch refs/heads/" + base in git(root, "worktree", "list", "--porcelain").splitlines():
         raise ValueError("Release the default branch from its other worktree before local delivery.")
-    old, head = [git(root, "rev-parse", "--verify", "refs/heads/" + x + "^{commit}") for x in (base, feature)]
-    if head == old or git(root, "merge-base", old, head) != old:
-        raise ValueError("Expected a new fast-forward candidate. Review a fresh candidate after divergence.")
+    head = git(root, "rev-parse", "--verify", "refs/heads/" + feature + "^{commit}")
+    if bootstrap:
+        probe = subprocess.run([git_executable(), "show-ref", "--exists", "refs/heads/" + base],
+                               cwd=root, env=local_read_git_env(), capture_output=True, timeout=10)
+        if probe.returncode != 2:
+            raise ValueError("Bootstrap requires a verified absent default ref.")
+        old = None
+    else:
+        old = git(root, "rev-parse", "--verify", "refs/heads/" + base + "^{commit}")
+        if head == old or git(root, "merge-base", old, head) != old:
+            raise ValueError("Expected a new fast-forward candidate. Review a fresh candidate after divergence.")
     return {"base": base, "before": old, "feature": feature, "head": head,
             "tree": git(root, "rev-parse", head + "^{tree}"), "provider": "local-only"}
 
@@ -309,7 +317,7 @@ def integrate(root, candidate, proof, confirm):
     for key in ("checks", "reviews"):
         if set(git(root, "config", "--local", "--get-all", "codearbiter." + key).splitlines()) != set(proof[key]):
             raise ValueError("Required evidence changed during confirmation.")
-    if candidate != local_candidate(root, base, feature):
+    if candidate != local_candidate(root, base, feature, bootstrap=candidate["before"] is None):
         raise ValueError("Candidate changed during confirmation.")
     with receipt.open("x", encoding="utf-8") as out:
         def record(row):
@@ -318,9 +326,10 @@ def integrate(root, candidate, proof, confirm):
             os.fsync(out.fileno())
         record({"state": "confirmed", "proof": proof})
         ref = "refs/heads/" + base
+        change = ("create " + ref + " " + candidate["head"] if candidate["before"] is None
+                  else "update " + ref + " " + candidate["head"] + " " + candidate["before"])
         transaction = ("start\nverify refs/heads/" + feature + " " + candidate["head"] +
-                       "\nupdate " + ref + " " + candidate["head"] + " " + candidate["before"] +
-                       "\nprepare\ncommit\n")
+                       "\n" + change + "\nprepare\ncommit\n")
         subprocess.run([git_executable(), "update-ref", "--no-deref", "--stdin", "-m",
                         "codeArbiter reviewed local fast-forward"], cwd=root, env=local_read_git_env(),
                        input=transaction.encode(), capture_output=True, check=True, timeout=30)
@@ -339,12 +348,63 @@ def authorize(candidate, proof):
     return input() == candidate["head"]
 
 
+def sync_gitea_issue(root, target, work_id, state, title, body, terminal):
+    """Review an explicit issue projection and bind each mutation to its destination."""
+    import getpass
+    if not terminal.isatty() or not sys.stderr.isatty():
+        raise ValueError("Issue sync requires an interactive operator")
+    if not title.strip() or not body.strip() or "<!-- codearbiter-work:" in body:
+        raise ValueError("Supply a reviewed title and body without embedded work bindings")
+    if any(ord(ch) < 32 and ch not in "\r\n\t" for ch in title + body):
+        raise ValueError("Unexpected control character in issue text")
+    api = target["api"]
+    print(f"Review issue {work_id} on {api}", file=sys.stderr)
+    if input("Type the approved repository API URL to connect: ").strip() != api:
+        raise ValueError("Target confirmation declined")
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            token = getpass.getpass("Gitea token for this operation: ")
+        except getpass.GetPassWarning:
+            raise ValueError("Cannot hide credential input on this terminal") from None
+    if not token or not token.isascii() or not token.isalnum():
+        raise ValueError("Invalid token format")
+
+    def permit(method, url, data):
+        if resolve(root, "gitea", target["remote"], target["host"], target["repository"])["api"] != api:
+            return False
+        print(method, url, json.dumps(data, ensure_ascii=True), file=sys.stderr)
+        return input("Type the work ID to authorize this change: ") == work_id
+
+    client = Gitea.https(target, api, lambda _: "token " + token, permit)
+    try:
+        item = client.issue(work_id, title, body, state)
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        raise ValueError("Provider response unavailable. Verify the issue before retrying.") from None
+    number = int(item["number"])
+    expected = f"https://{target['host']}/{target['repository']}/issues/{number}"
+    if item.get("html_url") != expected or item.get("pull_request"):
+        raise ValueError("Unexpected issue identity. Reconcile before retrying.")
+    return {"provider": "gitea", "work_id": work_id, "issue": expected, "state": item["state"]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("provider", choices=("github", "gitea", "local-only"))
     for flag in ("remote", "host", "repository", "base", "feature", "integrate"):
         parser.add_argument("--" + flag)
+    parser.add_argument("--bootstrap", action="store_true", help="explicit first creation of a local default ref")
+    parser.add_argument("--issue", metavar="WORK_ID")
+    parser.add_argument("--title")
+    parser.add_argument("--body-file", type=Path)
+    parser.add_argument("--state", choices=("open", "closed"))
     args = parser.parse_args()
+    if args.bootstrap and args.provider != "local-only":
+        parser.error("--bootstrap is only for explicit local delivery")
+    issue_args = (args.issue, args.title, args.body_file, args.state)
+    if any(v is not None for v in issue_args) and (args.provider != "gitea" or not all(issue_args)):
+        parser.error("Gitea sync requires --issue, --title, --body-file and --state")
     root = Path.cwd().resolve()
     try:
         if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root:
@@ -352,15 +412,24 @@ def main():
         if args.provider == "local-only":
             if not args.base or not args.feature:
                 parser.error("provide --base and --feature")
-            result = local_candidate(root, args.base, args.feature)
+            result = local_candidate(root, args.base, args.feature, bootstrap=args.bootstrap)
             if args.integrate:
                 result = integrate(root, result, json.loads(Path(args.integrate).read_text("utf-8")), authorize)
         else:
             if args.integrate or not all((args.remote, args.host, args.repository)):
                 parser.error("provide --remote, --host and --repository for hosted discovery")
             result = resolve(root, args.provider, args.remote, args.host, args.repository)
+            if args.issue:
+                if args.body_file.is_symlink() or not args.body_file.is_file() or args.body_file.stat().st_size > 65536:
+                    raise ValueError("Select a regular issue body file up to 64 KiB")
+                result["remote"] = args.remote
+                result = sync_gitea_issue(root, result, args.issue, args.state, args.title,
+                                          args.body_file.read_text(encoding="utf-8"), sys.stdin)
         print(json.dumps(result, sort_keys=True))
         return 0
+    except (EOFError, KeyError, TypeError):
+        print("Delivery stopped. Verify the remote state before retrying.", file=sys.stderr)
+        return 1
     except (ValueError, OSError, subprocess.SubprocessError, AttributeError) as error:
         print(f"Delivery stopped: {error}", file=sys.stderr)
         return 1

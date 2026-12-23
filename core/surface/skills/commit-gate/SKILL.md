@@ -186,16 +186,14 @@ Non-empty worklist → call `_provenancelib.compute_drift(provenance, current_ha
 
 Run an **incremental re-scout for each affected document**, scoped to its selected staged paths only (not the full repo). A fresh first document does not discharge a stale second document's claims for the same source. Resolve each selected document/path dependency independently:
 
-- **Claim still holds → silently re-baseline only that document's provenance record.** Call `_provenancelib.rebaseline(doc_provenance, selected_current_hashes)` where `selected_current_hashes` contains current hashes only for the selected staged paths whose claims in that document were inspected and still hold. Do not re-baseline a path whose claim changed or was not inspected. Stage only `.codearbiter/.provenance/<doc>.json` by explicit path so the re-baselined record rides THIS commit (ADR-0008 ride-along pattern — nothing is surfaced to the user). After staging, re-run the secrets scan from `tech-stack.md` over the newly-staged path(s) — any file staged after Phase 4 must still pass the automated secrets scan before the commit proceeds. A missing current hash (deletion or rename) cannot be silently re-baselined; surface it in Phase 6 for review.
+- **Claim still holds → silently re-baseline only that document's provenance record.** Call `_provenancelib.rebaseline(doc_provenance, selected_current_hashes)` where `selected_current_hashes` contains current hashes only for the selected staged paths whose claims in that document were inspected and still hold. Do not re-baseline a path whose claim changed or was not inspected. Stage only `.codearbiter/.provenance/<doc>.json` by explicit path so the re-baselined record rides THIS commit (codeArbiter ADR-0008 ride-along pattern — nothing is surfaced to the user). After staging, re-run the secrets scan from `tech-stack.md` over the newly-staged path(s) — any file staged after Phase 4 must still pass the automated secrets scan before the commit proceeds. A missing current hash (deletion or rename) cannot be silently re-baselined; surface it in Phase 6 for review.
 - **Claim changed → route to the existing Phase 6 diff-review.** Propose only the affected doc or code-map edit required to reflect its changed claim. The user reviews that edit in the normal diff, and Phase 7 stages approved paths explicitly; do not silently rewrite or add unrelated documentation.
 
 For reviewed legacy code-map metadata in codeArbiter's source layout, use the
 shipped fixed-target helper at `{{PLUGIN_ROOT}}/hooks/resolve-context-conflict.py`.
-This claim-refresh lane reads all three fixed source manifests:
-`{{PROJECT_DIR}}/plugins/ca/.claude-plugin/plugin.json`,
-`{{PROJECT_DIR}}/plugins/ca-codex/.codex-plugin/plugin.json`, and `{{PROJECT_DIR}}/plugins/ca-pi/package.json`,
-even for a date-only refresh. Other repository layouts and arbitrary manifest
-claims are unsupported.
+This helper is exclusive to maintenance of codeArbiter itself. Skip this
+fixed-manifest procedure for every other project and use context-check for
+project-specific claims.
 
 Resolve the interpreter once by presence, then inspect:
 
@@ -241,11 +239,11 @@ Read the complete staged diff (`git diff --cached`). Flag as blocking:
 - Tests disabled or skipped that were not intentionally disabled.
 - Scope creep — changes outside the agreed feature or fix boundary.
 
-**Board-edit exemption (ADR-0008):** ADR-0008 governs lifecycle transitions riding a commit whose primary purpose is something else — a board edit inside such a commit is **expected and RETAINED** (not scope creep, MUST NOT be unstaged) only when `_taskboardlib.classify_board_diff(old, new)` returns a clean transition: a done-flip `[~]`→`[x]`; a start-flip `[ ]`→`[~]` with its optional minted dotted ID; an attachment-only Spec ID or Plan ID binding; start+attachment; start+complete `[ ]`→`[x]`; one queued or already-started addition; or a missing level-two section plus one queued addition. Any other `open-tasks.md` edit riding an unrelated commit does not classify as one of those transitions and still flags as scope creep — it does not belong to that commit's agreed boundary.
+**Board-edit exemption (codeArbiter ADR-0008):** codeArbiter ADR-0008 governs lifecycle transitions riding a commit whose primary purpose is something else — a board edit inside such a commit is **expected and RETAINED** (not scope creep, MUST NOT be unstaged) only when `_taskboardlib.classify_board_diff(old, new)` returns a clean transition: a done-flip `[~]`→`[x]`; a start-flip `[ ]`→`[~]` with its optional minted dotted ID; an attachment-only Spec ID or Plan ID binding; start+attachment; start+complete `[ ]`→`[x]`; one queued or already-started addition; or a missing level-two section plus one queued addition. Any other `open-tasks.md` edit riding an unrelated commit does not classify as one of those transitions and still flags as scope creep — it does not belong to that commit's agreed boundary.
 
 This does not cover a commit whose own Phase 3 classification **is** the board change — e.g. a `docs` chore whose sole content is a `{{CMD:standup}}` archival sweep (open-tasks.md removals plus the matching `done-tasks.md` append). There, the boundary was already agreed at Phase 3, so those edits are in-scope by that classification directly; `classify_board_diff` is not consulted and does not need to recognize archival as a fourth transition.
 
-**Native work co-location (ADR-0008):** use the installed `work.py list --limit 1`
+**Native work co-location (codeArbiter ADR-0008):** use the installed `work.py list --limit 1`
 owner check before applying the board exemption. A `project_id` response selects
 native work; a dual-owner or failed read is a stop. For each staged
 `.codearbiter/work/<work_id>.html`, reject unstaged changes to that same path,
@@ -265,7 +263,7 @@ new queued follow-up from harvest. A standup archive belongs to its own Phase 3
 classification, as with the legacy board archive. Do not run
 `classify_board_diff` on native work or create a Markdown mirror.
 
-**Provenance re-baseline exemption (ADR-0008):** a `.codearbiter/.provenance/<doc>.json` file written by the Phase 5.5 auto-heal re-baseline is likewise **expected and RETAINED** — it is not scope creep and MUST NOT be unstaged. A heal-proposed doc or code-map edit (the claim-changed path from Phase 5.5) appears in the diff for normal review; treat it as any other finding. This exemption waives the scope-creep flag only; the secrets check is not waived — the automated re-scan in Phase 5.5 covers the provenance file.
+**Provenance re-baseline exemption (codeArbiter ADR-0008):** a `.codearbiter/.provenance/<doc>.json` file written by the Phase 5.5 auto-heal re-baseline is likewise **expected and RETAINED** — it is not scope creep and MUST NOT be unstaged. A heal-proposed doc or code-map edit (the claim-changed path from Phase 5.5) appears in the diff for normal review; treat it as any other finding. This exemption waives the scope-creep flag only; the secrets check is not waived — the automated re-scan in Phase 5.5 covers the provenance file.
 
 On any blocking finding, unstage the affected files, surface the finding, and STOP. An out-of-scope change that should not be lost gets an inline `[NEEDS-TRIAGE]` marker before it is set aside.
 
@@ -288,7 +286,7 @@ operation/origin before retry, and retain per-item target readback. Promotion
 still occurs here under the existing scoped confirmation or sprint authority;
 early local capture does not stage work or remove branch contingency.
 
-**Atomicity rule:** a raised task riding the work commit is a **contingent default** — if the PR/branch is abandoned, the selected owner's additions are abandoned with it (self-correcting, ADR-0008). A follow-up that **must survive** PR abandonment requires an issue in the approved durable tracker. Obtain filing authority and verify the issue by reading it back. If the tracker is unavailable, report the unresolved follow-up.
+**Atomicity rule:** a raised task riding the work commit is a **contingent default** — if the PR/branch is abandoned, the selected owner's additions are abandoned with it (self-correcting, codeArbiter ADR-0008). A follow-up that **must survive** PR abandonment requires an issue in the approved durable tracker. Obtain filing authority and verify the issue by reading it back. If the tracker is unavailable, report the unresolved follow-up.
 
 Before staging any newly harvested native work, review the exact current HTML
 bytes and, for the first item, `project.json` bytes under the Phase 6 secret,

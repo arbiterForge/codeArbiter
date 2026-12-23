@@ -1,5 +1,9 @@
 # Review risk and shared evidence boundary
 
+Resolve project policy and tooling through `${CLAUDE_PLUGIN_ROOT}/includes/knowledge.md`.
+In HTML projects read active records by role. Markdown paths refer to legacy
+owners only. Missing required inputs block the affected assessment.
+
 Risk signals allocate review effort. Severity follows demonstrated impact and likelihood;
 confidence follows evidence and verification. Inferred authorship,
 commit style, comment density, naming style, and iteration history never raise

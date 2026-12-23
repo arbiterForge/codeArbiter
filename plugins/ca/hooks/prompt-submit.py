@@ -471,6 +471,13 @@ def _inline_rules(plugin, mode, notice):
     return prefix + rules + suffix
 
 
+def _emit_notice(host, notice):
+    if host.name == "claude" and len(notice.encode("utf-8")) > 1798:
+        notice = ("codeArbiter: notice exceeds the inline limit. Stop dependent actions. "
+                  "Check pending decisions and recovery before proceeding.\n" + _modelib.PERSONA_SENTINEL)
+    print(notice)
+
+
 def _inject_claude(payload, host, root, session_id, approval_context=""):
     mode, diag = _effective_mode(root, session_id, payload)
     if diag:
@@ -478,7 +485,7 @@ def _inject_claude(payload, host, root, session_id, approval_context=""):
     generation = _read_compaction_generation(root, session_id)
     if _already_delivered(root, session_id, mode, generation):
         if approval_context:
-            print(approval_context)
+            _emit_notice(host, approval_context)
         return
     safety, body = _persona_for_mode(host.plugin_root(), mode)
     if _persona_unavailable(safety, body):
@@ -486,7 +493,7 @@ def _inject_claude(payload, host, root, session_id, approval_context=""):
                          "injecting nothing this turn rather than a body without its "
                          "safety floor.\n".format(mode))
         if approval_context:
-            print(approval_context)
+            _emit_notice(host, approval_context)
         return
     composed, _truncated = _compose_persona(safety, body)
     output = "\n\n".join(value for value in (approval_context, composed) if value)
@@ -609,7 +616,7 @@ def _handle_user_prompt_submit(payload, host):
         if host.name == "codex":
             print(json.dumps(_codex_allow_envelope(approval_context)))
         else:
-            print(approval_context)
+            _emit_notice(host, approval_context)
         return 0
     recovery_notice = None
     recovery_library = None

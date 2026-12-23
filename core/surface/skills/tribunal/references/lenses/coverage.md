@@ -1,5 +1,9 @@
 # coverage — lens mandate
 
+Resolve project policy and tooling through `{{PLUGIN_ROOT}}/includes/knowledge.md`.
+In HTML projects read active records by role. Markdown paths refer to legacy
+owners only. Missing required inputs block the affected assessment.
+
 Executed by `tribunal-lens-reviewer` under the `coverage` assignment.
 
 ## Purpose / failure family

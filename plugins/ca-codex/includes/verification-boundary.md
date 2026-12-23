@@ -62,6 +62,15 @@ to a verified Actions binding with runner_id, path, event and job. Use
 Do not forward credentials across hosts or follow redirects.
 Private hosting and self-hosted runners require the same trusted results.
 
+For issue creation, edits, reopening or closure run the following interactively
+with the approved values. Read the returned issue URL and state into the work
+handoff. Use the same stable ID on retries. The host must authorize each write.
+Never enter a token in chat, arguments or a project file.
+
+```sh
+"$PY" "${PLUGIN_ROOT}/hooks/delivery.py" gitea --remote "$REMOTE" --host "$HOST" --repository "$REPOSITORY" --issue "$WORK_ID" --title "$TITLE" --body-file "$BODY_FILE" --state "$STATE"
+```
+
 | Operation | Gitea procedure relative to the resolved API root |
 |---|---|
 | Open | Search pulls by exact source and base first. On explicit authorization POST pulls with head, base, title and body. Read the returned number and verify both repository identities and SHAs. |
@@ -87,6 +96,13 @@ review. Bind check names to the approved command definitions and input digests.
 Protect the chosen base with `codearbiter.protectedBranch`. Keep durable local
 finding records outside the feature under the Git common directory. Do not
 claim remote issue filing or publication. Release preparation remains local.
+
+For the first integration into a confirmed absent local default, obtain explicit
+permission to create that ref. Add `--bootstrap` to both the inspection and
+integration commands below. Expect `before` to be null. Review the entire
+feature history against the empty tree. Keep all evidence and authorization
+requirements. A concurrent creation blocks the transaction. Never apply this
+to a missing remote, a deleted default branch or a failed lookup.
 
 Run installed `hooks/delivery.py local-only --base <base> --feature <topic>`
 on the clean feature. Keep its exact JSON as `candidate` in a proof file outside
