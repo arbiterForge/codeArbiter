@@ -29,21 +29,8 @@ def require_git(root=None):
         raise ValueError("Cannot run the selected Git. Check installation and permissions.") from exc
 
 
-def remedy(script):
-    from _artifactlib import helper_installation
-    target = helper_installation(script)
-    plugin = target.parent.parent
-    build = plugin.parent.parent / "tools" / "build-artifacts.py"
-    if plugin.parent.name == "plugins" and build.is_file():
-        action = (f'From the trusted source checkout run python3 tools/build-artifacts.py '
-                  f'--output "plugins/{plugin.name}/helpers/artifacts" with native tests enabled.')
-    else:
-        action = "Repair the installed native payload for this platform or reinstall the published bundle."
-    return f"{target}: {action}"
-
-
 def require_html(root, script):
-    from _artifactlib import ArtifactClient, ArtifactError, PROTOCOL, SCHEMA_VERSION, helper_installation
+    from _artifactlib import ArtifactClient, ArtifactError, PROTOCOL, SCHEMA_VERSION, helper_installation, remedy
     try:
         client = ArtifactClient(root, helper_installation(script), initialize_store=False)
         result = client.call("capabilities")

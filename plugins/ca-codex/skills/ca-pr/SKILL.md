@@ -81,7 +81,7 @@ prepare or open an authorized PR. Do not scrape HTML or invent receipts.
 `_preflight_current_acceptance` remains an **explicit historical proof query**,
 not the mandatory permission gate for opening a PR or preparing a branch.
 Real Git/host authorization, current applicable check results, independent security
-controls and exact-head verification for the selected delivery lane still apply.
+controls and exact-head hosted CI for every hosted merge still apply.
 
 Establish applicable verification for the current HEAD. Reuse observed results whose checked source and inputs still match. For a committed branch, derive paths and obligations from the explicit base-to-HEAD diff and run missing or affected checks under `verification-boundary.md`, followed by the review matrix below. Bind secrets scanning and specialized security/migration checks to that same base-to-HEAD subject. An empty staged set does not establish branch coverage. Report these read-only readiness results without creating commit markers. This verification does not invoke commit-only phases or create a commit. Authorized uncommitted work uses `commit-gate` before delivery.
 

@@ -15,7 +15,7 @@ describe('assistive candidate versus retained historical routes',()=>{
   it('binds reviewed init ownership and visible interpreter guards to their actual committed sources',()=>{
     const expected=[
       {path:'core/surface/commands/init.md',revision:'986be542da6b8b4e48b4fe2336b3e0a4b1085bd4',blob:'b48ab146244c70b35814c8b4f7bf7b84f02eca14',phrases:['task-board writer retains its lock sidecar','initialization adds its exact Git-common info/exclude rule under an exclusive lock']},
-      {path:'core/pysrc/_bashguardlib.py',revision:'986be542da6b8b4e48b4fe2336b3e0a4b1085bd4',blob:'4272f4a8ac1293cc7d73baf60e9fcd501a36f9a7',phrases:['Binary overrides bind the actual staged candidate','dynamic or nested stdin remains outside that finite projection']},
+      {path:'core/pysrc/_bashguardlib.py',revision:'8e7dd17d181dd41a0a28a16183febe83dfd1251e',blob:'c0f45ad8dc9839e7d98b0458dd7dbd414d4c3d4f',phrases:['Binary overrides bind the actual staged candidate','dynamic or nested stdin remains outside that finite projection']},
     ];
     const html=renderAtlasHtml(atlas,loadAtlasTheme(root));
     for(const reviewed of expected){

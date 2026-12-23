@@ -118,7 +118,7 @@
     },
     {
       "path": "core/pysrc/_artifactlib.py",
-      "blob": "97ec8ad1f071fbba33125d551987980c35792f1b",
+      "blob": "2dd1f48f0738d7b4e919db706746d5d38ba76584",
       "summary": "The canonical release-manifest contract is shared by producers and consumers, including optional qualification metadata. A declaration never substitutes for matching payload digests, executable format and native-tested qualification. Re-reviewed f-capability, b-profile and k-doctor against the committed bridge at 970518e7: OS-specific hook registration, native selection and request dispatch use interpreter OS identity, avoiding Windows version-discovery shells. Native architecture, unsupported-platform refusal, executable identity and launch bounds remain. This is source review, not installed-host qualification. Show helper recovery instructions and expose validation diagnostics.",
       "nodes": [
         "f-capability",
@@ -443,14 +443,14 @@
     },
     {
       "path": "core/pysrc/_bashguardlib.py",
-      "blob": "4272f4a8ac1293cc7d73baf60e9fcd501a36f9a7",
-      "summary": "Simple quote-balanced top-level statements keep interpreter write scanning within each invocation. Binary overrides bind the actual staged candidate. Visible literal PowerShell here-string interpreter bodies reach protected-write guards; dynamic or nested stdin remains outside that finite projection. Conservative checks and existing authority gates remain in place. Clarify append recovery and distinguish read-only searches from writes. The selected branch policy also applies to protected history changes.",
+      "blob": "c0f45ad8dc9839e7d98b0458dd7dbd414d4c3d4f",
+      "summary": "Simple quote-balanced top-level statements keep interpreter write scanning within each invocation. Binary overrides bind the actual staged candidate. Visible literal PowerShell here-string interpreter bodies reach protected-write guards; dynamic or nested stdin remains outside that finite projection. Conservative checks and existing authority gates remain in place. Clarify append recovery and distinguish read-only searches from writes. The selected branch policy also applies to protected history changes. Direct users to the appropriate initialization mode when context still needs population.",
       "nodes": [
         "f-recovery",
         "c-read",
         "c-proof"
       ],
-      "revision": "986be542da6b8b4e48b4fe2336b3e0a4b1085bd4"
+      "revision": "8e7dd17d181dd41a0a28a16183febe83dfd1251e"
     },
     {
       "path": "core/surface/commands/feature.md",
@@ -519,7 +519,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "blob": "2303d15ced7f432a57d32e4036a73c2238772618",
+      "blob": "03cf2535acb11066b37cba8a4d308eb966cd3528",
       "summary": "Record installation, decisions and draft handling in the integration candidate. Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
       "nodes": [
         "o-release"
@@ -547,7 +547,7 @@
     },
     {
       "path": "core/surface/includes/verification-boundary.md",
-      "blob": "ec955112de24875397df9f02c69fbe4b8de627bb",
+      "blob": "d9d04e426b9774fece4da02da82f5e30000ec81f",
       "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
       "nodes": [
         "o-runtime"
@@ -555,7 +555,7 @@
     },
     {
       "path": "core/surface/skills/finishing-a-development-branch/SKILL.md",
-      "blob": "354d4edb6c9eea6a221a86179d378b4bf6d129e3",
+      "blob": "e41526d3c7240100ade5c47977152fd85d05108c",
       "summary": "Use the confirmed provider and distinguish hosted proof from explicitly local delivery.",
       "nodes": [
         "f-accept",

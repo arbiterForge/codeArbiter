@@ -1019,6 +1019,18 @@ def _host_platform() -> tuple[str, str]:
     return system, arch
 
 
+def remedy(script):
+    target = helper_installation(script)
+    plugin = target.parent.parent
+    build = plugin.parent.parent / "tools" / "build-artifacts.py"
+    if plugin.parent.name == "plugins" and build.is_file():
+        action = (f'From the trusted source checkout run python3 tools/build-artifacts.py '
+                  f'--output "plugins/{plugin.name}/helpers/artifacts" with native tests enabled.')
+    else:
+        action = "Repair the installed native payload for this platform or reinstall the published bundle."
+    return f"{target}: {action}"
+
+
 class ArtifactClient:
     def __init__(self, root: str | Path, installation: str | Path, *, timeout: float | None = None,
                  initialize_store: bool = True):
@@ -1026,7 +1038,6 @@ class ArtifactClient:
         try:
             self.installation = _trusted_directory(installation, "CAPABILITY_MISSING")
         except ArtifactError as error:
-            from _firstproject import remedy
             raise ArtifactError(error.code, f"Cannot use native helper directory {installation}. "
                                 + remedy(__file__)) from error
         self.timeout = _engine_timeout() if timeout is None else timeout

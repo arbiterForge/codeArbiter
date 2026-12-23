@@ -262,7 +262,7 @@ def check_artifact_capability(plugin_root_path, repository_root=None):
         protocol, schema_version = _artifact_contract()
     except Exception as error:  # noqa: BLE001 - bounded unhealthy result
         code = str(getattr(error, "code", "CAPABILITY_MISSING"))[:80]
-        from _firstproject import remedy
+        from _artifactlib import remedy
         fail(f"artifact capability unavailable ({code}) — {remedy(__file__)} "
              "HTML work is blocked, while unrelated legacy Markdown remains usable")
         return
