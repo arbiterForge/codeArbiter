@@ -10,6 +10,16 @@ All notable changes to the **ca-codex** plugin are recorded here. Format follows
 
 ### Changed
 
+- Synchronize unresolved setup questions and verify Gitea Actions results against the approved runner and workflow.
+- Confirm changed declarations through the prompt hook and retire generated onboarding text on initialization.
+- Resolve hosted delivery targets and support owner-confirmed local-only fast-forwards with a retained receipt.
+- Report missing setup and verification declarations in doctor. Check history changes against the selected branch policy.
+- Create the first direct decision entry and append later selections through the locked decision writer.
+- Bind incomplete plan drafts to a ready specification and identify the owning record in readiness diagnostics.
+- Check Git and native capabilities before scaffolding. Collect project decisions and verification declarations across new and existing projects.
+- Support reviewed ADR batches and timestamped triage. Keep gate events in Git metadata, separate from tracked audit history.
+- Improve command attribution, policy scope detection and staged dependency review.
+
 - Reuse the validated worktree for automatic recovery scans, avoiding a second Git process within the existing one-second deadline.
 - Keep protected Python stdin writes guarded when a PowerShell here-string body precedes its executor or a later command follows it.
 - Bind audited binary security overrides to the complete staged candidate; reject reuse after text changes and reject old binary-only markers.

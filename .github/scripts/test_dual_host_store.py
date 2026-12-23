@@ -43,7 +43,7 @@ class DualHostStoreTest(unittest.TestCase):
     def _init(self, hooks: Path, *args: str):
         return subprocess.run(
             [sys.executable, str(hooks / "init-codearbiter.py"),
-             "--root", str(self.root), *args], cwd=self.root,
+             "--root", str(self.root), *(args or ("--format", "markdown"))], cwd=self.root,
             capture_output=True, text=True, encoding="utf-8",
             errors="replace", timeout=60)
 
@@ -66,7 +66,9 @@ class DualHostStoreTest(unittest.TestCase):
     def test_concurrent_block_events_append_once_with_host_attribution(self):
         initialized = self._init(CODEX_HOOKS)
         self.assertEqual(initialized.returncode, 0, initialized.stderr)
-        log = self.root / ".codearbiter" / "gate-events.log"
+        import hashlib
+        identity = hashlib.sha256(os.fsencode(os.path.realpath(self.root))).hexdigest()
+        log = self.root / ".git" / "codearbiter-events" / identity / "gate-events.log"
         log.unlink(missing_ok=True)
         payload = {
             "hook_event_name": "PreToolUse", "tool_name": "Bash",

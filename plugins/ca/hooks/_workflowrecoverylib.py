@@ -2123,6 +2123,8 @@ def snapshot(root, *, result=None):
     text = ""
     if status == "unavailable":
         text = "codeArbiter: workflow recovery inventory unavailable (" + (reason or "storage-unavailable") + "). "
+        if reason == "storage-unavailable":
+            text += "Check Git worktree and common directory access with doctor. "
         text += "Inspect it with the installed workflow-recovery.py scan; explicit repair may be needed. Independent authorized work continues."
     elif pending or claimed or unavailable or status == "partial":
         text = f"codeArbiter: workflow recovery page: {pending} pending, {claimed} claimed, {unavailable} unavailable. "
@@ -2134,9 +2136,9 @@ def snapshot(root, *, result=None):
     for line in guidance:
         remaining = "See workflow-recovery.py scan for further reason-specific recovery guidance."
         if len(text) + len(line) + len(remaining) + 1 > 768:
-            text += remaining
+            text = text.rstrip() + " " + remaining
             break
-        text += line + " "
+        text = text.rstrip() + " " + line
     projection = {"status": status, "revision": revision, "pending": pending, "claimed": claimed,
                   "unavailable": unavailable, "cursor": cursor,
                   "bytesRead": read, "reason": reason, "notice": text}

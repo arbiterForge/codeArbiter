@@ -10,6 +10,18 @@ supersede, append a new entry whose `Supersedes:` references the prior one. Trav
 to find whether an entry was superseded, scan forward for a later entry that references it. No
 backward `Superseded by:` field is maintained.
 
+For a direct user decision without variance, use the same sequential DECISION
+heading, date, Decided by, exact choice, basis and linked ADR stem. Record
+`Kind: direct` and `Status: selected`. Omit variance, hash and SMARTS sections
+only for this kind. A choice alone never promotes a proposed ADR. Only the
+lifecycle binding establishes Accepted/Planned. The remaining format and SMARTS
+requirements apply to variance entries.
+
+For a direct choice, run the installed `hooks/append-decision.py` with
+`--adr <existing-stem> --choice "<exact choice>" --basis "<reason>" --decider "<user>"`.
+It creates the log on first use and allocates the next number. Check history
+before retrying a command whose result was lost.
+
 Entries are numbered sequentially (`DECISION-0001`, …; no gaps) and separated by `---`:
 
 ```markdown

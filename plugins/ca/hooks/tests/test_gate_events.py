@@ -1,7 +1,7 @@
 """observability-001 (#186): durable gate-events sink, scoped to block().
 
 AC-1: a repo-local run of a hook that hits block() produces a durable,
-greppable record in .codearbiter/gate-events.log, outside the live stderr
+greppable record under the worktree-specific Git metadata directory, outside the live stderr
 transcript. remind()/warn() are stderr-only, non-blocking nudges — they are
 deliberately NOT persisted (2026-09-17 scope-down, see _hooklib._log_gate_event:
 REMIND/WARN were 76% of a live repo's log and 60% was one repeated boilerplate
@@ -42,6 +42,12 @@ HOOKS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRE_BASH = os.path.join(HOOKS, "pre-bash.py")
 
 
+def _event_dir(root):
+    import hashlib
+    identity = hashlib.sha256(os.fsencode(os.path.realpath(root))).hexdigest()
+    return os.path.join(root, ".git", "codearbiter-events", identity)
+
+
 def _read_log(cad):
     path = os.path.join(cad, "gate-events.log")
     if not os.path.isfile(path):
@@ -50,13 +56,32 @@ def _read_log(cad):
         return f.read()
 
 
+class _WindowsOS:
+    # Emulate only the hook's locking branch. Changing process-wide os.name
+    # would make pathlib construct Windows paths on a POSIX filesystem.
+    name = "nt"
+
+    def __getattr__(self, key):
+        return getattr(os, key)
+
+
+class _PosixOS(_WindowsOS):
+    name = "posix"
+
+
 class _GateEventsFixture(unittest.TestCase):
+    event_sink = True
+
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = self._tmp.name
         os.makedirs(os.path.join(self.root, ".git"))
         self.cad = os.path.join(self.root, ".codearbiter")
         os.makedirs(self.cad)
+        self.lock_path = os.path.join(self.cad, "gate-events.log")
+        if self.event_sink:
+            self.cad = _event_dir(self.root)
+            os.makedirs(self.cad)
         self._env_patch = mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": self.root})
         self._env_patch.start()
 
@@ -281,7 +306,7 @@ class TestRealHookIntegrationAC1(unittest.TestCase):
                              errors="replace", timeout=60, env=env)
         self.assertEqual(res.returncode, 2)
         self.assertIn("H-20", res.stderr)
-        log_path = os.path.join(self.root, ".codearbiter", "gate-events.log")
+        log_path = os.path.join(_event_dir(self.root), "gate-events.log")
         self.assertTrue(os.path.isfile(log_path), "gate-events.log was not created")
         with open(log_path, encoding="utf-8") as f:
             log = f.read()
@@ -348,7 +373,7 @@ class TestFailOpenAC2(_GateEventsFixture):
             _hooklib._log_gate_event("WARN", None, "contended audit sink remains fail-open")
 
         acquire.assert_called_once_with(
-            _hooklib.audit_lock_key(self.root, log_path),
+            _hooklib.audit_lock_key(self.root, self.lock_path),
             wait_seconds=_hooklib.GATE_EVENT_LOCK_WAIT_SECONDS,
         )
         open_log.assert_not_called()
@@ -374,7 +399,7 @@ class TestFailOpenAC2(_GateEventsFixture):
             _hooklib._log_gate_event("WARN", None, "locked append")
 
         acquire.assert_called_once_with(
-            _hooklib.audit_lock_key(self.root, log_path),
+            _hooklib.audit_lock_key(self.root, self.lock_path),
             wait_seconds=_hooklib.GATE_EVENT_LOCK_WAIT_SECONDS,
         )
         self.assertEqual(order, ["write", "release"])
@@ -382,7 +407,7 @@ class TestFailOpenAC2(_GateEventsFixture):
 
     def test_real_resolver_sidecar_lock_makes_best_effort_sink_skip(self):
         log_path = os.path.join(self.cad, "gate-events.log")
-        holder = _hooklib.acquire_lock(_hooklib.audit_lock_key(self.root, log_path))
+        holder = _hooklib.acquire_lock(_hooklib.audit_lock_key(self.root, self.lock_path))
         self.assertIsNotNone(holder)
         try:
             _hooklib._log_gate_event("WARN", None, "must not write outside the resolver lock")
@@ -393,7 +418,7 @@ class TestFailOpenAC2(_GateEventsFixture):
 
     def test_gate_event_waits_past_generic_lock_budget_for_short_contention(self):
         log_path = os.path.join(self.cad, "gate-events.log")
-        holder = _hooklib.acquire_lock(_hooklib.audit_lock_key(self.root, log_path))
+        holder = _hooklib.acquire_lock(_hooklib.audit_lock_key(self.root, self.lock_path))
         self.assertIsNotNone(holder)
 
         def release_after_generic_budget():
@@ -430,7 +455,7 @@ class TestFailOpenAC2(_GateEventsFixture):
             observed_process_lock_state.append(process_lock.locked())
             return object()
 
-        with mock.patch.object(os, "name", "nt"), \
+        with mock.patch.object(_hooklib, "os", _WindowsOS()), \
              mock.patch.dict(sys.modules, {"msvcrt": _NoopMsvcrt()}), \
              mock.patch.object(_hooklib, "_GATE_EVENTS_PROCESS_LOCK", process_lock), \
              mock.patch.object(_hooklib, "acquire_lock", side_effect=acquire_sidecar), \
@@ -449,7 +474,7 @@ class TestFailOpenAC2(_GateEventsFixture):
             observed_process_lock_state.append(process_lock.locked())
             return object()
 
-        with mock.patch.object(os, "name", "posix"), \
+        with mock.patch.object(_hooklib, "os", _PosixOS()), \
              mock.patch.object(_hooklib, "_GATE_EVENTS_PROCESS_LOCK", process_lock), \
              mock.patch.object(_hooklib, "acquire_lock", side_effect=acquire_sidecar), \
              mock.patch.object(_hooklib, "release_lock"):
@@ -552,7 +577,7 @@ class TestWindowsLockAC3(_GateEventsFixture):
             def locking(_fd, _mode, _nbytes):
                 raise AssertionError("an empty log has no byte zero to lock")
 
-        with mock.patch.object(os, "name", "nt"), \
+        with mock.patch.object(_hooklib, "os", _WindowsOS()), \
              mock.patch.dict(sys.modules, {"msvcrt": _UnexpectedMsvcrt()}):
             _hooklib._log_gate_event("WARN", None, "first append")
 
@@ -567,7 +592,7 @@ class TestWindowsLockAC3(_GateEventsFixture):
             order.append("write")
             return real_write(fd, data)
 
-        with mock.patch.object(os, "name", "nt"), \
+        with mock.patch.object(_hooklib, "os", _WindowsOS()), \
              mock.patch.dict(sys.modules, {"msvcrt": fake}), \
              mock.patch("os.write", side_effect=spy_write):
             _hooklib._log_gate_event("WARN", None, "lock ordering check")
@@ -591,7 +616,7 @@ class TestWindowsLockAC3(_GateEventsFixture):
             raise OSError("simulated unlock failure")
 
         fake = self._FakeMsvcrt(on_unlock=_boom)
-        with mock.patch.object(os, "name", "nt"), \
+        with mock.patch.object(_hooklib, "os", _WindowsOS()), \
              mock.patch.dict(sys.modules, {"msvcrt": fake}):
             try:
                 _hooklib._log_gate_event("WARN", None, "unlock failure must not propagate")
@@ -613,7 +638,7 @@ class TestWindowsLockAC3(_GateEventsFixture):
                 if mode == self.LK_LOCK:
                     raise OSError("simulated lock failure")
 
-        with mock.patch.object(os, "name", "nt"), \
+        with mock.patch.object(_hooklib, "os", _WindowsOS()), \
              mock.patch.dict(sys.modules, {"msvcrt": _BoomLockMsvcrt()}):
             with self.assertRaises(SystemExit) as cm:
                 _hooklib.block("H-08", "must still block despite lock failure")
@@ -637,7 +662,7 @@ class TestWindowsLockAC3(_GateEventsFixture):
                 return super().locking(fd, mode, nbytes)
 
         fake = _TransientMsvcrt()
-        with mock.patch.object(os, "name", "nt"), \
+        with mock.patch.object(_hooklib, "os", _WindowsOS()), \
              mock.patch.dict(sys.modules, {"msvcrt": fake}), \
              mock.patch("time.sleep") as sleep:
             _hooklib._log_gate_event("WARN", None, "transient contention must not drop this event")
@@ -667,7 +692,7 @@ class TestWindowsLockAC3(_GateEventsFixture):
                 return super().locking(fd, mode, nbytes)
 
         fake = _WinLockViolationMsvcrt()
-        with mock.patch.object(os, "name", "nt"), \
+        with mock.patch.object(_hooklib, "os", _WindowsOS()), \
              mock.patch.dict(sys.modules, {"msvcrt": fake}), \
              mock.patch("time.sleep") as sleep:
             _hooklib._log_gate_event("WARN", None, "Windows lock violation must be retried")
@@ -696,7 +721,7 @@ class TestWindowsLockAC3(_GateEventsFixture):
                 return super().locking(fd, mode, nbytes)
 
         fake = _CrtContentionMsvcrt()
-        with mock.patch.object(os, "name", "nt"), \
+        with mock.patch.object(_hooklib, "os", _WindowsOS()), \
              mock.patch.dict(sys.modules, {"msvcrt": fake}), \
              mock.patch("time.sleep") as sleep:
             _hooklib._log_gate_event("WARN", None, "CRT access-denied contention must be retried")
@@ -720,7 +745,7 @@ class TestWindowsLockAC3(_GateEventsFixture):
                     raise error
 
         fake = _InvalidHandleMsvcrt()
-        with mock.patch.object(os, "name", "nt"), \
+        with mock.patch.object(_hooklib, "os", _WindowsOS()), \
              mock.patch.dict(sys.modules, {"msvcrt": fake}), \
              mock.patch("time.sleep") as sleep:
             _hooklib._log_gate_event("WARN", None, "invalid handle must fail open immediately")
@@ -740,7 +765,7 @@ class TestWindowsLockAC3(_GateEventsFixture):
                     raise OSError(36, "simulated permanent contention")
 
         fake = _PermanentContentionMsvcrt()
-        with mock.patch.object(os, "name", "nt"), \
+        with mock.patch.object(_hooklib, "os", _WindowsOS()), \
              mock.patch.dict(sys.modules, {"msvcrt": fake}), \
              mock.patch("time.monotonic", side_effect=(100.0, 100.0, 105.0)) as monotonic, \
              mock.patch("time.sleep") as sleep:
@@ -820,6 +845,8 @@ class TestConcurrentAppendNoInterleaving(_GateEventsFixture):
 
 
 class TestStalenessWarnCONFIRM09(_GateEventsFixture):
+    event_sink = False
+
     """CONFIRM-09: active-flow audit-log staleness is a WARN, never a gate.
     Detected from EXISTING markers (.markers/mode, sprint-active) — no new
     state invented.

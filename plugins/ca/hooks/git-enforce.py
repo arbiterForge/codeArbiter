@@ -137,8 +137,17 @@ def _read_err_hint():
     return f" Underlying git error: {_READ_ERRS[-1]}" if _READ_ERRS else ""
 
 
-def is_protected_branch(branch):
-    return (branch or "").lower() in ("main", "master")
+def _branch_policy(cwd):
+    from _gitexec import protected_branches
+    try:
+        return protected_branches(cwd)
+    except ValueError as error:
+        block("H-01", str(error))
+
+
+def is_protected_branch(branch, cwd=None):
+    names = _branch_policy(cwd) if cwd is not None else ("main", "master")
+    return (branch or "").casefold() in {name.casefold() for name in names}
 
 
 def current_branch(cwd):
@@ -162,7 +171,8 @@ def head_on_protected_tip(cwd):
     reliability-001 (#189): returns None (not False) when git could not answer,
     so H-01 fails CLOSED on a git-read error rather than concluding "not on a
     protected tip" from a failed read."""
-    argv = ["show-ref", "--head", "refs/heads/main", "refs/heads/master"]
+    refs = ["refs/heads/" + name for name in _branch_policy(cwd)]
+    argv = ["show-ref", "--head", *refs]
     r, failure_kind = _git_read(argv, cwd)
     if r is None or r.returncode not in (0, 1):
         _note_read_err("show-ref", failure_kind or "exit")
@@ -175,7 +185,7 @@ def head_on_protected_tip(cwd):
         sha, ref = parts
         if ref == "HEAD":
             head_sha = sha
-        elif ref in ("refs/heads/main", "refs/heads/master"):
+        elif ref in refs:
             protected.add(sha)
     return head_sha is not None and head_sha in protected
 
@@ -257,7 +267,7 @@ def pre_commit(root):
             block("H-01", "HEAD's protected-branch-tip state could not be determined "
                           "(git unavailable or timed out) — failing closed (ORCHESTRATOR "
                           "§2, #161 git backstop)." + _read_err_hint())
-    if is_protected_branch(branch) or (not branch and tip):
+    if is_protected_branch(branch, cwd) or (not branch and tip):
         target = branch or "main/master (detached HEAD)"
         block("H-01", f"Direct commit to {target} is prohibited (ORCHESTRATOR §3) — this is "
                       f"the git-level backstop (#161). Create a feature branch.")
@@ -370,7 +380,7 @@ def pre_push(root):
         _lref, lsha, rref, rsha = parts[0], parts[1], parts[2], parts[3]
         # H-01: no push whose destination is a protected branch (main/master),
         # in any refspec spelling — `HEAD:main`, `feature:main`, `:main`.
-        if rref.startswith("refs/heads/") and is_protected_branch(rref.rsplit("/", 1)[-1]):
+        if rref.startswith("refs/heads/") and is_protected_branch(rref[len("refs/heads/"):], cwd):
             block("H-01", f"Pushing to a protected branch ('{rref}') is prohibited "
                           f"(ORCHESTRATOR §3, #161 git backstop) — main moves only via a merged PR.")
         # H-02: no force / non-fast-forward update. Skip creates/deletes

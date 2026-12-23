@@ -4,13 +4,13 @@
   "version": "1.5.0",
   "registry": "https://registry.npmjs.org",
   "root_integrity": "sha512-xNDZ5kqowO6Z03FS2gwAkPEGk1ssxVcYKQ6qZId84mFEvwACvvyc2l0vAMOS+c5zvxLRMLBE9r4y44IGYkMJaQ==",
-  "lock_sha256": "bf19e9f868b92fd70f62642e92de30c795f7f9a19d942f7d76b2e86105aee329",
+  "lock_sha256": "fb73ef2488692dc626398bcd9304813baaaa349d8975f3f842f5eabf9dfacc91",
   "config_sha256": "33b6086536ead6650ea727f8287587b06abb9525eacaf8f6cb227efb78eda850",
   "source_repository": "https://github.com/earendil-works/pi",
   "source_commit": "f9a26365568127461c47a07a37dcb42c140a3ac5",
   "result": "PASS",
   "source_tag": "v1.5.0",
-  "reviewed_at": "2026-11-09",
+  "reviewed_at": "2026-12-22",
   "reviewer": "ca-add-dep:C019-DEPENDENCY",
   "licenses": {
     "result": "PASS",
@@ -53,6 +53,6 @@
   },
   "provenance": {
     "result": "PASS",
-    "attestations_verified": 35
+    "attestations_verified": 37
   }
 }

@@ -223,6 +223,11 @@ def main():
         parser.error("--test-observation requires the actual native tests")
     repo = Path(__file__).resolve().parents[1]
     module = repo / "core/artifacts"
+    from _firstproject import require_git
+    try:
+        require_git()
+    except ValueError as error:
+        parser.error(str(error))
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, GOTOOLCHAIN="local", GOPROXY="off", GOSUMDB="off", CGO_ENABLED="0")

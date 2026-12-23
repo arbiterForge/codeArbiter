@@ -13,11 +13,41 @@ recorded invocation in `tech-stack.md` without entering this committing procedur
 readiness belongs to the existing PR workflow; an informational or message-only request
 must not reach staging, commit, or this procedure's writing close.
 
+## Resolve declared controls
+
+Read the readiness contract in `<plugin-root>/includes/knowledge.md`. Before
+committing code run `knowledge.py readiness --phase all --staged` against the
+final index. Resolve every gap with the user before proceeding. Verify each
+command and profile against actual user authority. Never adopt a command to
+satisfy a missing declaration during preflight. Run the staged inventory again
+after restaging. On any dependency_review_paths entry dispatch dependency-reviewer
+on the exact candidate, including deletions, with full policy and bundled scope.
+Require a clear verdict and harvest every NEEDS-TRIAGE finding. A stale review blocks.
+
+For a verified governance-only first baseline on an unborn feature branch,
+inspect the entire index and confirm no source, tooling, build configuration,
+dependency or deployment surface exists. Run `knowledge.py readiness --phase setup --staged`
+for this baseline. Record the exact unborn branch ref and staged tree identity
+in place of a HEAD commit. A failed Git read, detached HEAD or ambiguous
+inventory cannot establish this exception. Record why tests and lint do not apply.
+Only those absent-surface checks are inapplicable. Require staged secrets scanning,
+structural checks, independent reviews, explicit path staging and approval.
+After the first source commit, compare the committed tree with the previous
+tree (empty for a verified unborn branch). When a source root, manifest,
+test runner or deployment path first appears or changes, inspect code-map
+and tooling drift through `<plugin-root>/routines/context-check/SKILL.md`.
+Include missing and empty maps even when no provenance exists yet. Present
+the observed paths and proposed changes. Refresh the selected documents
+under existing authority or request the missing decision. Preserve custom
+content. Review and commit authorized changes through this gate and reverify
+the resulting head. A context-only follow-up with unchanged source inputs
+does not trigger another refresh.
+
 ## Pre-flight
 
 Read these, or STOP and surface the gap — never guess a command:
 
-- `<project-root>/.codearbiter/tech-stack.md` — test, lint, and secrets-scan invocations. Stop if missing; do not guess. In an HTML-knowledge repository the same declarations come from `"$PY" "<plugin-root>/hooks/knowledge.py" commands` (see `<plugin-root>/includes/knowledge.md`); stop if the command you need is not declared. A declared command's `run_state` is what was reported, not proof it passes.
+- `<project-root>/.codearbiter/tech-stack.md` — test, lint, and secrets-scan invocations. For the governance-only exception above, require the secrets scan and applicable structural checks. Verify each required command. Stop if missing; do not guess. In an HTML-knowledge repository the same declarations come from `"$PY" "<plugin-root>/hooks/knowledge.py" commands` (see `<plugin-root>/includes/knowledge.md`); stop if the command you need is not declared. A declared command's `run_state` is what was reported, not proof it passes.
 - `<plugin-root>/includes/verification-boundary.md` — the required split between focused local proof and exhaustive exact-head hosted CI.
 - A git repository must be present and `git status` available. Before any mutation, capture and
   retain the HEAD identity, exact `git status --porcelain --untracked-files=all` inventory, index
@@ -258,7 +288,7 @@ operation/origin before retry, and retain per-item target readback. Promotion
 still occurs here under the existing scoped confirmation or sprint authority;
 early local capture does not stage work or remove branch contingency.
 
-**Atomicity rule:** a raised task riding the work commit is a **contingent default** — if the PR/branch is abandoned, the selected owner's additions are abandoned with it (self-correcting, ADR-0008). A follow-up that **must survive** PR abandonment is filed as a **GitHub issue**, not local work.
+**Atomicity rule:** a raised task riding the work commit is a **contingent default** — if the PR/branch is abandoned, the selected owner's additions are abandoned with it (self-correcting, ADR-0008). A follow-up that **must survive** PR abandonment requires an issue in the approved durable tracker. Obtain filing authority and verify the issue by reading it back. If the tracker is unavailable, report the unresolved follow-up.
 
 Before staging any newly harvested native work, review the exact current HTML
 bytes and, for the first item, `project.json` bytes under the Phase 6 secret,
@@ -312,4 +342,4 @@ Gate: the selected reviewed payload lands with no unexpected remaining changes t
 - MUST NOT `--amend` after a pre-commit hook failure — create a new commit.
 - MUST NOT guess the test, lint, or secrets-scan command — read `tech-stack.md` (or `knowledge.py commands`) or STOP.
 - MUST NOT silently rewrite a doc's claims — a claim-change edit proposed by Phase 5.5 goes through diff review (Phase 6), never through the silent re-baseline path. The re-baseline path is strictly for claims that still hold; the Phase 5.5 re-baseline MUST ride the work commit (staged by explicit path in Phase 7).
-- MUST, **at Phase 7 before staging**, run the follow-up harvest (`<plugin-root>/includes/harvest.md`) over any Phase 6 `[NEEDS-TRIAGE]` set-aside — promote work through the selected owner and decisions to `open-questions.md` so raised tasks ride the work commit. A follow-up that must survive PR abandonment is filed as a GitHub issue, not local work.
+- MUST, **at Phase 7 before staging**, run the follow-up harvest (`<plugin-root>/includes/harvest.md`) over any Phase 6 `[NEEDS-TRIAGE]` set-aside — promote work through the selected owner and decisions to `open-questions.md` so raised tasks ride the work commit. A follow-up that must survive PR abandonment requires a verified issue in the approved durable tracker.

@@ -31,6 +31,7 @@ that a yes to one action authorizes another.
    (`main`). Delete a listed branch only after an explicit per-branch confirmation;
    declining leaves it in place.
 
+   Follow [includes/verification-boundary.md](../../includes/verification-boundary.md) for provider-specific proof. The gh example applies to GitHub only.
    A `: gone]` branch that was squash-merged will typically **refuse** plain
    `git branch -d` — its upstream is already pruned, so `-d` has nothing to test
    reachability against. Before reporting that as a stop, check for a merged PR

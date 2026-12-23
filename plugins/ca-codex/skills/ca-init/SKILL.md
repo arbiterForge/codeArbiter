@@ -39,6 +39,26 @@ target/delta work to `$ca-decompose` instead of replaying initial population.
 An initialized refresh of existing context facts uses `$ca-status drift`
 and the `context-check` owner after an explicit scoped or full selection.
 
+### Active setup prerequisites
+
+For an authorized active setup, verify Git 2.45 or newer with --no-lazy-fetch,
+the selected worktree and native helper before creating state. If Git is absent
+explain the requirement. Outside a worktree ask for the desired default branch
+and permission to run `git init -b <branch>`. If declined leave the folder alone.
+Resolve existing roots and remotes before writing. Confirm the protected default
+and additional branches. Preserve existing settings and register missing names
+with `git config --local --add codearbiter.protectedBranch <name>` after consent.
+Repeat protection setup in a new clone. Verify both managed hooks with doctor.
+Never replace foreign hooks. If installation is blocked, resolve the conflict first.
+
+In a trusted source checkout use `python3 tools/build-artifacts.py --output plugins/ca/helpers/artifacts`
+for Claude, choosing the corresponding installed adapter directory for other hosts.
+Keep native tests enabled. The published bundle carries its own pinned helper.
+Expect local markers to be ignored. Preserve .artifacts history, transaction
+journals and receipts until their owners have verified recovery and portability.
+The HTML scaffold also supplies a scope-only security-controls.md. Full policy
+comes from the role selected by includes/knowledge.md.
+
 ### Brownfield preparation
 
 Confirm the intended repository, existing state, selected outcome and actual

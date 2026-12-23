@@ -271,7 +271,8 @@ ARGS = r"(?P<args>(?:\"[^\"]*\"|'[^']*'|[^|;&])*)"
 # stays in scope: it creates a commit object, and a crafted commit plus
 # `update-ref` is a real path around H-01.
 COMMIT_SUBCOMMAND = r"commit(?:-(?!graph(?![-\w]))[\w-]+)?(?![-\w])"
-COMMIT_RE = re.compile(GIT + r"\s+" + COMMIT_SUBCOMMAND + ARGS)
+COMMIT_ARGS = r"(?P<args>(?:\"[^\"]*\"|'[^']*'|[^|;&\r\n])*)"
+COMMIT_RE = re.compile(GIT + r"\s+" + COMMIT_SUBCOMMAND + COMMIT_ARGS)
 PUSH_RE = re.compile(GIT + r"\s+push\b" + ARGS)
 # Staging argv ends at an unquoted command newline. Keep quoted multiline
 # filenames intact; otherwise a later `git push -u` becomes a wildcard add.
@@ -1936,10 +1937,17 @@ def current_branch(cwd):
         return None
 
 
-def is_protected_branch(branch):
-    """Case-insensitive: `Main`/`MASTER` are the default branch on a case-folding
-    ref store and must be treated as protected, just like `main`/`master`."""
-    return branch.lower() in ("main", "master")
+def _branch_policy(cwd):
+    from _gitexec import protected_branches
+    try:
+        return protected_branches(cwd)
+    except ValueError as error:
+        block("H-01", str(error))
+
+
+def is_protected_branch(branch, cwd=None):
+    names = _branch_policy(cwd) if cwd is not None else ("main", "master")
+    return (branch or "").casefold() in {name.casefold() for name in names}
 
 
 def head_on_protected_tip(cwd):
@@ -1960,7 +1968,8 @@ def head_on_protected_tip(cwd):
     (spawn failure/timeout, or an exit code outside the two legitimate outcomes)
     so H-01 fails CLOSED on a git-read error instead of concluding "not on a
     protected tip" from a failed read."""
-    argv = [git_executable(), "show-ref", "--head", "refs/heads/main", "refs/heads/master"]
+    refs = ["refs/heads/" + name for name in _branch_policy(cwd)]
+    argv = [git_executable(), "show-ref", "--head", *refs]
     try:
         out = subprocess.run(
             argv, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
@@ -1980,7 +1989,7 @@ def head_on_protected_tip(cwd):
         sha, ref = parts
         if ref == "HEAD":
             head_sha = sha
-        elif ref in ("refs/heads/main", "refs/heads/master"):
+        elif ref in refs:
             protected.add(sha)
     return head_sha is not None and head_sha in protected
 
@@ -2215,13 +2224,33 @@ def _check_h20_commit_no_verify(commit):
                       "commit. Remove the flag; use /override for a sanctioned bypass.")
 
 
+_HISTORY = re.compile(GIT + r"\s+(?P<verb>merge|cherry-pick|rebase|revert|reset|branch)(?![-\w])" + COMMIT_ARGS)
+
+
+def _check_history(text, root):
+    for match in _HISTORY.finditer(text):
+        verb = match.group("verb")
+        args = match.group("args").strip()
+        if args in ("-h", "--help", "--abort", "--quit"):
+            continue
+        if verb == "branch" and not re.search(r"(?:^|\s)(?:-[a-zA-Z]*[dD]|--delete)(?:\s|$)", args):
+            continue
+        if verb == "reset" and not re.search(r"(?:^|\s)--(?:hard|keep|merge|soft|mixed)(?:\s|$)", args):
+            continue
+        cwd = git_cwd(match.group(), root)
+        branch = _require_branch(cwd)
+        if is_protected_branch(branch, cwd) or (not branch and _require_tip(cwd)):
+            block("H-01", "Protected history requires verified delivery. Use a feature branch "
+                  "for changes and the finishing workflow for integration and cleanup.")
+
+
 def _check_h01_commit_protected_branch(commit, cwd):
     """H-01: no commit directly to main/master — case-insensitive, and a detached
     HEAD sitting on a protected branch's tip counts (the commit lands on its
     history regardless of the absent branch name)."""
     if commit:
         branch = _require_branch(cwd)
-        if is_protected_branch(branch) or (not branch and _require_tip(cwd)):
+        if is_protected_branch(branch, cwd) or (not branch and _require_tip(cwd)):
             target = branch or "main/master (detached HEAD)"
             block("H-01", f"Direct commit to {target} is prohibited (ORCHESTRATOR §3). "
                           f"Create a feature branch.")
@@ -2263,13 +2292,14 @@ def _check_push_gates(push, cwd):
     toks = [t.strip("\"'").lstrip("+") for t in pargs.split()
             if t and not t.startswith("-")]
     for tok in toks:
-        if PROTECTED_DEST_RE.fullmatch(tok):
+        if PROTECTED_DEST_RE.fullmatch(tok) or is_protected_branch(
+                tok.rsplit(":", 1)[-1].removeprefix("refs/heads/"), cwd):
             block("H-01", f"Pushing to a protected branch ('{tok}') is prohibited "
                           f"(ORCHESTRATOR §3) — main moves only via a merged PR.")
     # Bare `git push` (no refspec) publishes the current branch. A git-read
     # failure here fails CLOSED (reliability-001, #189) — a bare push whose
     # branch state is unknown must not be waved through as "not protected".
-    if len(toks) < 2 and is_protected_branch(_require_branch(cwd)):
+    if len(toks) < 2 and is_protected_branch(_require_branch(cwd), cwd):
         block("H-01", "Bare `git push` from main/master publishes the protected "
                       "branch (ORCHESTRATOR §3) — main moves only via a merged PR.")
 
@@ -2417,7 +2447,9 @@ def _check_h05_audit_log(cmd, powershell_tool=False):
         block("H-05", "The .codearbiter audit logs (overrides.log, triage.log, sprint-log.md, "
                       "gate-events.log, decisions/decision-log.md) are append-only "
                       "(ORCHESTRATOR §7). Truncating, overwriting, or deleting the audit "
-                      "trail is prohibited. Use one tail-anchored Edit, or a shell-native "
+                      "trail is prohibited. For direct decisions use hooks/append-decision.py "
+                      "--adr STEM --choice CHOICE --basis REASON --decider USER. "
+                      "Use one tail-anchored Edit, or a shell-native "
                       "UTF-8 no-BOM append: PowerShell 5.1 "
                       "[IO.File]::AppendAllText(<path>, <line>, (New-Object "
                       "Text.UTF8Encoding($false))); PowerShell 7 Add-Content -LiteralPath "
@@ -2468,16 +2500,18 @@ def _check_h18_context_md(cmd, root):
         initialized = False
         try:
             with open(os.path.join(root, ".codearbiter", "CONTEXT.md"), encoding="utf-8") as stream:
-                initialized = "<!--INITIALIZED-->" in stream.read(131072)
+                from _activationlib import initialized_body_text
+                initialized = initialized_body_text(stream.read(1024 * 1024 + 1))
         except OSError:
             pass
         continuation = (get_host().cmd_ref("context-check") +
                         " and its context-draft/context-apply writer" if initialized else
-                        get_host().cmd_ref("init"))
+                        get_host().cmd_ref("init") + " --brownfield for existing source or " +
+                        get_host().cmd_ref("init") + " --greenfield for a new project")
         block("H-18", ".codearbiter/CONTEXT.md is the activation switch every enforcement "
                       "hook reads (#159) — shell rewrites, edits, or deletions that could flip "
                       "`arbiter: enabled` off or corrupt its frontmatter are prohibited. "
-                      f"This repository is {'initialized' if initialized else 'not initialized'}; "
+                      f"This repository is {'initialized' if initialized else 'scaffolded, awaiting population'}; "
                       f"continue through {continuation}.")
 
 
@@ -3040,7 +3074,12 @@ def _literal_ps_here_string_view(cmd):
 
 
 def _read_only_rg_pattern_view(cmd):
-    """Mask a quoted rg search pattern in the observed read-only pipeline."""
+    """Recognize a literal grep pattern only in a standalone read."""
+    search = re.fullmatch(
+        r"[ \t]*(?:grep|rg)(?:[ \t]+-[rinIHwF]+)*[ \t]+'[^'\r\n]*'"
+        r"(?:[ \t]+(?!-)[\w./]+)+[ \t]*", cmd)
+    if search:
+        return "grep literal ."
     path = r"(?!-)[\w./\\:-]+"
     match = re.fullmatch(
         r"[ \t]*Get-Content[ \t]+" + path +
@@ -3111,6 +3150,9 @@ def run_guards(payload, root, ti):
                       f"failing closed (ORCHESTRATOR §2). Verify the -C target exists "
                       f"before committing/pushing.")
 
+    _check_history(cmd if heredoc_shell_fallback else git_view, exec_root)
+    if commit and COMMIT_RE.search(git_view, commit.end()):
+        block("H-01", "Run each commit separately so its staged candidate can be verified.")
     _check_h20_commit_no_verify(commit)
     _check_h01_commit_protected_branch(commit, cwd)
 
@@ -3137,10 +3179,22 @@ def run_guards(payload, root, ti):
         _check_h03_wildcard_add(staging, git_cwd(staging.group(0), exec_root))
     # Commit security/migration checks still see that the batch stages files.
     add = adds[0] if adds else None
-    _check_h05_audit_log(
-        cmd, powershell_tool=(payload.get("tool_name") == "PowerShell"))
-    _check_h11_decisions(cmd)
-    _check_h18_context_md(cmd, root)
+    # Only remove inert data in a literal, quoted cat heredoc. Other
+    # consumers and expanding input remain subject to the conservative scan.
+    files = cmd
+    if re.fullmatch(r"[ \t]*cat[ \t]+(?:>>?[ \t]*[\w./-]+[ \t]+)?<<'\w+'[ \t]*", cmd.split("\n", 1)[0]):
+        files = HEREDOC_RE.sub(r"\3\n", cmd, count=1)
+    # A literal newline ends a simple statement. Keep quoted/escaped
+    # continuations and scripts in the conservative path.
+    if not re.search(r"""['"\\`$(){}<>]|[|&;]""", files):
+        statements = files.split("\n")
+    else:
+        statements = [files]
+    for statement in statements:
+        _check_h05_audit_log(
+            statement, powershell_tool=(payload.get("tool_name") == "PowerShell"))
+        _check_h11_decisions(statement)
+        _check_h18_context_md(statement, root)
     _check_h19_gate_marker(git_view, cmd, heredoc_shell_fallback, root)
     _check_h22_state(cmd, root, _effective_command_cwd(payload, root))
     _check_h09b_h10b_crypto_secret(commit, add, cwd, root)

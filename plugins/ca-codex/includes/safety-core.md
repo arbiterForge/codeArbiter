@@ -19,16 +19,26 @@ Cite the level of any non-obvious tradeoff in the PR description.
 
 - MUST NOT store a raw secret in repo, log, container image, or prompt. Hooks scan for secrets
   only at commit; nothing else floors this, in any mode.
-- MUST NOT write directly to the default branch or force-push. All changes via branch/PR.
+- MUST NOT write directly to the default branch or force-push. Use a reviewed PR for hosted delivery. Only explicitly local-only projects may use the owner-confirmed guarded fast-forward in verification-boundary.md.
 - MUST NOT author an ADR except via the authorized `/adr` workflow (`decision-lifecycle`), with user attribution.
 - MUST NOT silently reconcile a conflict — invoke `/conflict`.
 
 ---
 
+## Provider routing
+
+Before release, issue filing (including tribunal), PR, watch, review, standup or
+cleanup, resolve the delivery target under `includes/verification-boundary.md`.
+Apply that provider's procedure wherever an owner describes GitHub actions.
+Use gh commands only for GitHub. Preserve tag, version, evidence, confirmation,
+deduplication and readback requirements for Gitea. Local-only projects may
+prepare a release and keep durable local findings. Never claim hosted publication,
+filing or merged-PR evidence there. Stop before any unsupported operation.
+
 ## §5 — Scope-touch review
 
 Before acting on a scope-touch (auth/crypto/secrets, dependencies, migrations, telemetry,
-decisions), the governing `.codearbiter/*.md` doc is read first and routed to its owning
+decisions), the format-selected policy under includes/knowledge.md is read first and routed to its owning
 skill/agent — a changed dependency manifest is reviewed before it is committed.
 
 ---

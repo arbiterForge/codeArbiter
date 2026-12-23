@@ -17,7 +17,7 @@ Select the context format with `<plugin-root>/includes/knowledge.md`.
 The Markdown tech-stack path below applies only in Markdown mode; in HTML mode,
 read the corresponding exact knowledge records and declared commands.
 
-- `<project-root>/.codearbiter/tech-stack.md` — test runner, coverage command, test file convention.
+- `tech-stack` — test runner, coverage command, test file convention.
 - `<project-root>/.codearbiter/CONTEXT.md` — `stage:` maturity value (1–4) governing the coverage threshold.
 - `<plugin-root>/includes/maturity-coverage.md` — the threshold table AND which metrics bind. Read it; do not carry a remembered copy.
 - `<plugin-root>/includes/reviewer-contract.md` — the findings format, review output template, gate-status rule, and out-of-scope rule. Read it; do not carry a remembered copy.
@@ -31,7 +31,7 @@ one place for that reason.
 
 ### 1. Coverage threshold
 
-Resolve the surface's **declared coverage profile** from `tech-stack.md` against
+Resolve the surface's **declared coverage profile** from `tech-stack` against
 `maturity-coverage.md`. Run its coverage command or use a current report bound to
 the tested source, tools, scope and hosts. Compare every metric required by that
 profile against the threshold for `stage:` in `CONTEXT.md`. Flag a failing required
@@ -40,7 +40,7 @@ metric, an undeclared profile change, or invalid/missing overall evidence as
 distinguish a scoped local PARTIAL result from the complete hosted merge verdict.
 Report unmeasured metrics explicitly; never infer them from another metric.
 
-Where the surface has no coverage tooling, say so and flag nothing on this check; do not invent a command or infer a number. Report it as the no-tooling exemption from `maturity-coverage.md`, quoting the `tech-stack.md` Coverage section that omits a command for this surface — an audit that cannot show what it read is the same unverifiable claim the exemption exists to prevent.
+Where the surface has no coverage tooling, say so and flag nothing on this check; do not invent a command or infer a number. Report it as the no-tooling exemption from `maturity-coverage.md`, quoting the `tech-stack` Coverage section that omits a command for this surface — an audit that cannot show what it read is the same unverifiable claim the exemption exists to prevent.
 
 ### 2. Untested source files
 

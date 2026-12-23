@@ -24,7 +24,7 @@ replace it.
 
 Agent-specific deltas declared in the agent body (examples): `security-reviewer` and
 `auth-crypto-reviewer` add a `**Control:**` line citing
-`${CLAUDE_PROJECT_DIR}/.codearbiter/security-controls.md`; `dependency-reviewer` uses
+`security-controls`; `dependency-reviewer` uses
 `**Package:** <name@version>` as the subject field; `coverage-auditor` uses
 `**File:** <source path> / <test path, if exists>`.
 
@@ -104,3 +104,9 @@ Lineage metadata lives in the existing Git-common authority spool under
 `review-resubmissions/v1/`, outside the closed request and native observation
 schemas. Old readers ignore it. Rollback may stop new resubmissions; it must
 retain those links, terminal originals and already observed successor results.
+
+The dispatching workflow collects every NEEDS-TRIAGE item, including partial
+returns, through the harvest owner before proceeding. Preserve the reviewer,
+source revision, finding identity, evidence and affected scope. Reconcile
+existing entries before creating one. Send policy gaps to the global question
+owner and keep required controls blocking until confirmed.

@@ -67,6 +67,9 @@ func (e *Engine) finishScope(r object, entry repository.Entry) (any, error) {
 	d := entry.Doc
 	id := model.S(r["scope"])
 	cp, ok := d.Symbols.ByID[id]
+	if ok && !cp.Retired && cp.Kind == "tasks" {
+		return nil, fault.New("UNKNOWN_SCOPE", "expected an active checkpoint, got task "+id+". Check its checkpoint "+model.S(cp.Value["checkpoint"])+" and resubmit the intended scope")
+	}
 	if !ok || cp.Retired || cp.Kind != "checkpoints" {
 		return nil, fault.New("UNKNOWN_SCOPE", "scope is absent or retired")
 	}

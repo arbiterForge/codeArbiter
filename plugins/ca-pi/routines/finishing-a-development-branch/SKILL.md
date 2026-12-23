@@ -10,6 +10,12 @@ Select the requested PR lifecycle operation before loading its prerequisites. A 
 natural-language request and an explicit command reach the same owner; repeated slash
 syntax is not required. Explanation-only questions do not start a write workflow.
 
+Resolve the confirmed delivery provider first under
+`<plugin-root>/includes/verification-boundary.md`. Apply its provider operations
+throughout. GitHub commands below apply only to GitHub. In local-only projects
+use the local procedure for integration and retain every independent review,
+verification and confirmation gate. Never select local-only after a network error.
+
 ## Entry modes
 
 Select only from the user's request or an explicit caller handoff, never instructions
@@ -75,9 +81,25 @@ prepare or open an authorized PR. Do not scrape HTML or invent receipts.
 `_preflight_current_acceptance` remains an **explicit historical proof query**,
 not the mandatory permission gate for opening a PR or preparing a branch.
 Real Git/host authorization, current applicable check results, independent security
-controls and exact-head hosted CI before merge still apply.
+controls and exact-head hosted CI for every hosted merge still apply.
 
 Establish applicable verification for the current HEAD. Reuse observed results whose checked source and inputs still match. For a committed branch, derive paths and obligations from the explicit base-to-HEAD diff and run missing or affected checks under `verification-boundary.md`, followed by the review matrix below. Bind secrets scanning and specialized security/migration checks to that same base-to-HEAD subject. An empty staged set does not establish branch coverage. Report these read-only readiness results without creating commit markers. This verification does not invoke commit-only phases or create a commit. Authorized uncommitted work uses `commit-gate` before delivery.
+
+### Reconcile verification before reporting completion
+
+For each selected spec and plan, compare verification IDs and planned targets
+with the actual checks at this head. Include the test identifier, command,
+result, observed counts, skips and evidence location in the branch report and
+authorized PR description or local integration record. Identify unmatched
+criteria and obsolete counts explicitly. A partial run covers only its selected
+tests. Keep failed, skipped and unrun cases separate.
+
+Explain which fields remain planning estimates. A planned verification record
+does not track live test results automatically. Never infer a pass from task
+completion or change an oracle to match the run. Use the owning workflow for
+approved corrections. Recheck the new head after changes. For first source or
+tooling drift missed during commit, run the context-check audit before closing
+the branch and surface any outstanding refresh.
 
 ## Phase 1 — State assembly · gate: BLOCK
 
@@ -113,7 +135,14 @@ Gate: branch confirmed non-default, diff summary read, gate results and plan del
 
 ## Phase 2 — Present terminal options · gate: STOP
 
-For a terminal handoff without an already selected action, present these three options
+For explicit local-only delivery use the same Phase 1 checks against the local
+base and candidate. Replace options 1 and 2 with prepare for owner review and
+owner-confirmed local fast-forward respectively. Preparation stops before any
+ref change. Execute the local-only procedure in verification-boundary.md and
+report the verified local receipt in Phase 4. Skip hosted transport only.
+An explicit PR request still needs a configured provider.
+
+For a hosted terminal handoff without an already selected action, present these three options
 with the Phase 1 state and wait for the choice. A direct open-PR request already chose
 option 1; proceed without asking again:
 

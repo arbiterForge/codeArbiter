@@ -97,6 +97,7 @@ class GitEnforceWorktreeMarkerTest(unittest.TestCase):
 
     def test_plain_repo_keeps_security_marker_under_operation_root(self):
         with tempfile.TemporaryDirectory() as plain_root:
+            subprocess.run(["git", "init", "-q"], cwd=plain_root, check=True)
             fake_added = ['const test_secret_token ' + '= "<redacted>";\n']
             digest = _hooklib.line_digest(fake_added[0])
             scan = self._candidate_scan(fake_added)
@@ -116,6 +117,7 @@ class GitEnforceWorktreeMarkerTest(unittest.TestCase):
 
     def test_plain_repo_keeps_migration_marker_and_file_reads_under_operation_root(self):
         with tempfile.TemporaryDirectory() as plain_root:
+            subprocess.run(["git", "init", "-q"], cwd=plain_root, check=True)
             migration_file = "migrations/0001_init.sql"
             file_content = "CREATE TABLE users (id INT PRIMARY KEY);\n"
             digest = _hooklib.content_digest(file_content)
@@ -143,6 +145,7 @@ class GitEnforceWorktreeMarkerTest(unittest.TestCase):
 
     def test_pre_commit_rejects_security_marker_for_different_exact_candidate(self):
         with tempfile.TemporaryDirectory() as plain_root:
+            subprocess.run(["git", "init", "-q"], cwd=plain_root, check=True)
             reviewed = _hooklib.security_scan_lines(
                 ['api_token = "<redacted>"\n'], "src/app.py", [4])._replace(
                     candidate=_hooklib.staged_candidate_binding("reviewed diff"))
@@ -174,6 +177,7 @@ class GitEnforceWorktreeMarkerTest(unittest.TestCase):
 
     def test_pre_commit_rejects_migration_marker_without_complete_candidate(self):
         with tempfile.TemporaryDirectory() as plain_root:
+            subprocess.run(["git", "init", "-q"], cwd=plain_root, check=True)
             migrations = {
                 "migrations/0001_init.sql": "CREATE TABLE users (id INT);\n",
                 "migrations/0002_index.sql": "CREATE INDEX users_id ON users(id);\n",
@@ -271,6 +275,7 @@ class GitEnforceWorktreeMarkerTest(unittest.TestCase):
 
     def test_security_marker_from_another_worktree_is_rejected(self):
         with tempfile.TemporaryDirectory() as plain_root:
+            subprocess.run(["git", "init", "-q"], cwd=plain_root, check=True)
             fake_added = ['const test_secret_token = "<redacted>";\n']
             digest = _hooklib.line_digest(fake_added[0])
             scan = self._candidate_scan(fake_added)
@@ -287,6 +292,7 @@ class GitEnforceWorktreeMarkerTest(unittest.TestCase):
 
     def test_mixed_sensitive_block_names_categories_locations_and_standalone_record(self):
         with tempfile.TemporaryDirectory() as plain_root:
+            subprocess.run(["git", "init", "-q"], cwd=plain_root, check=True)
             scan = _hooklib.security_scan_lines(
                 ["const hash = createHash('md5');", 'api_token = "<redacted>"'],
                 "src/app.py", [4, 9])._replace(candidate="candidate-v1:test")

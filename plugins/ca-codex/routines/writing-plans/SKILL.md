@@ -31,6 +31,16 @@ HTML-knowledge repository `knowledge.py relevant <paths>` returns both
 Missing optional orientation is not a new permission gate. Identify a genuinely
 missing requirement or command contract instead of guessing it.
 
+## Resolve required inputs
+
+Follow the readiness interview and repair section in [includes/knowledge.md](../../includes/knowledge.md).
+Run `knowledge.py readiness --phase setup` and resolve every reported key through
+its owner. For existing or planned implementation run `knowledge.py readiness --phase all`
+before introducing dependencies or writing code. Gather the toolchain in one
+review. Preserve real answers, recheck the result and keep unresolved questions
+visible. A missing gate input blocks its dependent operation. Do not improvise
+a command, policy, approval or scope exemption.
+
 ## Build useful tasks
 
 Start with the specification's intended outcome and criterion IDs. Check coverage

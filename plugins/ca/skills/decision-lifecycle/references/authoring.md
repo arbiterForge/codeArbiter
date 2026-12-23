@@ -169,3 +169,13 @@ every other byte-equivalent field did not change.
 - MUST NOT number an ADR with a gap, and MUST NOT reuse a number an existing stem already holds — a shared number makes every bare reference to it ambiguous.
 - MUST NOT modify any file under `/adr-status` — it is read-only.
 - MUST NOT force the `decision-challenger` agent — its dispatch is MAY only.
+
+## Several acceptances from one interview
+
+After the same independent review and source commit checks for every stem,
+use one invocation of adr-acceptance.py with --root, --source-commit,
+--reviewed-by and --batch-json pointing to a JSON array. Each element has
+exactly `adr` (canonical stem) and `obligations` (its reviewed array). Use one
+common source commit and reviewer. Omit single-ADR and correction arguments.
+Read back each binding and commit the ledger together through commit-gate.
+On interrupted writes inspect the ledger before retrying. Never hand-edit it.

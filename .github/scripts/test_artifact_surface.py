@@ -30,9 +30,10 @@ POLICY_STARTUP_FIXTURES = (
 # removes rules restated from safety-core or SPRINT.md, keeping the sprint
 # bullet's "artifact state adds no permission gate" clause. Keep current
 # content pins separate from the historical pilot.
+# Dormant repositories return before local mode settlement. The global statusline repair remains available.
 STARTUP_CONTENT_SHA256 = {
     "core/surface/arbiter.md": "1d6573386db5443a7d905e792ee72608d39569ff470c8bf6635b7d0c691b94a4",
-    "core/pysrc/session-start.py": "89a78459a87ef9ec45594fc8ba8783535c628889e38ed21d4c49f86a21c467e5",
+    "core/pysrc/session-start.py": "987fffaa1a14b09f821c5cd47f5df317e966521d5578b51cdaa0e0074080b665",
 }
 
 # HW-14/HOST-D01 explicitly reviewed these two comment corrections and the

@@ -57,11 +57,11 @@ export const CAPTURE_TARGETS: CaptureTarget[] = [
     id: "context-scaffold-frontmatter",
     title: "The activation frontmatter the scaffolder writes to CONTEXT.md",
     tool: "plugins/ca/hooks/init-codearbiter.py",
-    args: [],
+    args: ["--format", "markdown"],
     setup: (fixture) => {
       fixture.initGit();
     },
-    show: { file: ".codearbiter/CONTEXT.md", head: 5 },
+    show: { file: ".codearbiter/CONTEXT.md", head: 4 },
     expectExitCode: 0,
   },
 ];

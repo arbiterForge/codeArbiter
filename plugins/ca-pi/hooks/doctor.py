@@ -262,11 +262,9 @@ def check_artifact_capability(plugin_root_path, repository_root=None):
         protocol, schema_version = _artifact_contract()
     except Exception as error:  # noqa: BLE001 - bounded unhealthy result
         code = str(getattr(error, "code", "CAPABILITY_MISSING"))[:80]
-        fail(
-            f"artifact capability unavailable ({code}) — repair or reinstall the "
-            "pinned artifact payload; new/existing HTML work is blocked, while "
-            "unrelated legacy Markdown remains usable"
-        )
+        from _artifactlib import remedy
+        fail(f"artifact capability unavailable ({code}) — {remedy(__file__)} "
+             "HTML work is blocked, while unrelated legacy Markdown remains usable")
         return
 
     required = {
@@ -350,6 +348,39 @@ def check_repo():
             warn("git user.email is unset — overrides/ADRs cannot be attributed; "
                  "set it before gated work")
     return root
+
+
+def check_declarations(root):
+    if not root:
+        return
+    from _activationlib import arbiter_active
+    if not arbiter_active(root):
+        return
+    try:
+        import knowledge
+        from _readiness import review, legacy_records
+        from _artifactlib import ArtifactClient, helper_installation
+        client = None
+        if knowledge.kl.context_format(root) == "html":
+            client = ArtifactClient(root, helper_installation(__file__), initialize_store=False)
+
+        def read(doc):
+            if client is None:
+                return legacy_records(root, doc)
+            return knowledge._records(client, knowledge._doc_id(doc))
+
+        status = review(root, read, "all")
+        missing = status["missing"]
+        if status["unconfirmed"]:
+            warn("Review changed project decisions with knowledge.py readiness --request: "
+                 + ", ".join(status["unconfirmed"]))
+        for owner in sorted({row["owner"] for row in missing}):
+            keys = ", ".join(row["key"] for row in missing if row["owner"] == owner)
+            warn(f"{owner} needs confirmation: {keys}. Run knowledge.py readiness and refresh project context.")
+        if status["confirmed"]:
+            ok("project declarations complete, execution permission separate")
+    except Exception as error:
+        warn(f"Cannot inspect project declarations ({type(error).__name__}). Check knowledge.py readiness.")
 
 
 def check_git_hook_freshness(root):
@@ -566,7 +597,13 @@ def main():
     report_payload_identity(hostapi.observe_payload_identity(host, root))
     check_payload(root, host)
     repo_root = check_repo()
+    from _firstproject import require_git
+    try:
+        require_git(repo_root)
+    except ValueError as error:
+        fail(str(error))
     check_artifact_capability(root, repo_root)
+    check_declarations(repo_root)
     check_git_hook_freshness(repo_root)
     check_mcp(host)
     if getattr(host, "has_statusline", True):

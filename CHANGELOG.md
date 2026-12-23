@@ -16,6 +16,16 @@ predate the plugin rewrite and are grouped by date.
 
 ### Changed
 
+- Synchronize unresolved setup questions and verify Gitea Actions results against the approved runner and workflow.
+- Confirm changed declarations through the prompt hook and retire generated onboarding text on initialization.
+- Resolve hosted delivery targets and support owner-confirmed local-only fast-forwards with a retained receipt.
+- Report missing setup and verification declarations in doctor. Check history changes against the selected branch policy.
+- Create the first direct decision entry and append later selections through the locked decision writer.
+- Bind incomplete plan drafts to a ready specification and identify the owning record in readiness diagnostics.
+- Check Git and native capabilities before scaffolding. Collect project decisions and verification declarations across new and existing projects.
+- Support reviewed ADR batches and timestamped triage. Keep gate events in Git metadata, separate from tracked audit history.
+- Improve command attribution, policy scope detection and staged dependency review.
+
 - Run audit-log append tests with closed stdin and PowerShell prompts disabled. Capture errors in a temporary file so the timeout measures the shell's exit.
 - Use native PowerShell for original Windows isolation observations and record whether the owned audit append reached disk before a shell timeout.
 - Run the maintained statusline ownership, recovery and worktree boundary cases in the original isolated Hook suite.

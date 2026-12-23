@@ -1291,6 +1291,7 @@ class TestPartialOnboardingRecovery(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve()
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
         self.state = self.root / ".codearbiter"
 
     def _init(self):

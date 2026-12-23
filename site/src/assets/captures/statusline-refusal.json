@@ -23,11 +23,11 @@
     },
     {
       "path": "plugins/ca/hooks/_gitexec.py",
-      "sha256": "81dddb3db3ab62c297a8431aa18a566146a931e0babd68ba1e869aa0044071b5"
+      "sha256": "c283cff6cb1795f50f8ca1a0ceebe1f6fca92e58a96f1ee4b1e07e5ae095dc2f"
     },
     {
       "path": "plugins/ca/hooks/_hooklib.py",
-      "sha256": "c4fb09bb14c49162e073f156aa37f7f5ccf8e9867f60bb49f6d8c4a75a7be895"
+      "sha256": "03d57e48e82a2047720fa3a4d510bac0dcfa1e764a50e3551d680adf9906de8a"
     },
     {
       "path": "plugins/ca/hooks/_host.py",
@@ -43,11 +43,11 @@
     },
     {
       "path": "plugins/ca/hooks/_scopelib.py",
-      "sha256": "03d1f066863d08c952ebda8d9b6f1515813f53a4fd3fc0af560a735f63954e0b"
+      "sha256": "2acfd88aca4a88ce4d14684b37ba0e2836ba40773eb4cb1cd9fcb8f1ef8bd70d"
     },
     {
       "path": "plugins/ca/hooks/_sensitivelib.py",
-      "sha256": "a3902997c16d367a3c7e6e7247a42ba35d962e2c885f9ed3e8e1ab0ce98ec506"
+      "sha256": "99cb88b51a9a90a5987347552c82b61b6efb589bae04e86a370754674c3de4a8"
     },
     {
       "path": "plugins/ca/hooks/hostapi.py",

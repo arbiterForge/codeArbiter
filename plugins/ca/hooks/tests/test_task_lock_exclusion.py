@@ -53,6 +53,8 @@ class TaskLockExclusionTest(unittest.TestCase):
         return self._run(["git", *args], **kwargs)
 
     def _init(self, *args, **kwargs):
+        if not args:
+            args = ("--format", "markdown")
         return self._run([sys.executable, "-B", str(self.hooks / SCRIPT.name), "--root",
                           str(self.root), *args], **kwargs)
 
@@ -88,7 +90,7 @@ import _taskexcludelib as helper
 exclude = Path(sys.argv[sys.argv.index('--root') + 1]) / '.git/info/exclude'
 """ + textwrap.dedent(injection) + "\nrunpy.run_path(script, run_name='__main__')\n"
         return self._run([sys.executable, "-B", "-c", code,
-                          str(self.hooks / SCRIPT.name), "--root", str(self.root)], ok=False)
+                          str(self.hooks / SCRIPT.name), "--root", str(self.root), "--format", "markdown"], ok=False)
 
     def _assert_failed_before_scaffold(self, result, exclude, expected):
         self.assertNotEqual(result.returncode, 0)
@@ -216,7 +218,7 @@ def read(path):
         Path(alias).symlink_to(other, target_is_directory=True)
     return answer
 patch.object(helper, '_read_exclude', side_effect=read).start()
-sys.argv = [script, '--root', alias]
+sys.argv = [script, '--root', alias, '--format', 'markdown']
 runpy.run_path(script, run_name='__main__')
 """
         result = self._run([sys.executable, "-B", "-c", code,
@@ -289,8 +291,10 @@ runpy.run_path(script, run_name='__main__')
         before = exclude.read_bytes()
         env = dict(self.env, CODEARBITER_GIT_EXECUTABLE=str(self.root / "missing-git"))
         result = self._init(ok=False, env=env)
-        self._assert_failed_before_scaffold(result, exclude, before)
-        self.assertIn(b"resolve repository root", result.stderr)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"selected Git", result.stderr)
+        self.assertEqual(exclude.read_bytes(), before)
+        self.assertFalse((self.root / ".codearbiter").exists())
 
     def test_git_probe_failure_and_common_directory_mismatch_fail_closed(self):
         exclude = self.root / ".git/info/exclude"
@@ -532,7 +536,7 @@ runpy.run_path(script, run_name='__main__')
         result = self._run([sys.executable, "-B", str(self.hooks / SCRIPT.name),
                             "--root", str(nested)], ok=False)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn(b"repository root", result.stderr)
+        self.assertIn(b"worktree root", result.stderr)
         self.assertEqual(exclude.read_bytes(), before)
         self.assertFalse((nested / ".codearbiter").exists())
 
@@ -660,7 +664,7 @@ runpy.run_path(script, run_name='__main__')
         self.assertEqual(exclude.read_bytes(), before)
         self.assertEqual(list(target.iterdir()), [target / "CONTEXT.md"])
 
-    def test_non_git_scaffold_under_system_temp_alias_remains_supported(self):
+    def test_non_git_scaffold_under_system_temp_alias_requires_consent(self):
         target = Path(self.temp.name) / "non-git"
         target.mkdir()
         alias = Path(self.temp.name) / "temp-alias"
@@ -669,10 +673,11 @@ runpy.run_path(script, run_name='__main__')
         except OSError as exc:
             self.skipTest(f"symlink creation unavailable: {exc}")
         # macOS commonly exposes its temporary root through /var -> /private/var.
-        # No Git-local file is being repaired in a non-Git scaffold.
-        self._run([sys.executable, "-B", str(self.hooks / SCRIPT.name),
-                   "--root", str(alias)])
-        self.assertTrue((target / ".codearbiter/CONTEXT.md").is_file())
+        result = self._run([sys.executable, "-B", str(self.hooks / SCRIPT.name),
+                   "--root", str(alias)], ok=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"git init", result.stderr)
+        self.assertFalse((target / ".codearbiter").exists())
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "POSIX special-file contract")
     def test_fifo_exclude_is_rejected_without_opening_it(self):
@@ -697,7 +702,7 @@ runpy.run_path(script, run_name='__main__')
                     "context.start(); runpy.run_path(script,run_name='__main__')"
                 )
                 result = self._run([sys.executable, "-B", "-c", code, operation,
-                                    str(self.hooks / SCRIPT.name), "--root", str(self.root)], ok=False)
+                                    str(self.hooks / SCRIPT.name), "--root", str(self.root), "--format", "markdown"], ok=False)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(b"task lock exclusion", result.stderr)
                 self.assertEqual(exclude.read_bytes(), before)

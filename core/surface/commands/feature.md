@@ -7,14 +7,30 @@ argument-hint: "<what you want to build>"
 
 The feature entry maintains a useful spec and plan before full-lane implementation. The user request supplies the intended authorization; the artifact engine does not require another permission code. Check criteria and applicable tests before claiming completion.
 
+## Resolve required inputs
+
+Follow the readiness interview and repair section in `{{PLUGIN_ROOT}}/includes/knowledge.md`.
+Run `knowledge.py readiness --phase setup` and resolve every reported key through
+its owner. For existing or planned implementation run `knowledge.py readiness --phase all`
+before introducing dependencies or writing code. Gather the toolchain in one
+review. Preserve real answers, recheck the result and keep unresolved questions
+visible. A missing gate input blocks its dependent operation. Do not improvise
+a command, policy, approval or scope exemption.
+
 ## Durable work outcome
 
 Use the installed `hooks/work.py` facade through `{{PLUGIN_ROOT}}/includes/helper-invocation.md`
-from the intended project worktree. An actionable feature has one `WORK-ID`
+from the intended project worktree. An actionable feature has one primary `WORK-ID`
 through authoring, implementation and delivery. If the request names a work ID,
 read `work.py context <WORK-ID>` first and retain its exact bindings. Never
 equate two outcomes by title. If selection is ambiguous, list the bounded
 candidates and ask for an exact ID before changing either item.
+
+When a single outcome already spans several work IDs, confirm the exact ordered
+set and primary ID. Read every context and verify scope, project and authority.
+Repeat the following attach steps for each selected ID using distinct stable
+operation IDs and the same canonical spec and plan. On interruption reconcile
+all bindings before resuming. Verify and close each item only against its own scope.
 
 For a full lane, resolve or create the canonical spec first. If an explicit
 `WORK-ID` was already selected, retain it and attach the actual spec ID there
@@ -115,8 +131,13 @@ inline with no grader or scout, and state its one-line result with the mini-spec
 artifact. If the scan shows that the better approach would violate any small-lane criterion above,
 route to the **full lane**.
 
-**Small lane:** state the mini-spec inline (the 1–3 criteria). Unless the user requested a pause or a real consequential question remains, proceed without a second permission reply. Append one line to `{{PROJECT_DIR}}/.codearbiter/triage.log`
-(append-only, `>>`):
+Record the selected lane once using the installed `hooks/append-triage.py`
+with `--lane small` or `--lane full`, `--scope "<one-line outcome>"` and
+`--basis "<criteria met or reason for full>"`. The writer resolves Git identity
+and UTC time. A full record has the same columns with `LANE: full`. Stop on
+write failure before starting TDD. The following line shows the format only.
+
+**Small lane:** state the mini-spec inline (the 1–3 criteria). Unless the user requested a pause or a real consequential question remains, proceed without a second permission reply. The writer appends to `{{PROJECT_DIR}}/.codearbiter/triage.log`:
 
 ```
 [ISO-8601 timestamp] | BY: <git user.email> | LANE: small | SCOPE: <one-line> | BASIS: <criteria met>
@@ -142,8 +163,7 @@ Route through the pipeline in order; each step gates the next:
    matching route-selected plan path with bijective criterion↔task coverage.
 3. **`executing-plans`** (`{{PLUGIN_ROOT}}/skills/executing-plans/SKILL.md`) — runs coherent batches through `subagent-driven-development`, directly or with useful agents. Reports real progress and check results; pauses only for explicitly requested checkpoints or real missing decisions.
 4. **`commit-gate`** — the only path to a commit; nine gates, including behavioral proof.
-5. **`finishing-a-development-branch`** — terminal step: open-PR / merge-via-PR / discard. Every
-   change lands through a PR; never a direct write to the default branch.
+5. **`finishing-a-development-branch`** — terminal step: open-PR / merge-via-PR / discard. Hosted changes land through a PR. Explicit local-only projects use the reviewed fast-forward in verification-boundary.md.
 
 The autonomous counterpart (`{{CMD:sprint}}`) maintains the same spec→plan but passes the full plan to
 `subagent-driven-development` directly, without per-batch checkpoints. That path is its own entry,
@@ -151,7 +171,7 @@ not `/feature`.
 
 ## Scope routing
 
-Scope suggests useful author skills (`backend-author`, `frontend-author`, `infra-author`), not mandatory one-agent-per-task dispatch. Run the affected local checks and preserve failures; exhaustive cross-area and cross-platform proof remains exact-head hosted CI before merge under `{{PLUGIN_ROOT}}/includes/verification-boundary.md`.
+Scope suggests useful author skills (`backend-author`, `frontend-author`, `infra-author`), not mandatory one-agent-per-task dispatch. Run the affected local checks and preserve failures; exhaustive cross-area and cross-platform proof follows the selected delivery policy before merge under `{{PLUGIN_ROOT}}/includes/verification-boundary.md`.
 
 ## When NOT to use
 

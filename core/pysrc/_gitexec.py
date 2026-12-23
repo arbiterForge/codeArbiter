@@ -597,3 +597,23 @@ def staged_changes(root, *, preserve_index=False):
             return None
         changes[path] = status_raw.decode("ascii")
     return changes
+
+
+def protected_branches(root):
+    """Per-checkout policy is additive. Preserve built-in and environment protection."""
+    names = {"main", "master"}
+    override = os.environ.get("CODEARBITER_BASE_BRANCH")
+    if override:
+        names.add(override)
+    try:
+        config = subprocess.run(
+            [git_executable(), "config", "--local", "--get-all", "codearbiter.protectedBranch"],
+            cwd=root, env=root_bound_git_env(), capture_output=True, timeout=5)
+        if config.returncode not in (0, 1):
+            raise ValueError("cannot read protected branch configuration")
+        names.update(config.stdout.decode("utf-8").splitlines())
+        if any(not name or name.startswith("-") or any(c.isspace() for c in name) for name in names):
+            raise ValueError("malformed protected branch configuration")
+    except (OSError, RuntimeError, UnicodeError, subprocess.TimeoutExpired) as error:
+        raise ValueError("cannot resolve protected branch configuration") from error
+    return tuple(sorted(names))

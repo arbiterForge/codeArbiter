@@ -142,10 +142,11 @@ func (e *Engine) bind(r object, entry repository.Entry) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	diagnostics := validate.Binding(next, s.Doc)
+	check := validate.Binding
 	if draft {
-		diagnostics = validate.Ready(next, s.Doc)
+		check = validate.DraftBinding
 	}
+	diagnostics := check(next, s.Doc)
 	if err = validate.Error(diagnostics); err != nil {
 		return nil, err
 	}

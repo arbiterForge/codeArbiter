@@ -91,6 +91,12 @@ SECRET_RE = re.compile(
     r"(?:password|secret|token|api_key|apikey|private_key|passphrase|credential"
     r"|aws_secret_access_key|client_secret)"
     r"""["']?\s*[:=]\s*["'][^"']{4,}"""
+    r"|(?:password|passwd|api[_-]?key|access[_-]?token|client_secret|secret_key)"
+    r"[ \t]*[:=][ \t]*(?!null\b|false\b|true\b)[A-Za-z0-9_+/~!@%=-]{8,}(?=\s|$)"
+    r"|-----BEGIN (?:OPENSSH |RSA |EC |DSA |ENCRYPTED )?PRIVATE KEY-----"
+    r"|(?:github_pat_|gh[ousr]_|glpat-|sk-proj-|xox[baprs]-|npm_)[A-Za-z0-9_-]{16,}"
+    r"|AIza[0-9A-Za-z_-]{35}|Bearer[ \t]+[A-Za-z0-9._~+/=-]{16,}"
+    r"|https?://[^\s/:@]+:[^\s/@]{4,}@"
     r"|AKIA[0-9A-Z]{16}"
     r"|ghp_[A-Za-z0-9]{36}"
     r"|sk-ant-[A-Za-z0-9_-]{16,}",

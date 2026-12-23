@@ -688,7 +688,7 @@ def _open_gate_event_log(cad):
 
 def _log_gate_event(kind, tag, msg):
     """Best-effort durable append of one gate decision to
-    .codearbiter/gate-events.log (observability-001, issue #186) — the durable
+    Git common directory under codearbiter-events/<worktree>/gate-events.log — the durable
     sink block() funnels every BLOCK through, so a decision is no longer
     visible ONLY in the ephemeral per-turn stderr transcript.
 
@@ -743,7 +743,15 @@ def _log_gate_event(kind, tag, msg):
         tag_part = f"[{one_line(tag)}] " if tag else ""
         line = (f"[{ts}] {one_line(kind)} {tag_part}host={one_line(host)} "
                 f"hook={one_line(hook)} | {one_line(msg)}\n")
+        # Keep the stable lock key, but runtime telemetry must never mutate
+        # a tracked audit file (including historical logs on older branches).
+        from pathlib import Path
+        from _workflowrecoverylib import _common_directory, _directory_child
         log_path = os.path.join(cad, "gate-events.log")
+        common = _common_directory(Path(root))
+        events = _directory_child(common, "codearbiter-events", create=True)
+        worktree = hashlib.sha256(os.fsencode(os.path.realpath(root))).hexdigest()
+        cad = str(_directory_child(events, worktree, create=True))
         process_lock_acquired = False
         try:
             _GATE_EVENTS_PROCESS_LOCK.acquire()

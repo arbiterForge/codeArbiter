@@ -169,6 +169,11 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="knowledge")
     sub = p.add_subparsers(dest="verb", required=True)
     sub.add_parser("format")
+    readiness = sub.add_parser("readiness", help="list missing gate declarations without running commands")
+    readiness.add_argument("--phase", choices=("setup", "implementation", "all"), default="all")
+    readiness.add_argument("--sync-questions", action="store_true")
+    readiness.add_argument("--staged", action="store_true")
+    readiness.add_argument("--request", action="store_true", help="prepare a reply for changed declarations")
     pr = sub.add_parser("relevant")
     pr.add_argument("paths", nargs="+")
     prd = sub.add_parser("read")
@@ -211,17 +216,33 @@ def main(argv=None):
                           "decomposition": kl.DECOMPOSITION_PATH if kl.context_format(root) == "html" else None}))
         return 0
     try:
-        legacy_text = args.verb == "read" and args.text and kl.context_format(root) != "html"
+        legacy_text = (args.verb == "readiness" or (args.verb == "read" and args.text)) and kl.context_format(root) != "html"
         client = None if legacy_text else _client(root)
         result = _dispatch(args, client, root)
     except (_artifactlib.ArtifactError, OSError, ValueError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))
         return 1
     print(json.dumps(result, ensure_ascii=False))
+    if args.verb == "readiness" and not result["confirmed"] and not (args.request and result.get("reply")):
+        return 2
     return 0
 
 
 def _dispatch(args, client, root):
+    if args.verb == "readiness":
+        import _readiness
+
+        def read(doc):
+            if client is None:
+                return _readiness.legacy_records(root, doc)
+            return _records(client, _doc_id(doc), "records")
+
+        result = _readiness.review(root, read, args.phase, request=args.request)
+        if args.staged:
+            result["dependency_review_paths"] = _readiness.staged_dependencies(root)
+        if args.sync_questions:
+            result["open_questions"] = _readiness.sync_questions(root, result)
+        return result
     if args.verb == "relevant":
         return client.call("knowledge-context", {"paths": args.paths, "budget": 65536})
     if args.verb == "read":
@@ -296,6 +317,13 @@ def _dispatch(args, client, root):
                 created.append(_doc_id(doc))
         return {"created": created}
     if args.verb == "initialize":
+        from _readiness import review
+        setup = review(root, lambda doc: _records(client, _doc_id(doc), "records"), "setup")
+        if setup["missing"]:
+            raise ValueError("Resolve setup questions before initialization: " +
+                             ", ".join(row["key"] for row in setup["missing"]))
+        if not setup["confirmed"]:
+            raise ValueError("Review setup declarations with knowledge.py readiness --phase setup --request")
         return client.call("knowledge-initialize", {"operation_id": _op_id("knowledge-init", _context_digest(root)),
                                                     "expected": {kl.LEGACY_PATHS["project"]: _context_digest(root)}})
     if args.verb == "convert":

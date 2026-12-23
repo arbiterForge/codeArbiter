@@ -23,10 +23,7 @@ from _hooklib import (  # noqa: E402
 )
 from _sloplib import find_prose_separator_dashes, in_antislop_doc_scope  # noqa: E402
 
-DEP_MANIFEST_RE = re.compile(
-    r"(package\.json|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|requirements\.txt"
-    r"|pyproject\.toml|go\.mod|Cargo\.toml)$"
-)
+from _scopelib import DEP_MANIFEST_RE
 
 # Narrow, high-signal auth patterns for the H-17 advisory (#73). Deliberately
 # tight — auth has no clean deterministic trigger, so this nudges on the

@@ -446,8 +446,12 @@ func planStructure(d *model.Document) []fault.Error {
 func Ready(d, spec *model.Document) []fault.Error {
 	es := Structural(d)
 	n := d.Norm()
+	parentID := d.ID()
 	need := func(r map[string]any, fs ...string) {
 		id := model.S(r["id"])
+		if id == "" {
+			id = parentID
+		}
 		for _, f := range fs {
 			v := r[f]
 			ok := false
@@ -502,6 +506,7 @@ func Ready(d, spec *model.Document) []fault.Error {
 		covered := map[string]bool{}
 		for _, v := range model.A(n["criteria"]) {
 			r := model.M(v)
+			parentID = model.S(r["id"])
 			need(r, "kind", "obligation", "statement", "intent_refs", "guarantees", "scenarios", "verification", "applicability")
 			for _, s := range model.Strings(r["intent_refs"]) {
 				covered[s] = true
@@ -531,6 +536,7 @@ func Ready(d, spec *model.Document) []fault.Error {
 		es = append(es, InputPolicyErrors(n)...)
 		for _, v := range model.A(n["tasks"]) {
 			r := model.M(v)
+			parentID = model.S(r["id"])
 			need(r, "paths", "criterion_refs", "steps", "verification", "done_when", "rollback")
 			for _, c := range model.A(r["verification"]) {
 				def := model.M(c)
@@ -551,6 +557,16 @@ func Ready(d, spec *model.Document) []fault.Error {
 	return es
 }
 func Binding(plan, spec *model.Document) []fault.Error {
+	return binding(plan, spec, true)
+}
+
+// DraftBinding preserves identity and reference checks while allowing
+// criteria that have yet to be assigned to a task.
+func DraftBinding(plan, spec *model.Document) []fault.Error {
+	return append(Structural(plan), binding(plan, spec, false)...)
+}
+
+func binding(plan, spec *model.Document, complete bool) []fault.Error {
 	es := []fault.Error{}
 	ref := model.M(plan.Norm()["spec_ref"])
 	if spec == nil {
@@ -598,7 +614,7 @@ func Binding(plan, spec *model.Document) []fault.Error {
 	for _, v := range model.A(spec.Norm()["criteria"]) {
 		r := model.M(v)
 		id := model.S(r["id"])
-		if !covered[id] && !disposed[id] {
+		if complete && !covered[id] && !disposed[id] {
 			add(&es, "UNCOVERED_CRITERION", id, "", "criterion requires coverage or a permitted explicit disposition")
 		}
 	}

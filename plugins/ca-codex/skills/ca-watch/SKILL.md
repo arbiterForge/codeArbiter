@@ -9,7 +9,9 @@ argument-hint: "<PR number | url | branch>"
 <!-- catalog-compatibility-notice:start -->
 > Compatibility route. Prefer `$ca-pr --watch` for new usage. This installed route remains
 > functional under the command-route compatibility policy at [includes/command-compatibility.md](../../includes/command-compatibility.md);
-> continue with the unchanged watcher workflow below.
+> For GitHub continue with the watcher below. For Gitea follow the Watch procedure
+> in [includes/verification-boundary.md](../../includes/verification-boundary.md), preserving the same result
+> and authorization rules. A local-only project has no hosted PR to watch.
 <!-- catalog-compatibility-notice:end -->
 
 Watch a pull request's checks to completion without babysitting them by hand. One

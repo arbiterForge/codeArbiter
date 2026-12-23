@@ -51,12 +51,11 @@ stage: {stage}
 outside .claude/ so it survives even if the codeArbiter plugin is uninstalled.
 The `arbiter: enabled` frontmatter above is the activation flag.
 
-This CONTEXT.md is a stub: it carries no initialization sentinel yet, so the
-orchestrator routes you to {create_context} (if source already exists) or
+When the initialization sentinel is absent, the orchestrator routes you to {create_context} (if source already exists) or
 {decompose} (greenfield) to populate the real project context. That flow writes
 the sentinel and normal operation begins. -->
 
-_Not yet initialized. Run {create_context} or {decompose} to populate._
+_Before first use, populate through {create_context} or {decompose}. The standalone initialization marker records completion._
 """
 
 OPEN_TASKS = """\
@@ -97,7 +96,7 @@ _None open._
 
 OVERRIDES = """\
 # codeArbiter override log - append-only audit artifact. Never edit or delete prior lines.
-# Format: [ISO-8601] | BY: <name> <<email>> | GATE: <gate bypassed> | REASON: <reason>
+# Format: [ISO-8601] | BY: <git user.email> | GATE: <gate bypassed> | REASON: <reason>
 # Written only by /override. The statusline counts non-comment lines after the
 # last-checkpoint marker as "overrides since last checkpoint."
 """
@@ -118,6 +117,7 @@ legacy/*.md -text
 WORK_ATTRIBUTES = ("work/*.html -text", "work/*.json -text", "legacy/*.md -text")
 
 FILES = {
+    ".gitignore": "/.markers/\n",
     "open-tasks.md": OPEN_TASKS,
     ".gitattributes": GITATTRIBUTES,
     # B-23: scaffolded at init rather than created on first archive. An
@@ -131,6 +131,18 @@ FILES = {
 }
 NATIVE_FILES = {name: body for name, body in FILES.items()
                 if name not in {"open-tasks.md", "done-tasks.md"}}
+NATIVE_FILES["security-controls.md"] = """# Path scope overrides
+
+Full security policy lives in the HTML security-controls document.
+These optional sections extend or narrow the built-in path defaults.
+
+<!-- migration-paths -->
+<!-- /migration-paths -->
+<!-- ci-paths -->
+<!-- /ci-paths -->
+<!-- deploy-paths -->
+<!-- /deploy-paths -->
+"""
 RUNTIME_MARKER_FILES = frozenset({
     "dev-session-owner.json",
     "mode-session-seen.json",
@@ -221,7 +233,7 @@ def _scaffold_inventory(cad, ctx, requested_stage, requested_format):
     """Return absent scaffold names only when surviving state is safe to retain."""
     if os.path.lexists(cad) and not _regular_scaffold_entry(cad, directory=True):
         raise SystemExit(f"REFUSING: {cad} is not a regular project-state directory.")
-    present = {name for name in ("CONTEXT.md", *FILES)
+    present = {name for name in ("CONTEXT.md", *FILES, "security-controls.md")
                if os.path.lexists(os.path.join(cad, name))}
     if "done-tasks.md" in present and "open-tasks.md" not in present:
         raise SystemExit("REFUSING: legacy archive exists without its selected task board.")
@@ -491,6 +503,14 @@ def main(argv=None):
         raise SystemExit(
             f"REFUSING: {ctx} already exists. .codearbiter/ is already scaffolded here. "
             f"To populate it, run {_cc} or {_dc}; to repair, edit by hand.")
+
+    from _firstproject import require_git, require_html
+    try:
+        require_git(root)
+        if selected_format == "html":
+            require_html(root, __file__)
+    except ValueError as error:
+        raise SystemExit(f"REFUSING before scaffold writes: {error}") from None
 
     try:
         result = ensure_task_lock_excluded(root)
