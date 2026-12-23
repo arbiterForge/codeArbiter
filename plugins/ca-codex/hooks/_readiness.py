@@ -193,7 +193,10 @@ def sync_questions(root, result):
     from _activationlib import arbiter_active
     from _adrlifecyclewrite import _file_bytes
     from _hooklib import acquire_lock, audit_lock_key, release_lock, write_text_atomic
-    cad = Path(root).resolve() / ".codearbiter"
+    # Windows temp paths can have a short spelling. Bind activation, the
+    # lock key and the destination to one physical worktree.
+    root = Path(root).resolve(strict=True)
+    cad = root / ".codearbiter"
     if (cad.is_symlink() or getattr(cad.lstat(), "st_file_attributes", 0) & 0x400
             or not arbiter_active(root)):
         raise ValueError("Expected an enabled project with a local state directory")

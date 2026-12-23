@@ -65,6 +65,10 @@ class _WindowsOS:
         return getattr(os, key)
 
 
+class _PosixOS(_WindowsOS):
+    name = "posix"
+
+
 class _GateEventsFixture(unittest.TestCase):
     event_sink = True
 
@@ -470,7 +474,7 @@ class TestFailOpenAC2(_GateEventsFixture):
             observed_process_lock_state.append(process_lock.locked())
             return object()
 
-        with mock.patch.object(os, "name", "posix"), \
+        with mock.patch.object(_hooklib, "os", _PosixOS()), \
              mock.patch.object(_hooklib, "_GATE_EVENTS_PROCESS_LOCK", process_lock), \
              mock.patch.object(_hooklib, "acquire_lock", side_effect=acquire_sidecar), \
              mock.patch.object(_hooklib, "release_lock"):

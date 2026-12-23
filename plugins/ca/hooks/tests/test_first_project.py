@@ -194,6 +194,24 @@ class FirstProject(unittest.TestCase):
             ready.sync_questions(self.root, status)
         self.assertIn(b"Human edit", file.read_bytes())
 
+    def test_question_lock_uses_the_same_root_as_the_file(self):
+        import _readiness as ready
+        cad = self.root / ".codearbiter"
+        cad.mkdir()
+        (cad / "CONTEXT.md").write_bytes(b"---\narbiter: enabled\n---\n")
+        questions = cad / "open-questions.md"
+        questions.write_bytes(b"# Open questions\n")
+        with tempfile.TemporaryDirectory() as parent:
+            alias = Path(parent) / "alias"
+            try:
+                alias.symlink_to(self.root, target_is_directory=True)
+            except OSError as error:
+                self.skipTest(f"directory symlink unavailable: {error}")
+            status = {"phase": "setup", "missing": [{"key": "allowed-licenses"}], "unconfirmed": []}
+            ready.sync_questions(alias, status)
+            ready.sync_questions(self.root, status)
+            self.assertEqual(questions.read_bytes().count(b"Confirm allowed-licenses"), 1)
+
     def test_configured_branch(self):
         subprocess.run(["git", "config", "codearbiter.protectedBranch", "trunk"], cwd=self.root, check=True)
         for branch in ("trunk", "MAIN", "master"):

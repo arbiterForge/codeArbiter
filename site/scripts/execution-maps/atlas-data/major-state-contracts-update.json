@@ -46,8 +46,8 @@
     },
     {
       "path": "core/surface/skills/commit-gate/SKILL.md",
-      "blob": "fbc3ce7ecbdb2b81430b4184ae1a6e31c74090e9",
-      "summary": "Qualifying follow-ups are registered at discovery with exact producer origin and source binding. Terminal harvest reconciles uncertain effects before selected promotion under existing authority. Unregistered text is not recovered work. Review staged dependency changes with their project policy. Check context drift when source or tooling changes.",
+      "blob": "821fd56f0dbdb7c325ce4007872b901c0704ac2a",
+      "summary": "Qualifying follow-ups are registered at discovery with exact producer origin and source binding. Terminal harvest reconciles uncertain effects before selected promotion under existing authority. Unregistered text is not recovered work. Review staged dependency changes with their project policy. Check context drift when source or tooling changes. Confirm durable issue registration.",
       "nodes": [
         "c-harvest",
         "c-decisions",
