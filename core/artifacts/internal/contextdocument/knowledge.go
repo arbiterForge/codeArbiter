@@ -29,14 +29,25 @@ func MarkerInsert(raw []byte) ([]byte, error) {
 					continue
 				}
 				_, end, err := frontmatterEnd(raw)
-				if err != nil || i < end || !strings.HasPrefix(strings.TrimLeft(string(raw[end:i]), "\r\n"), "# Project: ") {
+				if err != nil || i < end {
 					continue
 				}
-				heading := strings.Trim(string(raw[end:i]), "\r\n")
-				if strings.ContainsAny(heading, "\r\n") {
+				// Earlier releases inserted a marker immediately after the
+				// frontmatter but left the uninitialized instructions below it.
+				// Only remove that exact generated marker and let markerInsert
+				// revalidate activation and reject any second live marker.
+				marker := []byte(eol + "<!--INITIALIZED-->" + eol)
+				clean := raw
+				body := raw[end:i]
+				if bytes.HasPrefix(body, marker) {
+					body = body[len(marker):]
+					clean = bytes.Join([][]byte{raw[:end], []byte(eol), raw[end+len(marker):]}, nil)
+				}
+				heading := strings.Trim(string(body), "\r\n")
+				if !strings.HasPrefix(heading, "# Project: ") || strings.ContainsAny(heading, "\r\n") {
 					continue
 				}
-				return markerInsert(bytes.Replace(raw, stub, nil, 1))
+				return markerInsert(bytes.Replace(clean, stub, nil, 1))
 			}
 		}
 	}

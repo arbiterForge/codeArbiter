@@ -72,6 +72,20 @@ func TestInitializationRetiresOnlyGeneratedOnboardingText(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			legacy := strings.Replace(raw, "---"+eol+eol, "---"+eol+"<!--INITIALIZED-->"+eol+eol, 1)
+			repaired, repairErr := MarkerInsert([]byte(legacy))
+			if custom {
+				if repairErr == nil {
+					t.Fatal("already initialized custom context must not be rewritten")
+				}
+			} else {
+				if repairErr != nil || string(repaired) != string(out) {
+					t.Fatalf("legacy scaffold repair failed: %v", repairErr)
+				}
+				if _, err := MarkerInsert(append(repaired, []byte("<!--INITIALIZED-->"+eol)...)); err == nil {
+					t.Fatal("duplicate marker accepted")
+				}
+			}
 			text := string(out)
 			if strings.Count(text, "<!--INITIALIZED-->") != 1 || !strings.Contains(text, "Keep this note.") ||
 				strings.Contains(text, "This CONTEXT.md is a stub") != custom {
