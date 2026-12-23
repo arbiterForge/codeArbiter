@@ -8,6 +8,9 @@ All notable changes to `ca-pi` are documented in this file.
 
 ### Changed
 
+- Scan staged files before the first commit and allow confirmed creation of a missing local default branch after verification.
+- Confirm Gitea issue creation and state changes against the selected repository and verify the saved issue.
+- Guide setup repair through branch protection and the first decision entry. Use active project policies in reviews.
 - Synchronize unresolved setup questions and verify Gitea Actions results against the approved runner and workflow.
 - Confirm changed declarations through the prompt hook and retire generated onboarding text on initialization.
 - Resolve hosted delivery targets and support owner-confirmed local-only fast-forwards with a retained receipt.
