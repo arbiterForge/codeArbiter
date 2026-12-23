@@ -89,6 +89,16 @@ class FirstProject(unittest.TestCase):
         (directory.parent / "CONTEXT.md").write_bytes(b"---\narbiter: enabled\n---\n")
         (directory / "0001-format.md").write_bytes(b"# Format\n")
         log = directory / "decision-log.md"
+        import json
+        attempted = subprocess.run(
+            [sys.executable, str(HOOKS / "pre-write.py")], cwd=self.root,
+            input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(log),
+                              "content": "First choice"}}).encode(), capture_output=True,
+            env=dict(os.environ, CLAUDE_PROJECT_DIR=str(self.root), CLAUDE_PLUGIN_ROOT=str(HOOKS.parent)))
+        self.assertEqual(attempted.returncode, 2)
+        self.assertIn(b"append-decision.py", attempted.stderr)
+        self.assertFalse(log.exists())
+
         def record(choice):
             return subprocess.run([sys.executable, str(HOOKS / "append-decision.py"),
                                    "--adr", "0001-format", "--decider", "tester", "--choice", choice,
