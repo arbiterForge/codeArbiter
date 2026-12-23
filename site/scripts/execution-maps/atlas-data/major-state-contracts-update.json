@@ -519,8 +519,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "blob": "45ce61a7b34b3b2bee54f8ddebf86e94827e902b",
-      "summary": "Record installation, decisions and draft handling in the integration candidate. Use the confirmed provider and distinguish hosted proof from explicitly local delivery. Cover first commits, local branch creation and Gitea issue updates.",
+      "blob": "fbd87a1f7cc76889f1db92528541ab3fcadcec7f",
+      "summary": "Record installation, decisions and draft handling in the integration candidate. Use the confirmed provider and distinguish hosted proof from explicitly local delivery. Cover first commits, local branch creation and Gitea issue updates. Document permission preservation for generated hooks.",
       "nodes": [
         "o-release"
       ]

@@ -16,6 +16,7 @@ predate the plugin rewrite and are grouped by date.
 
 ### Changed
 
+- Preserve executable hooks and existing POSIX permissions when regenerating files or rolling back a failed update.
 - Scan staged files before the first commit and allow confirmed creation of a missing local default branch after verification.
 - Confirm Gitea issue creation and state changes against the selected repository and verify the saved issue.
 - Guide setup repair through branch protection and the first decision entry. Use active project policies in reviews.
