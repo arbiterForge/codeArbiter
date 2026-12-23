@@ -64,6 +64,202 @@ def resolve(root, provider, remote, host, repository):
             "authenticated": None, "merge_authorized": False}
 
 
+
+class Gitea:
+    """Use a user-selected, authenticated instance transport with redirects disabled."""
+
+    def __init__(self, target, send):
+        if target["provider"] != "gitea":
+            raise ValueError("Expected a resolved Gitea target")
+        self.target = dict(target)
+        self.send = send
+
+    @classmethod
+    def https(cls, target, approved_api, credentials, permit, *, context=None):
+        """Bind a host-provided credential callback and explicit per-write authority."""
+        import urllib.request
+        if approved_api != target["api"] or not approved_api.startswith("https://"):
+            raise ValueError("Confirm the exact API origin and repository before connecting")
+
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *args):
+                return None
+
+        opener = urllib.request.build_opener(NoRedirect, urllib.request.HTTPSHandler(context=context))
+        def send(method, url, data):
+            if not url.startswith(approved_api + "/"):
+                raise ValueError("Provider target changed")
+            if method != "GET" and not permit(method, url, data):
+                raise ValueError("External mutation not authorized")
+            request = urllib.request.Request(url, method=method,
+                                             data=None if data is None else json.dumps(data).encode(),
+                                             headers={"Authorization": credentials(approved_api),
+                                                      "Content-Type": "application/json"})
+            with opener.open(request, timeout=30) as response:
+                raw = response.read(8 * 1024 * 1024 + 1)
+            if len(raw) > 8 * 1024 * 1024:
+                raise ValueError("Provider response exceeds inspection budget")
+            if url.endswith(".diff"):
+                return raw
+            return json.loads(raw) if raw else None
+
+        return cls(target, send)
+
+    def request(self, method, path, data=None):
+        return self.send(method, self.target["api"] + "/" + path, data)
+
+    def pages(self, resource):
+        for page in range(1, 101):
+            sep = "&" if "?" in resource else "?"
+            rows = self.request("GET", f"{resource}{sep}limit=50&page={page}")
+            if not isinstance(rows, list):
+                raise ValueError("Incomplete Gitea list")
+            if not rows:
+                return
+            yield from rows
+        raise ValueError("Gitea pagination limit reached")
+
+    def pull(self, number, head, base):
+        row = self.request("GET", f"pulls/{int(number)}")
+        if (row["number"] != number or row["head"]["sha"] != head or row["base"]["sha"] != base
+                or row["base"]["repo"]["full_name"] != self.target["repository"]):
+            raise ValueError("Pull request identity changed")
+        return row
+
+    def open_pull(self, branch, target, head, base, title, body):
+        rows = [r for r in self.pages("pulls?state=open")
+                if r["head"]["sha"] == head and r["head"]["ref"] == branch
+                and r["head"]["repo"]["full_name"] == self.target["repository"]
+                and r["base"]["ref"] == target]
+        if len(rows) > 1:
+            raise ValueError("Multiple candidate pull requests")
+        row = rows[0] if rows else self.request("POST", "pulls", {
+            "base": target, "head": branch, "title": title, "body": body})
+        return self.pull(row["number"], head, base)
+
+    def diff(self, number, head, base):
+        self.pull(number, head, base)
+        content = self.request("GET", f"pulls/{number}.diff")
+        self.pull(number, head, base)
+        return content
+
+    def review(self, number, head, base, event, body, reviewer):
+        if event not in ("APPROVED", "COMMENT", "REQUEST_CHANGES") or not body.strip():
+            raise ValueError("Select a supported review disposition and provide the verdict")
+        self.pull(number, head, base)
+        path = f"pulls/{number}/reviews"
+        def matches():
+            return [r for r in self.pages(path) if r.get("commit_id") == head
+                    and r.get("user", {}).get("login") == reviewer and r.get("body") == body
+                    and r.get("state") == event and not r.get("dismissed")]
+        if not matches():
+            self.request("POST", path, {"event": event, "body": body, "commit_id": head})
+        self.pull(number, head, base)
+        results = matches()
+        if len(results) != 1:
+            raise ValueError("Review readback incomplete or ambiguous")
+        return results[0]
+
+    def _trusted(self, head, result, owner):
+        if isinstance(owner, str):
+            return bool(owner) and (result.get("creator") or {}).get("login") == owner
+        if not isinstance(owner, dict) or not all(owner.get(k) for k in ("runner_id", "path", "event", "job")):
+            return False
+        prefix = "/" + self.target["repository"] + "/actions/runs/"
+        match = re.fullmatch(re.escape(prefix) + r"([0-9]+)/jobs/([0-9]+)", result.get("target_url") or "")
+        if not match:
+            return False
+        run_id, job_id = map(int, match.groups())
+        job = self.request("GET", f"actions/jobs/{job_id}")
+        run = self.request("GET", f"actions/runs/{run_id}")
+        return (job.get("id") == job_id and job.get("run_id") == run_id == run.get("id")
+                and job.get("runner_id") == owner["runner_id"] and job.get("name") == owner["job"]
+                and run.get("path") == owner["path"] and run.get("event") == owner["event"]
+                and all(row.get("head_sha") == head and row.get("status") == "completed"
+                        and row.get("conclusion") == "success" for row in (job, run)))
+
+    def statuses(self, head, required):
+        if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", head) or not required:
+            raise ValueError("Expected a pinned head and required checks with trusted owners")
+        latest = {}
+        for row in self.pages("statuses/" + head):
+            name = row["context"]
+            if name not in latest or row["id"] > latest[name]["id"]:
+                latest[name] = row
+        for name, owner in required.items():
+            result = latest.get(name)
+            if (not result or result.get("status") != "success" or not owner
+                    or not self._trusted(head, result, owner)):
+                raise ValueError(f"Missing, untrusted or incomplete check: {name}")
+        return latest
+
+    def merge(self, number, head, base, required, method, authorize):
+        if method not in ("merge", "squash", "rebase", "fast-forward-only"):
+            raise ValueError("Unsupported merge method")
+        row = self.pull(number, head, base)
+        if row["merged"]:
+            return row
+        statuses = self.statuses(head, required)
+        if not authorize(row, statuses, method):
+            raise ValueError("Independent review, base protection and merge authority required")
+        self.statuses(head, required)
+        current = self.pull(number, head, base)
+        if current["state"] != "open" or current.get("mergeable") is not True:
+            raise ValueError("Pull request is not open and mergeable")
+        from urllib.parse import quote
+        branch = self.request("GET", "branches/" + quote(current["base"]["ref"], safe=""))
+        if branch["commit"]["id"] != base:
+            raise ValueError("Base moved before merge")
+        self.request("POST", f"pulls/{number}/merge", {"Do": method, "head_commit_id": head})
+        result = self.request("GET", f"pulls/{number}")
+        if (result["head"]["sha"] != head or not result["merged"] or not result.get("merge_commit_sha")
+                or result["base"]["ref"] != row["base"]["ref"]):
+            raise ValueError("Cannot verify merged candidate. Inspect before retrying.")
+        return result
+
+    def issue(self, work_id, title, body, state="open"):
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", work_id) or state not in ("open", "closed"):
+            raise ValueError("Invalid issue binding")
+        marker = f"<!-- codearbiter-work:{work_id} -->"
+        rows = [r for r in self.pages("issues?state=all&type=issues")
+                if (r.get("body") or "").splitlines()[:1] == [marker]]
+        if len(rows) > 1:
+            raise ValueError("Duplicate work binding")
+        data = {"title": title, "body": marker + "\n" + body}
+        if not rows and state != "open":
+            raise ValueError("Cannot close an unbound issue")
+        item = rows[0] if rows else self.request("POST", "issues", data)
+        path = "issues/" + str(int(item["number"]))
+        data["state"] = state
+        if any(item.get(k) != v for k, v in data.items()):
+            self.request("PATCH", path, data)
+        checked = self.request("GET", path)
+        if any(checked.get(k) != v for k, v in data.items()):
+            raise ValueError("Issue readback mismatch")
+        return checked
+
+    def release(self, tag, head, name, body, draft):
+        from urllib.parse import quote
+        path = "tags/" + quote(tag, safe="")
+        if not tag or tag in (".", "..") or self.request("GET", path)["commit"]["sha"] != head:
+            raise ValueError("Release tag target differs")
+        rows = [r for r in self.pages("releases") if r["tag_name"] == tag]
+        if len(rows) > 1:
+            raise ValueError("Ambiguous release")
+        data = {"name": name, "body": body, "draft": draft}
+        if not rows:
+            item = self.request("POST", "releases", dict(data, tag_name=tag, target_commitish=head))
+        else:
+            item = rows[0]
+            if any(item.get(k) != v for k, v in data.items()):
+                self.request("PATCH", "releases/" + str(int(item["id"])), data)
+        checked = self.request("GET", "releases/" + str(int(item["id"])))
+        if (checked["tag_name"] != tag or any(checked.get(k) != v for k, v in data.items())
+                or self.request("GET", path)["commit"]["sha"] != head):
+            raise ValueError("Release readback mismatch")
+        return checked
+
+
 def local_candidate(root, base, feature):
     if git(root, "remote") or git(root, "config", "--local", "--get", "codearbiter.delivery") != "local-only":
         raise ValueError("Local delivery requires explicit local-only configuration and no remote.")

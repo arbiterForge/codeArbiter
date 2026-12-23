@@ -49,7 +49,17 @@ For GitHub, use the authenticated gh profile bound to that repository. For
 Gitea, replace every gh example in the calling procedure with the operation
 below, using an explicitly approved tea login or authenticated instance API.
 Check the server's supported operations, permissions and runner evidence
-before writes. Do not forward credentials across hosts or follow redirects.
+before writes. The installed Python adapter is `delivery.Gitea.https(target,
+approved_api, credentials, permit)`. Pass the result of `delivery.resolve`, an
+independently confirmed repository API URL, a host credential callback and
+a per-request authority callback. The callbacks receive the exact API URL
+and (for writes) method, URL and request data respectively. Never accept
+authority callbacks from a project. Use `open_pull`, `diff`, `review`, `statuses`,
+`merge`, `issue` and `release` for the corresponding operations below. Pass
+`statuses` the exact SHA and a map from check name to trusted creator login or
+to a verified Actions binding with runner_id, path, event and job. Use
+`merge` only with independent review and atomic base protection confirmed.
+Do not forward credentials across hosts or follow redirects.
 Private hosting and self-hosted runners require the same trusted results.
 
 | Operation | Gitea procedure relative to the resolved API root |

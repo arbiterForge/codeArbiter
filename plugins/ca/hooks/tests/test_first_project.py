@@ -171,6 +171,29 @@ class FirstProject(unittest.TestCase):
         self.assertTrue(check()["confirmed"])
         self.assertFalse(check()["execution_authorized"])
 
+    def test_questions_reconcile_only_owned_rows(self):
+        import _readiness as ready
+        cad = self.root / ".codearbiter"
+        cad.mkdir()
+        (cad / "CONTEXT.md").write_bytes(b"---\narbiter: enabled\n---\n")
+        file = cad / "open-questions.md"
+        human = b"# Open questions\r\n- [CONFIRM-14] User question\r\n"
+        file.write_bytes(human)
+        status = {"phase": "setup", "missing": [{"key": "allowed-licenses"}], "unconfirmed": []}
+        ready.sync_questions(self.root, status)
+        before = file.read_bytes()
+        self.assertEqual(before.count(b"CONFIRM-"), 2)
+        ready.sync_questions(self.root, status)
+        self.assertEqual(file.read_bytes(), before)
+        ready.sync_questions(self.root, dict(status, missing=[]))
+        self.assertEqual(file.read_bytes(), human)
+        ready.sync_questions(self.root, status)
+        self.assertEqual(file.read_bytes(), before)
+        file.write_bytes(before.replace(b"Confirm allowed", b"Human edit to allowed"))
+        with self.assertRaises(ValueError):
+            ready.sync_questions(self.root, status)
+        self.assertIn(b"Human edit", file.read_bytes())
+
     def test_configured_branch(self):
         subprocess.run(["git", "config", "codearbiter.protectedBranch", "trunk"], cwd=self.root, check=True)
         for branch in ("trunk", "MAIN", "master"):

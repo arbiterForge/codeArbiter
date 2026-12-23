@@ -265,7 +265,7 @@ class KnowledgeCli(unittest.TestCase):
         subprocess.run([sys.executable, "-B", str(self.plugin / "hooks" / "prompt-submit.py")],
                        input=json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "setup-fixture",
                                          "cwd": str(self.root), "prompt": request["reply"]}),
-                       cwd=self.root, env=self.env, capture_output=True, encoding="utf-8", timeout=120, check=True)
+                       cwd=self.root, env={**self.env, "PLUGIN_ROOT": str(self.plugin)}, capture_output=True, encoding="utf-8", timeout=120, check=True)
         self.assertTrue(self.knowledge("readiness", "--phase", "setup")["confirmed"])
 
     def test_setup_gaps_block_initialization_without_marking_context(self):

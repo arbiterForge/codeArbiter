@@ -158,7 +158,10 @@ The prompt hook checks the current record digests. A changed choice requires
 fresh confirmation. A new clone needs its own confirmations. Commands still
 need separate execution authority. If capture failed, refresh the review.
 
-Use one stable question per key in open-questions.md. Link a gap to its owner and
+During intake and repair, add `--sync-questions` on discovery and again
+after confirmation. This reconciles the inspected phase in open-questions.md.
+Review the resulting diff before staging. Leave the flag off for read-only
+checks. A conflicting human edit requires reconciliation. Never replace the file. Link a gap to its owner and
 affected gate, resume without duplicates, and close it only on verified resolution.
 Unknown background observations may remain. A required input cannot be dropped,
 invented or classified as a low finding. Resolve all applicable keys before proceeding.

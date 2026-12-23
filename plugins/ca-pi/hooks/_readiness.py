@@ -186,3 +186,59 @@ def capture_prompt(root, prompt, host, session):
         return "Project declarations confirmed. Execution still requires separate authority."
     except Exception:
         return "Confirmation unavailable. Recheck knowledge.py readiness --request and current decisions."
+
+
+def sync_questions(root, result):
+    """Update only exact, previously generated questions for the inspected phase."""
+    from _activationlib import arbiter_active
+    from _adrlifecyclewrite import _file_bytes
+    from _hooklib import acquire_lock, audit_lock_key, release_lock, write_text_atomic
+    cad = Path(root).resolve() / ".codearbiter"
+    if (cad.is_symlink() or getattr(cad.lstat(), "st_file_attributes", 0) & 0x400
+            or not arbiter_active(root)):
+        raise ValueError("Expected an enabled project with a local state directory")
+    path = cad / "open-questions.md"
+    lock = acquire_lock(audit_lock_key(root, path))
+    if lock is None:
+        raise ValueError("Question writer is busy")
+    try:
+        raw = _file_bytes(path)
+        if raw is None or len(raw) > 1024 * 1024 or b"\0" in raw:
+            raise ValueError("Repair open-questions.md before synchronizing")
+        body = raw.decode("utf-8")
+        eol = "\r\n" if "\r\n" in body else "\n"
+        pending = {row["key"] for row in result["missing"]} | set(result["unconfirmed"])
+        rows = {}
+        for phase, owners in GROUPS.items():
+            if result["phase"] not in ("all", phase):
+                continue
+            for owner, keys in owners.items():
+                for key in keys:
+                    number = int(hashlib.sha256(("setup-" + key).encode()).hexdigest()[:12], 16)
+                    label = f"[CONFIRM-{number}]"
+                    line = f"- {label} Confirm {key} in {owner} before {phase}. <!-- ca:setup:{key} -->"
+                    if body.count(label) != body.splitlines().count(line) or body.count(label) > 1:
+                        raise ValueError(f"Conflicting question {label}. Preserve human edits and reconcile.")
+                    rows[line] = key in pending
+        kept = []
+        for line in body.splitlines(keepends=True):
+            text = line.rstrip("\r\n")
+            if text in rows:
+                if not rows.pop(text):
+                    continue
+            elif text == "_None open._" and pending:
+                continue
+            kept.append(line)
+        after = "".join(kept)
+        additions = [line for line, needed in rows.items() if needed]
+        if additions:
+            if after and not after.endswith("\n"):
+                after += eol
+            after += eol.join(additions) + eol
+        if after != body:
+            if _file_bytes(path) != raw:
+                raise ValueError("Question file changed. Inspect and retry.")
+            write_text_atomic(str(path), after, newline="\n")
+        return len(pending)
+    finally:
+        release_lock(lock)

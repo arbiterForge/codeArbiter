@@ -59,3 +59,34 @@ class Delivery(unittest.TestCase):
         result = delivery.resolve(self.root, "github", "origin", "github.com", "org/project")
         self.assertEqual(result["merge_method"], "PUT")
         self.assertFalse(result["merge_authorized"])
+
+    def test_actions_require_the_current_trusted_run(self):
+        head = self.candidate["head"]
+        target = {"provider": "gitea", "api": "https://forge.example/api/v1/repos/org/project",
+                  "repository": "org/project"}
+        status = {"context": "check", "id": 2, "status": "success",
+                  "target_url": "/org/project/actions/runs/3/jobs/4"}
+        done = {"head_sha": head, "status": "completed", "conclusion": "success"}
+        run = dict(done, id=3, path="test.yaml@refs/heads/topic", event="push")
+        job = dict(done, id=4, name="test", runner_id=7, run_id=3)
+        def send(method, url, data):
+            if url.endswith("/jobs/4"):
+                return job
+            if url.endswith("/runs/3"):
+                return run
+            return [dict(status, id=1, status="pending"), status] if "page=1" in url else []
+        client = delivery.Gitea(target, send)
+        policy = {"check": {"runner_id": 7, "path": run["path"], "event": "push", "job": "test"}}
+        self.assertEqual(client.statuses(head, policy)["check"], status)
+        for row, key, value in ((job, "runner_id", 8), (run, "head_sha", "other"),
+                                (job, "conclusion", "cancelled"), (status, "status", "pending")):
+            original = row[key]
+            row[key] = value
+            with self.assertRaises(ValueError):
+                client.statuses(head, policy)
+            row[key] = original
+        with self.assertRaises(ValueError):
+            delivery.Gitea.https(target, "https://other.example", None, None)
+        denied = delivery.Gitea.https(target, target["api"], None, lambda *_: False)
+        with self.assertRaises(ValueError):
+            denied.request("POST", "issues", {})

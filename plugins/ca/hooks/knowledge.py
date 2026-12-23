@@ -171,6 +171,7 @@ def main(argv=None):
     sub.add_parser("format")
     readiness = sub.add_parser("readiness", help="list missing gate declarations without running commands")
     readiness.add_argument("--phase", choices=("setup", "implementation", "all"), default="all")
+    readiness.add_argument("--sync-questions", action="store_true")
     readiness.add_argument("--staged", action="store_true")
     readiness.add_argument("--request", action="store_true", help="prepare a reply for changed declarations")
     pr = sub.add_parser("relevant")
@@ -239,6 +240,8 @@ def _dispatch(args, client, root):
         result = _readiness.review(root, read, args.phase, request=args.request)
         if args.staged:
             result["dependency_review_paths"] = _readiness.staged_dependencies(root)
+        if args.sync_questions:
+            result["open_questions"] = _readiness.sync_questions(root, result)
         return result
     if args.verb == "relevant":
         return client.call("knowledge-context", {"paths": args.paths, "budget": 65536})

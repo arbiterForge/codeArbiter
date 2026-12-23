@@ -2500,12 +2500,14 @@ def _check_h18_context_md(cmd, root):
         initialized = False
         try:
             with open(os.path.join(root, ".codearbiter", "CONTEXT.md"), encoding="utf-8") as stream:
-                initialized = "<!--INITIALIZED-->" in stream.read(131072)
+                from _activationlib import initialized_body_text
+                initialized = initialized_body_text(stream.read(1024 * 1024 + 1))
         except OSError:
             pass
         continuation = (get_host().cmd_ref("context-check") +
                         " and its context-draft/context-apply writer" if initialized else
-                        get_host().cmd_ref("create-context") + " or " + get_host().cmd_ref("decompose"))
+                        get_host().cmd_ref("init") + " --brownfield for existing source or " +
+                        get_host().cmd_ref("init") + " --greenfield for a new project")
         block("H-18", ".codearbiter/CONTEXT.md is the activation switch every enforcement "
                       "hook reads (#159) — shell rewrites, edits, or deletions that could flip "
                       "`arbiter: enabled` off or corrupt its frontmatter are prohibited. "
